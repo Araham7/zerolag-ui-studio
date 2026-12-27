@@ -289,10 +289,14 @@ async function searchIcon(app) {
 	await p;
 	dlg.classList.remove('wide');
 	if (!got) return null;
-	const [pack, name] = got.split(':'), res = await fetch(`${API}${pack}/${name}.svg`);
-	if (!res.ok) throw new Error('the icon did not load');
+	const [pack, name] = got.split(':');
+	/* the JSON answer, the same way the search works: some networks refuse a script that reads the .svg file */
+	const res = await fetch(`${API}${pack}.json?icons=${name}`).catch(() => null), j = res?.ok ? await res.json() : null;
+	const real = j?.icons?.[name] ? name : j?.aliases?.[name]?.parent, ic = j?.icons?.[real];
+	if (!ic) throw new Error('the icon did not load. Try again, or paste its SVG');
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${ic.left ?? j.left ?? 0} ${ic.top ?? j.top ?? 0} ${ic.width ?? j.width ?? 16} ${ic.height ?? j.height ?? 16}">${ic.body}</svg>`;
 	const lic = info[pack]?.license;
-	return putIcon(app, name, `${info[pack]?.name || pack} "${name}"${info[pack]?.author?.name ? ' by ' + info[pack].author.name : ''}, license ${lic?.title || 'see iconify.design'}${lic?.url ? ' ' + lic.url : ''}`, await res.text());
+	return putIcon(app, name, `${info[pack]?.name || pack} "${name}"${info[pack]?.author?.name ? ' by ' + info[pack].author.name : ''}, license ${lic?.title || 'see iconify.design'}${lic?.url ? ' ' + lic.url : ''}`, svg);
 }
 
 /* ------------------------------------------------- the part in Properties */

@@ -23,6 +23,8 @@ flowchart LR
 2. `editor/js/render/wasm.js` writes it into the engine's memory and calls `zs_render()`.
 3. The bridge (`engine/`) starts zerolag-ui with a normal display port, makes each widget with the same zerolag-ui call that the code generator will write (`zl_ui_arc_create`, `zll_gauge`...), places it at the design's position and size, lets animations finish, and draws.
 4. zerolag-ui draws through its own draw buffer and `flush()`, exactly as on a board. The flush copies the pixels into an RGBA picture. For lite, each 8-row OLED page is turned into pixels with the OLED color (white, blue, or yellow + blue).
+
+The editor grid, the selection box and the delete button are drawn on a separate layer on top of the canvas (`editor/js/ui/canvas.js`). `scene.js` never sends them to the engine, so they are never part of zerolag-ui's pixels or of the exported code.
 5. The editor puts the picture on the canvas with sharp, square pixels at any zoom.
 
 Same text = same picture, so a screen that did not change is not drawn again.

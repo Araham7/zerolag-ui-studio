@@ -324,11 +324,8 @@ body > .panel { display: none; } /* until the layout puts it in a dock */
 .frame canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; }
 
 .overlay { position: absolute; inset: 0; touch-action: none; cursor: default; }
-.overlay.grid {
-	background-image:
-		linear-gradient(to right, rgba(120, 160, 255, .16) 1px, transparent 1px),
-		linear-gradient(to bottom, rgba(120, 160, 255, .16) 1px, transparent 1px);
-}
+/* the grid picture is set by canvas.js (drawGrid) from a grid style plugin */
+.overlay.grid { background-repeat: repeat; background-position: 0 0; }
 
 .sel { position: absolute; outline: 1.5px solid var(--accent); pointer-events: none; }
 .sel.multi { outline-style: dashed; }
@@ -454,6 +451,13 @@ body > .panel { display: none; } /* until the layout puts it in a dock */
 .f input[type="color"] { width: 44px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--pane2); }
 .f input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); justify-self: start; }
 .f input.bad { border-color: var(--danger); }
+/* number + unit label, colour + opacity slider (grid settings) */
+.unit-in { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.unit-in input { flex: 1; min-width: 0; }
+.unit-in em { font-style: normal; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.color-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.color-row input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); height: 28px; }
+.color-row output { width: 36px; text-align: right; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .f.stack { grid-template-columns: 1fr; }
 .f.stack > span { margin-bottom: -2px; }
 

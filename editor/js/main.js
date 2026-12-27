@@ -7,6 +7,7 @@ import { EventBus } from './core/events.js';
 import { Model, createDesign, STUDIO_VERSION } from './core/model.js';
 import { CommandBus, addWidgets, removeWidgets, updateWidgets, moveInOrder, addScreen, removeScreen, updateDesign } from './core/commands.js';
 import { PluginRegistry, API_VERSION } from './core/plugins.js';
+import { gridStep, snapTo } from './core/grid.js';
 import { CanvasRenderer } from './render/renderer.js';
 import { WasmRenderer, loadEngine } from './render/wasm.js';
 import { Storage } from './storage.js';
@@ -115,6 +116,9 @@ class App {
 	toolkit() { return this.reg.toolkits.get(this.model.design.toolkit) || [...this.reg.toolkits.values()][0]; }
 	def(type) { return this.toolkit().widgets.find((w) => w.type === type); }
 	board() { return this.reg.boards.get(this.model.design.board); }
+
+	/* grid step in screen pixels (spacing converted from px / mm / inch) */
+	gridStep() { return gridStep(this.model.design, this.board()); }
 	screen() { return this.model.screen(this.state.screen) || this.model.design.screens[0]; }
 	widget(id) { return this.screen().widgets.find((w) => w.id === id); }
 	selected() { return this.screen().widgets.filter((w) => this.state.sel.includes(w.id)); }
@@ -142,7 +146,7 @@ class App {
 	addWidget(type, at) {
 		const def = this.def(type);
 		if (!def) return;
-		const d = this.model.design, { w: W, h: H } = d.display, g = d.grid.snap ? d.grid.size : 1;
+		const d = this.model.design, { w: W, h: H } = d.display, g = d.grid.snap ? this.gridStep() : 1;
 		let w = Math.min(def.w, W), h = Math.min(def.h, H);
 		if (def.fullWidth) w = W;
 		let c = at || this.canvas.visibleCenter();
@@ -151,7 +155,7 @@ class App {
 			const n = this.screen().widgets.length % 6;
 			c = { x: c.x + n * g * 2 - g * 5, y: c.y + n * g * 2 - g * 5 };
 		}
-		const snap = (v) => Math.round(v / g) * g;
+		const snap = (v) => snapTo(v, g);
 		const x = Math.max(0, Math.min(W - w, snap(c.x - w / 2)));
 		const y = Math.max(0, Math.min(H - h, snap(c.y - h / 2)));
 		const props = {};
@@ -170,7 +174,7 @@ class App {
 
 	duplicate(list = this.selected(), offset = true) {
 		if (!list.length) return;
-		const taken = this.model.allIds(), d = this.model.design, g = d.grid.size;
+		const taken = this.model.allIds(), d = this.model.design, g = Math.max(1, Math.round(this.gridStep()));
 		const copies = list.map((w) => {
 			const id = this.model.uniqueId(w.id.replace(/_\d+$/, ''), taken);
 			taken.add(id);
@@ -258,7 +262,7 @@ class App {
 		const after = {
 			board: id,
 			toolkit: tk ? tk.id : d.toolkit,
-			display: b.custom ? clone(d.display) : { w: b.w, h: b.h, color: b.color },
+			display: b.custom ? clone(d.display) : { w: b.w, h: b.h, color: b.color, dpi: null },
 			theme: tk && tk.id !== d.toolkit ? tk.defaultTheme : d.theme,
 		};
 		if (after.toolkit !== d.toolkit) {
@@ -296,7 +300,7 @@ class App {
 		if (r?.button !== 'ok') return;
 		const b = this.reg.boards.get(r.data.board), tk = this.reg.toolkits.get(b.toolkit);
 		const nd = createDesign({ name: r.data.name || 'My UI', board: b.id, toolkit: tk.id, screen: { w: b.w, h: b.h, color: b.color }, theme: tk.defaultTheme });
-		if (tk.mono) nd.grid.size = 2; /* 128 x 64 pixels: a fine grid */
+		if (tk.mono) nd.grid.spacing = 2; /* 128 x 64 pixels: a fine grid */
 		this.load(nd);
 		this.toast('New design: ' + (r.data.name || 'My UI'));
 	}
@@ -490,7 +494,7 @@ class App {
 			if (mod && k === 's') { e.preventDefault(); return this.save(); }
 			if (mod && k === 'o') { e.preventDefault(); return this.open(); }
 			if (typing || $('dlg').open) return;
-			const g = e.shiftKey ? this.model.design.grid.size : 1;
+			const g = e.shiftKey ? Math.max(1, Math.round(this.gridStep())) : 1;
 			if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? this.cmds.redo() : this.cmds.undo(); }
 			if (mod && k === 'y') { e.preventDefault(); return this.cmds.redo(); }
 			if (mod && k === 'd') { e.preventDefault(); return this.duplicate(); }

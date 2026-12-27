@@ -3,8 +3,10 @@
  * It has a format name and a version number. migrate() brings older files
  * up to the current version, so old designs always open. */
 
+import { GRID_DEFAULTS, normalizeGrid } from './grid.js';
+
 export const FORMAT = 'zerolag-ui-studio';
-export const VERSION = 1;
+export const VERSION = 2;
 export const STUDIO_VERSION = '0.1.0';
 
 const C_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
@@ -66,9 +68,9 @@ export function createDesign({ name = 'My UI', board, toolkit = 'zerolag-ui', sc
 		meta: { name, created: now, modified: now, studio: STUDIO_VERSION },
 		toolkit,
 		board: board || 'custom',
-		display: { ...screen },
+		display: { dpi: null, ...screen },
 		theme,
-		grid: { size: 8, snap: true, show: true },
+		grid: { ...GRID_DEFAULTS },
 		variables: [],
 		screens: [{ id: 'main', name: 'Main', widgets: [] }],
 	};
@@ -99,6 +101,17 @@ const migrations = {
 		if (!d.screens.length) d.screens = [{ id: 'main', name: 'Main', widgets: [] }];
 		return d;
 	},
+	/* 1 -> 2: the grid gets a unit, a style, a colour and an opacity
+	 * ("grid.size" becomes "grid.spacing" in px), and the display gets a
+	 * pixel density (null = the board's own). Nothing else changes. */
+	1(old) {
+		const d = JSON.parse(JSON.stringify(old));
+		const g = old.grid || {};
+		d.grid = { ...GRID_DEFAULTS, show: g.show ?? true, snap: g.snap ?? true, unit: 'px', spacing: g.size ?? GRID_DEFAULTS.spacing };
+		d.display = { dpi: null, ...(d.display || {}) };
+		d.version = 2;
+		return d;
+	},
 };
 
 function versionOf(obj) {
@@ -123,6 +136,7 @@ export function validate(d) {
 	if (d.format !== FORMAT) err.push('format must be "' + FORMAT + '".');
 	if (d.version !== VERSION) err.push('version must be ' + VERSION + '.');
 	if (!d.display || !(d.display.w > 0) || !(d.display.h > 0)) err.push('display.w and display.h must be positive numbers.');
+	if (d.display && d.display.dpi != null && !(d.display.dpi > 0)) err.push('display.dpi must be a positive number or null.');
 	if (!Array.isArray(d.screens) || !d.screens.length) err.push('screens must be a list with at least one screen.');
 	const ids = new Set();
 	for (const s of d.screens || []) {
@@ -145,7 +159,8 @@ export function validate(d) {
 /* Fill in fields a hand-written file may leave out. */
 export function normalize(d) {
 	d.meta = { name: 'My UI', studio: STUDIO_VERSION, ...(d.meta || {}) };
-	d.grid = { size: 8, snap: true, show: true, ...(d.grid || {}) };
+	d.grid = normalizeGrid(d.grid);
+	if (d.display && d.display.dpi === undefined) d.display.dpi = null;
 	d.variables = d.variables || [];
 	d.toolkit = d.toolkit || 'zerolag-ui';
 	for (const s of d.screens) {

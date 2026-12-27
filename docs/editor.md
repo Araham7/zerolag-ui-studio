@@ -62,7 +62,7 @@ flowchart LR
 | Add a widget | drag it from the list onto the screen, or click it (it goes in the middle) | tap it (it goes in the middle and the sheet closes), or press it a moment and drag |
 | Select | click | tap |
 | Select more | Shift or Ctrl + click, or drag a box on an empty spot | one at a time for now (selecting several by touch comes later) |
-| Move | drag; arrow keys move 1 px, Shift + arrow one grid step | drag |
+| Move | drag; arrow keys move 1 px, Shift + arrow one grid step (rounded to whole pixels) | drag |
 | Resize | drag one of the 8 handles | drag a handle (bigger on touch screens) |
 | Free move (no snap) | hold Alt while dragging | turn snap off in the bar |
 | Undo / redo | Ctrl Z / Ctrl Shift Z (or Ctrl Y), or the arrows in the top bar | the arrows in the top bar |
@@ -72,6 +72,7 @@ flowchart LR
 | Zoom | Ctrl + / Ctrl -, Ctrl + wheel, Ctrl 0 = fit | pinch with two fingers; the fit button |
 | Pan | scroll | drag on an empty spot |
 | Grid / snap | G / S, or the two buttons in the bar | the two buttons in the bar |
+| Grid unit, spacing, style, colour | Properties with nothing selected → Grid | Properties tab with nothing selected → Grid |
 | Edit text | double-click a widget, or type in Properties | Properties tab |
 | Save / open | Ctrl S / Ctrl O | ⋯ menu |
 
@@ -83,6 +84,14 @@ Other things:
 - **Board:** 11 boards. Arduino Uno, Nano and Mega switch to zerolag-ui lite (46 widgets, 1-bit OLED look, pixel exact size); Studio says first which widget types the lite edition does not have. "Custom screen" lets you type any size.
 - **Themes:** the 20 zerolag-ui themes with their real colors, or the 3 OLED colors for lite.
 - **Preview:** the canvas is drawn by the real zerolag-ui in WebAssembly, with the board's own pixels ([wasm-preview.md](wasm-preview.md)). ⋯ menu → Preview switches to the quick JS drawing and back; `editor/?renderer=js` opens with the JS drawing. If the engine can't load, the JS drawing is used.
+- **Grid:** Properties with nothing selected → Grid. It is only a help for placing widgets: it is never drawn into the WebAssembly preview or the exported code, and every change is one undo step.
+  - **Unit:** px, mm or inch. Changing the unit keeps the same real size (8 px at 143 dpi becomes 1.4 mm).
+  - **Spacing:** distance between lines in that unit; next to it Studio shows what it is in pixels. Snap follows it and always lands on whole pixels.
+  - **Pixel density (dpi):** shown for mm and inch. Each board has its panel's value (for example ESP32 + ILI9341 2.8" = 143 dpi, SSD1306 0.96" = 149 dpi, ZeroLag OS phone = 270 dpi); type your own, or leave it empty for the board value.
+  - **Style:** lines, dots, crosses, or major + minor lines with "Major every N".
+  - **Colour and opacity:** colour picker and a 0 to 100 % slider; the canvas changes while you move them and one undo step is made when you let go. **Reset grid** puts the defaults back.
+  - Zoomed far out, Studio shows every 2nd, 4th... line so the grid stays readable and fast on phones.
+
 - **Editor theme:** light, dark or the same as the device (⋯ menu).
 - **Autosave:** the design is saved in the browser while you work and comes back when you open Studio again. Open `editor/?fresh` to start with the example design instead.
 - **About:** shows each plugin with its license and credit.
@@ -98,6 +107,7 @@ Other things:
 | `editor/js/core/commands.js` | command bus (undo / redo) and the commands |
 | `editor/js/core/events.js` | event bus |
 | `editor/js/core/plugins.js` | plugin loader |
+| `editor/js/core/grid.js` | grid units, dpi, spacing, snap, and the grid picture (one SVG tile used as a CSS background) |
 | `editor/js/render/wasm.js` | the WebAssembly renderer: real zerolag-ui pixels, falls back to the JS renderer |
 | `editor/js/render/scene.js` | turns a screen into the small scene text that the engine reads |
 | `editor/wasm/zerolag-ui.wasm` | zerolag-ui (full + lite) and the Studio bridge from `engine/` |
@@ -106,10 +116,29 @@ Other things:
 | `editor/js/ui/canvas.js` | canvas: select, move, resize, box select, pan, pinch zoom |
 | `editor/js/ui/palette.js`, `layers.js`, `props.js` | the three panels |
 | `editor/js/storage.js` | save, open, autosave |
-| `editor/plugins/` | built-in plugins: `zerolag-ui`, `zerolag-ui-lite`, `boards` (each with `manifest.json`) |
+| `editor/plugins/` | built-in plugins: `zerolag-ui`, `zerolag-ui-lite`, `boards`, `grid-styles` (each with `manifest.json`) |
 | `tests/core.test.mjs` | tests for the model and undo / redo (`node tests/core.test.mjs`) |
 | `tests/wasm.test.mjs` | WebAssembly engine vs zerolag-ui's own simulator, pixel for pixel |
 | `tools/devices.html` | shows the editor at phone, tablet, laptop and PC size in one window |
+
+## Add a grid style
+
+A grid style is a plugin of kind `grid-style` (or any plugin that calls `registerGridStyle`). It draws one tile of the grid as SVG; the browser repeats the tile, so it costs almost nothing, also on a phone. Example: a style with a small square at every grid point.
+
+```js
+// © 2026 Your Name. Your license.
+export function register(api) {
+	api.registerGridStyle({
+		id: 'squares',
+		name: 'Squares',
+		// o.cell = grid step on screen in CSS px, o.opacity = the user's opacity
+		// k = helpers: rect, vline, hline, corners, circle (see editor/js/core/grid.js)
+		tile: (o, k) => ({ w: o.cell, h: o.cell, body: k.corners(o.cell, o.cell, (x, y) => k.rect(x - 1.5, y - 1.5, 3, 3)) }),
+	});
+}
+```
+
+Add `major: true` to get `o.major` (lines per major line) and `o.minor` (false when minor lines would be too close). The built-in styles are in `editor/plugins/grid-styles/plugin.js`.
 
 ## Not yet (next phases)
 

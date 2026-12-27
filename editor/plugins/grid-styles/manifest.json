@@ -1,0 +1,13 @@
+{
+  "id": "grid-styles",
+  "name": "Built-in grid styles",
+  "kind": "grid-style",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "entry": "plugin.js",
+  "description": "Editor grid styles: lines, dots, crosses, major + minor lines. The grid is an editor overlay only; it is never drawn into the preview framebuffer or exported code.",
+  "license": "Apache-2.0",
+  "credit": "zerolag-ui Studio, © 2026 Araham Abeddin",
+  "homepage": "https://github.com/Araham7/zerolag-ui-studio",
+  "copyright": "© 2026 Araham Abeddin. Licensed under the Apache License 2.0."
+}

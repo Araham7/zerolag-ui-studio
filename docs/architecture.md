@@ -79,6 +79,7 @@ Every plugin is a folder with a `manifest.json` and one JS module. The kinds:
 | `exporter` | turns the IR into a project for one build system | (phase 3) Arduino, ESP-IDF, STM32, PlatformIO, Linux, ZeroLag OS |
 | `tool` | an extra panel | (later) theme editor, image and font converter |
 | `importer` | reads another file format into a design | (later) |
+| `grid-style` | an editor grid look: draws one SVG tile, repeated by the browser (editor only, never in the preview or exported code) | lines, dots, crosses, major + minor lines |
 
 Example `manifest.json` (this is the real one of the built-in zerolag-ui plugin):
 

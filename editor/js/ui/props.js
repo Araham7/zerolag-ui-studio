@@ -7,7 +7,10 @@
 import { icon } from './icons.js';
 import { updateWidgets, updateScreen, updateDesign } from '../core/commands.js';
 import { isCName } from '../core/model.js';
+import { UNITS, GRID_DEFAULTS, clampSpacing, convertSpacing, dpiOf, gridStep } from '../core/grid.js';
 
+/* spacing in pixels before the 1 px floor */
+const toPxRaw = (g, d, b) => (g.unit === 'px' ? g.spacing : g.spacing * dpiOf(d, b) / (g.unit === 'mm' ? 25.4 : 1));
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 export class Props {
@@ -170,6 +173,76 @@ export class Props {
 		this.el.querySelector('[data-act="del"]').onclick = () => app.deleteSelected();
 	}
 
+	/* ------------------------------------------------------------ grid
+	 * The grid is only an editor overlay: it is saved in the design but
+	 * never drawn into the preview framebuffer or exported code. */
+
+	gridForm() {
+		const app = this.app, d = app.model.design, g = d.grid, board = app.board();
+		const styles = [...app.reg.gridStyles.values()];
+		const style = app.reg.gridStyles.get(g.style);
+		const u = UNITS[g.unit] || UNITS.px, step = gridStep(d, board);
+		const px = Math.round(step * 100) / 100, pct = Math.round(g.opacity * 100);
+		const boardDpi = board?.dpi || dpiOf({}, null);
+		const opt = (v, label, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
+		return `
+			<h3>Grid</h3>
+			<div class="f"><span>Show grid</span><input type="checkbox" data-g="show"${g.show ? ' checked' : ''}></div>
+			<div class="f"><span>Snap</span><input type="checkbox" data-g="snap"${g.snap ? ' checked' : ''}></div>
+			<div class="f"><span>Style</span><select data-g="style">${(styles.length ? styles : [{ id: 'lines', name: 'Lines' }]).map((x) => opt(x.id, x.name, g.style)).join('')}</select></div>
+			<div class="f"><span>Unit</span><select data-g="unit">${Object.entries(UNITS).map(([k, x]) => opt(k, x.name, g.unit)).join('')}</select></div>
+			<div class="f"><span>Spacing</span><div class="unit-in"><input type="number" data-g="spacing" value="${g.spacing}" min="${u.min}" max="${u.max}" step="${u.step}"><em>${u.short}${g.unit === 'px' ? '' : ' = ' + px + ' px'}</em></div></div>
+			${style?.major ? `<div class="f"><span>Major every</span><div class="unit-in"><input type="number" data-g="majorEvery" value="${g.majorEvery}" min="2" max="20" step="1"><em>lines</em></div></div>` : ''}
+			<div class="f"><span>Colour</span><div class="color-row"><input type="color" data-g="color" value="${esc(g.color)}" aria-label="Grid colour"><input type="range" data-g="opacity" value="${pct}" min="0" max="100" step="1" aria-label="Grid opacity"><output id="g-op">${pct}%</output></div></div>
+			${g.unit === 'px' ? '' : `<div class="f"><span>Pixel density</span><div class="unit-in"><input type="number" data-g="dpi" value="${d.display.dpi ?? ''}" min="20" max="1200" step="1" placeholder="${boardDpi}"><em>dpi</em></div></div>
+			<p class="hint">Pixels per inch of your panel, used for mm and inch. Leave it empty to use ${board && !board.custom ? 'the board value' : 'the default'} (${boardDpi} dpi).</p>`}
+			${step === 1 && toPxRaw(g, d, board) < 1 ? '<p class="hint">This spacing is smaller than one pixel, so the grid uses 1 px.</p>' : ''}
+			<div class="row-btns"><button class="btn" type="button" data-act="grid-reset">Reset grid</button></div>`;
+	}
+
+	bindGrid() {
+		const app = this.app, d = app.model.design, g = d.grid;
+		const put = (key, before, after, label) => {
+			if (JSON.stringify(before) !== JSON.stringify(after)) app.run(updateDesign(before, after, label));
+		};
+		for (const f of this.el.querySelectorAll('[data-g]')) {
+			const k = f.dataset.g;
+			if (k === 'color' || k === 'opacity') {
+				/* while the picker or slider moves, only the overlay changes;
+				 * letting go makes one undo step */
+				const val = () => (k === 'opacity' ? Number(f.value) / 100 : f.value);
+				f.oninput = () => {
+					if (k === 'opacity') this.el.querySelector('#g-op').textContent = f.value + '%';
+					app.canvas.drawGrid({ [k]: val() });
+				};
+				f.onchange = () => put(k, { ['grid.' + k]: g[k] }, { ['grid.' + k]: val() }, k === 'color' ? 'Grid colour' : 'Grid opacity');
+				continue;
+			}
+			f.onchange = () => {
+				if (f.type === 'checkbox') return put(k, { ['grid.' + k]: g[k] }, { ['grid.' + k]: f.checked }, (f.checked ? 'Show ' : 'Hide ') + k);
+				if (k === 'style') return put(k, { 'grid.style': g.style }, { 'grid.style': f.value }, 'Grid style');
+				if (k === 'unit') {
+					/* keep the same real size in the new unit */
+					const sp = convertSpacing(g.spacing, g.unit, f.value, dpiOf(d, app.board()));
+					return put(k, { 'grid.unit': g.unit, 'grid.spacing': g.spacing }, { 'grid.unit': f.value, 'grid.spacing': sp }, 'Grid unit');
+				}
+				if (k === 'spacing') return put(k, { 'grid.spacing': g.spacing }, { 'grid.spacing': clampSpacing(Number(f.value), g.unit) }, 'Grid spacing');
+				if (k === 'majorEvery') {
+					const v = Math.max(2, Math.min(20, Math.round(Number(f.value) || g.majorEvery)));
+					return put(k, { 'grid.majorEvery': g.majorEvery }, { 'grid.majorEvery': v }, 'Major lines');
+				}
+				if (k === 'dpi') {
+					const raw = f.value.trim(), v = raw === '' ? null : Math.max(20, Math.min(1200, Math.round(Number(raw)) || 0)) || null;
+					return put(k, { 'display.dpi': d.display.dpi ?? null }, { 'display.dpi': v }, 'Pixel density');
+				}
+			};
+		}
+		this.el.querySelector('[data-act="grid-reset"]').onclick = () => {
+			const fresh = { ...GRID_DEFAULTS, spacing: app.toolkit().mono ? 2 : GRID_DEFAULTS.spacing };
+			put('grid', { grid: g }, { grid: fresh }, 'Reset grid');
+		};
+	}
+
 	/* ------------------------------------------------ screen + design */
 
 	designForm() {
@@ -191,11 +264,9 @@ export class Props {
 			</div>
 			${custom ? '' : '<p class="hint">Pick "Custom screen" to type your own size.</p>'}
 			<div class="f"><span>Theme</span><select data-d="theme">${tk.themes.map((t) => `<option value="${t.key}"${t.key === d.theme ? ' selected' : ''}>${t.id}: ${esc(t.name)}</option>`).join('')}</select></div>
-			<h3>Grid</h3>
-			<div class="f"><span>Grid size</span><input type="number" data-d="grid.size" value="${d.grid.size}" min="1" max="64"></div>
-			<div class="f"><span>Snap</span><input type="checkbox" data-d="grid.snap"${d.grid.snap ? ' checked' : ''}></div>
-			<div class="f"><span>Show grid</span><input type="checkbox" data-d="grid.show"${d.grid.show ? ' checked' : ''}></div>
+			${this.gridForm()}
 			<p class="hint">Select a widget on the screen to edit it.</p>`;
+		this.bindGrid();
 
 		for (const f of this.el.querySelectorAll('[data-d]')) {
 			const key = f.dataset.d;

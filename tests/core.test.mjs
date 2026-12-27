@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { EventBus } from '../editor/js/core/events.js';
 import { Model, createDesign, migrate, validate, normalize, isCName, VERSION } from '../editor/js/core/model.js';
 import * as C from '../editor/js/core/commands.js';
+import * as G from '../editor/js/core/grid.js';
+import { register as registerGridStyles } from '../editor/plugins/grid-styles/plugin.js';
 
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok', n, name); };
@@ -65,9 +67,9 @@ test('reorder and undo', () => {
 test('screens and design settings', () => {
 	const { cb, m } = fresh();
 	cb.run(C.addScreen({ id: 'two', name: 'Two', widgets: [] }));
-	cb.run(C.updateDesign({ 'grid.size': 8 }, { 'grid.size': 4 }));
-	assert.equal(m.design.grid.size, 4);
-	cb.undo(); assert.equal(m.design.grid.size, 8);
+	cb.run(C.updateDesign({ 'grid.spacing': 8 }, { 'grid.spacing': 4 }));
+	assert.equal(m.design.grid.spacing, 4);
+	cb.undo(); assert.equal(m.design.grid.spacing, 8);
 	cb.run(C.removeScreen('two')); assert.equal(m.design.screens.length, 1);
 	cb.undo(); assert.equal(m.design.screens[1].id, 'two');
 });
@@ -103,8 +105,74 @@ test('C names', () => {
 });
 
 test('validate finds broken widgets', () => {
-	const errs = validate({ format: 'zerolag-ui-studio', version: 1, display: { w: 1, h: 1 }, screens: [{ id: 'a', widgets: [{ id: '1a', type: 'x', x: 0, y: 0, w: 1, h: '2' }, { id: 'a', type: 'x', x: 0, y: 0, w: 1, h: 1 }] }] });
+	const errs = validate({ format: 'zerolag-ui-studio', version: VERSION, display: { w: 1, h: 1 }, screens: [{ id: 'a', widgets: [{ id: '1a', type: 'x', x: 0, y: 0, w: 1, h: '2' }, { id: 'a', type: 'x', x: 0, y: 0, w: 1, h: 1 }] }] });
 	assert.equal(errs.length, 3);
+});
+
+test('migrate a version 1 design: grid.size becomes spacing in px', () => {
+	const v1 = { format: 'zerolag-ui-studio', version: 1, meta: { name: 'x' }, board: 'custom', display: { w: 240, h: 320, color: 'rgb565' },
+		theme: 'dark', grid: { size: 4, snap: false, show: true }, variables: [], screens: [{ id: 'main', name: 'Main', widgets: [] }] };
+	const d = normalize(migrate(v1));
+	assert.equal(d.version, VERSION);
+	assert.deepEqual(d.grid, { ...G.GRID_DEFAULTS, snap: false, spacing: 4 });
+	assert.equal(d.display.dpi, null);
+	assert.deepEqual(validate(d), []);
+	assert.equal(v1.grid.size, 4, 'the old object is not changed');
+});
+
+test('grid units: px, mm and inch at a given dpi', () => {
+	assert.equal(G.toPx(8, 'px', 143), 8);
+	assert.equal(G.toPx(1, 'in', 143), 143);
+	assert.ok(Math.abs(G.toPx(25.4, 'mm', 160) - 160) < 1e-9);
+	assert.equal(G.convertSpacing(8, 'px', 'mm', 143), 1.4); /* 1.42 mm, 0.1 mm steps */
+	assert.equal(G.convertSpacing(1, 'mm', 'px', 254), 10);
+	assert.equal(G.clampSpacing(0, 'mm'), 0.1);
+	assert.equal(G.clampSpacing(999, 'px'), 256);
+	const d = createDesign();
+	assert.equal(G.dpiOf(d, { dpi: 143 }), 143, 'board value');
+	d.display.dpi = 200;
+	assert.equal(G.dpiOf(d, { dpi: 143 }), 200, 'own value wins');
+	assert.equal(G.dpiOf(createDesign(), null), G.DEFAULT_DPI);
+});
+
+test('snap follows the grid step and lands on whole pixels', () => {
+	const d = createDesign();
+	d.grid.unit = 'mm'; d.grid.spacing = 1; d.display.dpi = 160; /* 6.3 px */
+	const step = G.gridStep(d, null);
+	assert.ok(Math.abs(step - 160 / 25.4) < 1e-9);
+	assert.equal(G.snapTo(20, step), 19); /* 3 x 6.3 = 18.9 */
+	assert.ok(Number.isInteger(G.snapTo(33.3, step)));
+	d.grid.unit = 'mm'; d.grid.spacing = 0.1; /* 0.63 px is less than 1 px */
+	assert.equal(G.gridStep(d, null), 1);
+	assert.equal(G.snapTo(7.4, 1), 7);
+});
+
+test('normalizeGrid fixes bad values', () => {
+	const g = G.normalizeGrid({ unit: 'cm', spacing: -3, color: 'red', opacity: 5, majorEvery: 99, size: 4 });
+	assert.equal(g.unit, 'px');
+	assert.equal(g.spacing, 1);
+	assert.equal(g.color, G.GRID_DEFAULTS.color);
+	assert.equal(g.opacity, 1);
+	assert.equal(g.majorEvery, 20);
+	assert.ok(!('size' in g));
+});
+
+test('grid styles plugin: every style makes a tile in the grid colour', () => {
+	const styles = new Map();
+	registerGridStyles({ registerGridStyle: (s) => styles.set(s.id, s) });
+	assert.deepEqual([...styles.keys()], ['lines', 'dots', 'crosses', 'major-minor']);
+	const g = { ...G.GRID_DEFAULTS, color: '#ff8800', opacity: 0.3, majorEvery: 5 };
+	for (const s of styles.values()) {
+		const bg = G.gridBackground(g, 8, 2, s);
+		assert.match(bg.svg, /fill="#ff8800"/);
+		assert.match(bg.svg, /<(rect|circle) /);
+		assert.ok(bg.image.startsWith('url("data:image/svg+xml,'));
+	}
+	assert.equal(G.gridBackground(g, 8, 2, styles.get('lines')).size, '16px 16px');
+	assert.equal(G.gridBackground(g, 8, 2, styles.get('major-minor')).size, '80px 80px');
+	/* zoomed far out: lines 1 px apart on screen are thinned out to >= 5 px */
+	assert.equal(G.gridBackground(g, 1, 1, styles.get('lines')).size, '8px 8px');
+	assert.doesNotMatch(G.gridBackground(g, 1, 0.5, styles.get('major-minor')).svg, /<rect x="0.5/);
 });
 
 console.log(n + ' tests passed');

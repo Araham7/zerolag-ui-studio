@@ -5,7 +5,7 @@
  * each plugin's license and credit. */
 
 export const API_VERSION = 1;
-export const KINDS = ['toolkit', 'widget-pack', 'board', 'exporter', 'tool', 'importer'];
+export const KINDS = ['toolkit', 'widget-pack', 'board', 'exporter', 'tool', 'importer', 'grid-style'];
 
 export class PluginRegistry {
 	constructor(bus) {
@@ -16,6 +16,7 @@ export class PluginRegistry {
 		this.exporters = new Map();
 		this.tools = new Map();
 		this.importers = new Map();
+		this.gridStyles = new Map();
 		this.failed = [];
 	}
 
@@ -32,6 +33,11 @@ export class PluginRegistry {
 			registerExporter: add(this.exporters, 'exporter'),
 			registerTool: add(this.tools, 'tool'),
 			registerImporter: add(this.importers, 'importer'),
+			/* an editor grid style (see editor/js/core/grid.js) */
+			registerGridStyle: (def) => {
+				if (typeof def?.tile !== 'function') throw new Error(manifest.id + ': grid style needs a tile() function');
+				add(this.gridStyles, 'grid style')(def);
+			},
 			/* a widget pack adds widgets to a toolkit that is already loaded */
 			registerWidgets: (toolkitId, widgets) => {
 				const tk = this.toolkits.get(toolkitId);

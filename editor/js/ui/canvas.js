@@ -5,6 +5,7 @@
 
 import { icon } from './icons.js';
 import { updateWidgets } from '../core/commands.js';
+import { gridBackground, snapTo } from '../core/grid.js';
 
 const $ = (id) => document.getElementById(id);
 const DIRS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -120,11 +121,26 @@ export class CanvasView {
 		if (this.cv.width !== cw || this.cv.height !== ch) { this.cv.width = cw; this.cv.height = ch; }
 		this.ctx.setTransform(k, 0, 0, k, 0, 0);
 		this.app.renderer.draw(this.ctx, d, this.s);
-		this.ov.classList.toggle('grid', !!d.grid.show);
-		const g = Math.max(2, d.grid.size) * z;
-		this.ov.style.backgroundSize = g + 'px ' + g + 'px';
+		this.drawGrid();
 		this.drawSel();
 		this.updateBar();
+	}
+
+	/* The grid is a CSS background on the overlay (an SVG tile from the
+	 * grid style plugin). It is redrawn only when its look or the zoom
+	 * changes. preview = settings not saved yet (colour / opacity while
+	 * the slider moves). */
+	drawGrid(preview) {
+		const g = preview ? { ...this.d.grid, ...preview } : this.d.grid, ov = this.ov;
+		ov.classList.toggle('grid', !!g.show);
+		if (!g.show) { ov.style.backgroundImage = ''; this.gridKey = ''; return; }
+		const step = this.app.gridStep();
+		const key = [g.style, g.color, g.opacity, g.majorEvery, step, this.zoom].join('|');
+		if (key === this.gridKey) return;
+		this.gridKey = key;
+		const bg = gridBackground(g, step, this.zoom, this.app.reg.gridStyles.get(g.style));
+		ov.style.backgroundImage = bg.image;
+		ov.style.backgroundSize = bg.size;
 	}
 
 	drawSel() {
@@ -188,9 +204,8 @@ export class CanvasView {
 	}
 
 	snap(v, e) {
-		const g = this.d.grid;
-		if (!g.snap || e?.altKey) return Math.round(v);
-		return Math.round(v / g.size) * g.size;
+		if (!this.d.grid.snap || e?.altKey) return Math.round(v);
+		return snapTo(v, this.app.gridStep());
 	}
 
 	/* centre of what is visible of the screen (for tap-to-add) */

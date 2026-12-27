@@ -28,7 +28,8 @@ Put widgets on a screen, set their properties, switch boards and themes, and see
 5. Add screens, try the 20 zerolag-ui themes, switch the editor between light and dark.
 6. Undo / redo everything, save the design as a `.design.json` file and open it again. The open design is saved in the browser by itself.
 7. See the screen exactly as the board draws it: the canvas is drawn by zerolag-ui compiled to WebAssembly (full edition, and lite for Uno / Nano / Mega). Details: [docs/wasm-preview.md](docs/wasm-preview.md).
-8. Delete the selected widget with one tap on the red 🗑 button next to it (also Delete / Backspace, or Delete in Properties). Undo brings it back.
+8. Set the background grid your way: unit (px, mm or inch, using the board's real pixel density), spacing, style (lines, dots, crosses, major + minor lines), colour and opacity. Snap follows the grid. The grid is only for the editor: it is never drawn into the preview or the code. Details: [docs/editor.md](docs/editor.md#what-you-can-do).
+9. Delete the selected widget with one tap on the red 🗑 button next to it (also Delete / Backspace, or Delete in Properties). Undo brings it back.
 
 Full guide with all keys and touch gestures: [docs/editor.md](docs/editor.md).
 
@@ -46,13 +47,15 @@ flowchart LR
         T1["zerolag-ui<br/>60 widgets, 20 themes"]
         T2["zerolag-ui lite<br/>46 widgets, OLED"]
         B["Boards"]
+        GS["Grid styles<br/>lines, dots, crosses,<br/>major + minor"]
         X["Exporters (phase 3)"]
     end
     U["You: drag, tap, type"] --> UI["Editor panels<br/>widgets, canvas,<br/>layers, properties"]
     UI --> C --> M --> E --> UI
     E --> R["Renderer<br/>zerolag-ui in WebAssembly<br/>(JS drawing as fallback)"]
     R --> W["engine/ bridge (C)<br/>+ zerolag-ui submodule"]
-    L --> T1 & T2 & B & X
+    L --> T1 & T2 & B & GS & X
+    GS --> UI
     M --> S["Autosave + .design.json"]
 ```
 

@@ -62,6 +62,11 @@ export function examples(reg) {
 	], 'Motor panel') });
 	/* the round watch example of the display shapes (design format 3, GC9A01 240 x 240 circle) */
 	out.push({ name: 'full-round-watch', design: normalize(migrate(JSON.parse(readFileSync(new URL('../../editor/examples/round-watch.design.json', import.meta.url), 'utf8')))) });
+	/* the same watch on a hexagon (a polygon shape): one span per row from the outline,
+	 * and rows at the top and bottom that the glass hides */
+	const hex = normalize(migrate(JSON.parse(readFileSync(new URL('../../editor/examples/round-watch.design.json', import.meta.url), 'utf8'))));
+	hex.display.shape = { type: 'polygon', sides: 6, rotation: 30 };   /* flat top and bottom: those rows are hidden */
+	out.push({ name: 'full-hex-watch', design: hex });
 	/* the design an AI made through the MCP server (tools/mcp/examples/ai-fan.mjs) */
 	out.push({ name: 'full-ai-fan', design: normalize(migrate(JSON.parse(readFileSync(new URL('../../editor/examples/ai-fan.design.json', import.meta.url), 'utf8')))) });
 	for (const th of lite.themes) out.push({ name: 'lite-' + th.key, design: base('zerolag-ui-lite', 'uno-ssd1306-128x64', 128, 64, 'mono', th.key, pack(lite, 128, 64, 1, 'p'), 'Lite ' + th.name) });

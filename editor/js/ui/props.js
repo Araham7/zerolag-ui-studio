@@ -349,7 +349,7 @@ export class Props {
 		}
 		if (sh.type !== 'rect') {
 			const outs = app.canvas.outside?.size || 0;
-			html += `<p class="hint">The framebuffer is still ${d.display.w} × ${d.display.h} pixels; the dimmed part is what the panel does not show. Exported code is the same as for a rectangle for now.</p>`;
+			html += `<p class="hint">The framebuffer is still ${d.display.w} × ${d.display.h} pixels; the dimmed part is what the panel does not show. The export writes this shape as a table, so zerolag-ui on the board does not draw or send the dimmed part.</p>`;
 			if (outs) html += `<div class="shape-warn">⚠ ${outs} widget${outs === 1 ? ' is' : 's are'} outside the shape on this screen (red box).</div>`;
 		}
 		return html;

@@ -271,4 +271,22 @@ test('round board preset brings a circle shape; shape change undoes', () => {
 	cb.redo(); assert.equal(m.design.display.shape.type, 'polygon');
 });
 
+test('visible rows table for zerolag-ui (option B): circle, flat hexagon, rect', () => {
+	const W = 240, H = 240;
+	assert.equal(S.visibleRows({ w: W, h: H, shape: { type: 'rect' } }, shapes), null);
+	const c = S.visibleRows({ w: W, h: H, shape: { type: 'circle' } }, shapes);
+	assert.equal(c.length, 2 * H);
+	assert.deepEqual([c[2 * 119], c[2 * 119 + 1]], [0, 240], 'middle row: all of it');
+	assert.ok(c[0] > 100 && c[1] < 140 && c[0] < c[1], 'top row: a short span in the middle');
+	for (let y = 0; y < H; y++) {                    /* symmetric, and close to the true circle */
+		assert.equal(c[2 * y] + c[2 * y + 1], W, 'centred row ' + y);
+		const r = W / 2, dy = y + 0.5 - r, half = Math.sqrt(r * r - dy * dy);
+		assert.ok(Math.abs(c[2 * y] - Math.ceil(r - half - 0.5)) <= 1, 'row ' + y);   /* the outline is a polygon: within 1 px */
+	}
+	const h = S.visibleRows({ w: W, h: H, shape: { type: 'polygon', sides: 6, rotation: 30 } }, shapes);
+	assert.deepEqual([h[0], h[1]], [0, 0], 'flat top: the first rows show nothing');
+	assert.deepEqual([h[2 * 120], h[2 * 120 + 1]], [0, 240]);
+	assert.equal(S.visibleRows({ w: W, h: H, shape: { type: 'nope' } }, shapes), null, 'unknown shape: no table');
+});
+
 console.log(n + ' tests passed');

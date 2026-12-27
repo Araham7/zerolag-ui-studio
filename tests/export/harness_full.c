@@ -2,6 +2,7 @@
 /* harness_full.c: runs EXPORTED code (ui_gen.c) on the PC with zerolag-ui's
  * own simulator port (ports/sim) and writes the pixels of every screen, so
  * tests/export.test.mjs can check them against the WebAssembly preview.
+ * A shaped design sets its visible rows table (ui_visible_rows), as a board does.
  *   harness out-prefix          -> out-prefix.<screen>.rgba, prints pool use
  *   harness out-prefix events   -> also taps / drags widgets and prints the hooks that ran */
 #include "zl_ui_sim.h"
@@ -40,6 +41,7 @@ int main(int argc, char **argv)
 		zl_ui_sim sim;
 		int fmt = UI_SCREEN_FMT == ZL_UI_FMT_XRGB8888 ? ZL_UI_FMT_XRGB8888 : ZL_UI_FMT_RGB565;
 		if (zl_ui_sim_open(&sim, UI_SCREEN_W, UI_SCREEN_H, fmt, 40, pool, sizeof pool)) return 1;
+		zl_ui_display_set_visible(UI_VISIBLE_ROWS);   /* round or shaped screen: only what the glass shows */
 		ui_init();                         /* shows screen 0, as on a board */
 		if (s) ui_show(s);                 /* then the screen to check (cleans screen 0 first) */
 		settle();

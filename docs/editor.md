@@ -102,7 +102,7 @@ Other things:
 
   Grid settings on a phone: <br><img src="screens/grid-phone-properties.png" width="200">
 
-- **Display shape:** Properties with nothing selected → Display shape: rectangle, rounded rectangle (corner radius), circle, ellipse, regular polygon (sides 3 to 12, rotation), or custom (tap points with **Edit points**, or **Import SVG** by pasting the code or choosing a file). The part the panel does not show is dimmed on the canvas; a widget partly outside gets a dashed red box, fully outside a solid one, a ⚠ in layers and a warning in Properties. Every change is one undo step. Full guide: [display-shapes.md](display-shapes.md).
+- **Display shape:** Properties with nothing selected → Display shape: rectangle, rounded rectangle (corner radius), circle, ellipse, regular polygon (sides 3 to 12, rotation), or custom (tap points with **Edit points**, or **Import SVG** by pasting the code or choosing a file). The part the panel does not show is dimmed on the canvas; a widget partly outside gets a dashed red box, fully outside a solid one, a ⚠ in layers and a warning in Properties. Every change is one undo step. The export writes the shape into `ui_gen.c` as a table of visible rows, so zerolag-ui on the board does not draw or send the hidden part. Full guide: [display-shapes.md](display-shapes.md).
 
   | Round watch | Custom shape from an SVG | Drawing points (phone) |
   |---|---|---|
@@ -126,7 +126,7 @@ Other things:
 | `editor/js/core/commands.js` | command bus (undo / redo) and the commands |
 | `editor/js/core/events.js` | event bus |
 | `editor/js/core/plugins.js` | plugin loader |
-| `editor/js/core/shape.js` | display shapes: outline, inside test, widget check, circular layout, SVG point fitting and simplifying |
+| `editor/js/core/shape.js` | display shapes: outline, inside test, widget check, visible rows table for the export, circular layout, SVG point fitting and simplifying |
 | `editor/js/ui/svg-import.js` | SVG import for a custom display shape (geometry only, nothing in the file is run) |
 | `editor/js/core/grid.js` | grid units, dpi, spacing, snap, and the grid picture (one SVG tile used as a CSS background) |
 | `editor/js/render/wasm.js` | the WebAssembly renderer: real zerolag-ui pixels, falls back to the JS renderer |

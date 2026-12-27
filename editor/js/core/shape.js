@@ -85,6 +85,32 @@ export function inside(pts, x, y) {
 	return c;
 }
 
+/* The rows of the screen that the glass shows, for zerolag-ui's
+ * zl_ui_display.visible: two numbers per row, x0 and x1 (x1 not included).
+ * A pixel counts by its centre, as in classify(). One span per row: a shape
+ * with a hole or two parts in a row gets the outer bounds (zerolag-ui then
+ * draws the gap too). A row with nothing visible is 0, 0. Returns null for
+ * a rectangle (the whole screen, no table). */
+export function visibleRows(display, types) {
+	if (isRect(display) || !types?.get(display.shape.type)) return null;
+	const W = display.w, H = display.h, pts = outlineOf(display, types), rows = new Array(2 * H).fill(0);
+	for (let y = 0; y < H; y++) {
+		const cy = y + 0.5;
+		let lo = Infinity, hi = -Infinity;
+		for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+			const [xi, yi] = pts[i], [xj, yj] = pts[j];
+			if (yi > cy === yj > cy) continue;
+			const x = ((xj - xi) * (cy - yi)) / (yj - yi) + xi;
+			if (x < lo) lo = x;
+			if (x > hi) hi = x;
+		}
+		if (lo > hi) continue;
+		const x0 = Math.max(0, Math.ceil(lo - 0.5)), x1 = Math.min(W, Math.floor(hi - 0.5) + 1);
+		if (x0 < x1) { rows[2 * y] = x0; rows[2 * y + 1] = x1; }
+	}
+	return rows;
+}
+
 /* Is a widget box inside the shape?  'in', 'partial' or 'out'.
  * Checks points along the box edges (every 2 px, at most 48 per edge) and
  * the outline corners that fall in the box, so thin parts are not missed.

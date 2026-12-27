@@ -6,6 +6,8 @@
  * them to the preview engine). So the exported code and the preview start
  * from the same values. No DOM here: it runs in the browser and in Node. */
 
+import { visibleRows } from '../core/shape.js';
+
 /* The same value text as the preview scene (scene.js val()). */
 export const valText = (v) => (v === true ? '1' : v === false ? '0' : typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v ?? '').replace(/[\x1c-\x1f]/g, ' '));
 
@@ -71,7 +73,7 @@ export function buildIR(design, reg) {
 		name: design.meta?.name || 'My UI',
 		toolkit: tk.id, edition: tk.edition, mono: !!tk.mono,
 		board: board ? { ...board } : { id: design.board, name: design.board },
-		display: { w: design.display.w, h: design.display.h, color: design.display.color, shape: design.display.shape?.type || 'rect' },
+		display: { w: design.display.w, h: design.display.h, color: design.display.color, shape: design.display.shape?.type || 'rect', rows: visibleRows(design.display, reg.shapes) },
 		theme: { key: theme.key, id: theme.id, name: theme.name, ink: theme.ink, top: theme.top },
 		screens, credits,
 		design,

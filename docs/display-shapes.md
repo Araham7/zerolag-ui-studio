@@ -24,12 +24,13 @@ flowchart LR
     O --> C["Check every widget<br/>in / partly out / out"]
     C --> R["Red box on the canvas,<br/>⚠ in layers,<br/>warning in Properties"]
     O --> H["Circular layout helper<br/>(centre + radius)"]
-    O -.-> B["Option B (later):<br/>mask table in exported code,<br/>zerolag-ui skips hidden pixels"]
+    O --> B["Exported code:<br/>ui_visible_rows table<br/>(x0, x1 per row)"]
+    B --> Z["zerolag-ui<br/>disp.visible: draws and sends<br/>only what the glass shows"]
 ```
 
 - The mask is drawn **on top of** the preview, for both the WebAssembly preview (real zerolag-ui pixels) and the quick JS drawing. Nothing about the shape goes into the preview pixels, so the pixel test against zerolag-ui's own simulator stays exact.
 - The part outside the shape is drawn in the colour of the device frame, so the screen looks like the real panel. A dashed line marks the edge.
-- **Exported code does not change** (option A). The shape is saved in the design and helps you place widgets. Option B, later, also puts the shape into the exported code (see below).
+- **Exported code knows the shape** (option B, below). The shape is saved in the design, helps you place widgets, and goes into `ui_gen.c` as a table, so zerolag-ui on the board does not draw or send the hidden part.
 
 ## The shapes
 
@@ -128,14 +129,53 @@ The built-in shapes are in `editor/plugins/display-shapes/plugin.js`, the geomet
 
 Other examples: `{ "type": "rounded", "radius": 24 }`, `{ "type": "polygon", "sides": 8, "rotation": 22.5 }`, `{ "type": "custom", "points": [[0.5, 0], [1, 0.4], [0.8, 1], [0.2, 1], [0, 0.4]] }` (fractions of the screen; `"source": "svg"` marks a shape from an SVG). Format version 3; older files open as rectangles. See [design-format.md](design-format.md).
 
-## Option B (later): the shape in exported code
+## Option B: the shape in exported code
 
-Option A (this page) is only in Studio. Option B, after A, will:
+When the display is not a rectangle, the export writes the shape into the code, and zerolag-ui (commit `15d9c18` and later) uses it: it does not draw, and does not send to the panel, the rows and pixels the glass does not show. On a round 240 × 240 panel that is about 22% less work.
 
-1. export a small table with the visible span of each row (`x0`, `x1` per row: 2 × H numbers, 960 bytes for 240 × 240), or a 1-bit mask for odd custom shapes;
-2. add clipping support in zerolag-ui so it does not draw (and does not send to the panel) the pixels outside the shape, which makes drawing and flushing faster on round panels.
+```mermaid
+flowchart LR
+    D["display.shape"] --> T["Studio: visible span of each row<br/>(pixel centres inside the outline)"]
+    T --> G["ui_gen.c<br/>const uint16_t ui_visible_rows[2 * H]"]
+    G --> H["ui_gen.h<br/>#define UI_VISIBLE_ROWS ui_visible_rows"]
+    H --> M["main program<br/>disp.visible = UI_VISIBLE_ROWS;<br/>zl_ui_init(&disp, ...)"]
+    M --> Z["zerolag-ui: dirty areas cut to the rows,<br/>hidden rows never sent"]
+```
 
-Point 2 is a change in the [zerolag-ui](https://github.com/Araham7/zerolag-ui) repo itself, so it is planned together with the toolkit work there.
+What the export writes:
+
+```c
+/* ui_gen.h */
+extern const uint16_t ui_visible_rows[2 * UI_SCREEN_H];   /* x0, x1 (x1 not included) per row */
+#define UI_VISIBLE_ROWS ui_visible_rows                    /* a rectangle: #define UI_VISIBLE_ROWS NULL */
+
+/* ui_gen.c: 2 x 240 numbers = 960 bytes of flash for a 240 x 240 circle */
+const uint16_t ui_visible_rows[2 * UI_SCREEN_H] = {
+	110, 130, 101, 139, 96, 144, 91, 149, ...
+};
+
+/* every main program Studio writes (Arduino, ESP-IDF, STM32, plain C, Linux) */
+disp.visible = UI_VISIBLE_ROWS;   /* before zl_ui_init() */
+```
+
+- **One span per row.** Each row has one `x0, x1` pair: the first and the last pixel whose centre is inside the outline. A shape with a hole, or with two parts on one row (a custom shape like a C), gets the outer bounds of that row: the gap is drawn too. A row with nothing visible is `0, 0`.
+- **Screen coordinates**, after rotation, the same as `UI_SCREEN_W` × `UI_SCREEN_H`.
+- **A rectangle** gets no table: `UI_VISIBLE_ROWS` is `NULL` and nothing changes.
+- **Flash** for the table (2 × H × 2 bytes) is in Studio's size estimate.
+- Your own code can change it at run time with `zl_ui_display_set_visible(rows)` (another shape, a new rotation; `NULL` = all).
+
+### Checked
+
+`tests/export.test.mjs` exports the round watch example (circle) and the same watch on a flat-top hexagon, builds `ui_gen.c` with the C compiler of the PC and zerolag-ui's own simulator port, sets the table as a board would, and checks:
+
+| What | Result |
+|---|---|
+| Pixels inside the shape, exported code vs the preview | 0 differ (circle and hexagon) |
+| Rows the glass hides (hexagon: 16 at the top, 16 at the bottom = 7,680 pixels) | never sent |
+| Without the table (the test was run once with it removed) | the check fails: 7,680 pixels sent |
+| Arduino sketch for the round board (GC9A01 driver + table) | built by arduino-cli for ESP32 in CI |
+
+Some pixels just outside the edge, inside a row's area, can still be written (text, images, the buffer of a strip). They are outside the glass, so they are never seen. Not tested on a real panel yet.
 
 ---
 <sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>

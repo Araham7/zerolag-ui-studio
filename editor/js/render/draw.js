@@ -6,6 +6,12 @@
 
 const TAU = Math.PI * 2;
 const lines = (s, def = '') => String(s ?? def).split('\n');
+/* zl_ui_mix: t 0 = a, 255 = b (colours as #rrggbb) */
+const mix = (a, b, t) => {
+	const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16), u = 255 - t;
+	const ch = (s) => Math.floor((((A >> s) & 255) * u + ((B >> s) & 255) * t + 127) / 255);
+	return '#' + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0');
+};
 const num = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
 const frac = (p, key = 'value') => {
 	const lo = num(p.min, 0), hi = num(p.max, 100), v = num(p[key], lo);
@@ -330,18 +336,30 @@ export const drawers = {
 	},
 
 	keyboard(P, w, h, p) {
-		const rows = p.mode === 'number' ? ['123', '456', '789', '.0⌫'] : p.mode === 'symbols' ? ['!@#$%^&*()', '-_=+[]{};', ':\'",.<>/?', ' '] : p.mode === 'ABC' ? ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM', ' '] : ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', ' '];
+		/* zerolag-ui's own key maps (w_text.c); a number before a key is its width */
+		const M = {
+			abc: ['q w e r t y u i o p', 'a s d f g h j k l', '2⇧ z x c v b n m 2⌫', '21# , 5␣ . 2⏎'],
+			ABC: ['Q W E R T Y U I O P', 'A S D F G H J K L', '2⇧ Z X C V B N M 2⌫', '21# , 5␣ . 2⏎'],
+			symbols: ['1 2 3 4 5 6 7 8 9 0', '@ # $ % & * - + ( )', '2abc ! " \' : ; / ? 2⌫', '2abc , 5␣ . 2⏎'],
+			number: ['1 2 3 ⌫', '4 5 6 -', '7 8 9 .', '20 ← ⏎'],
+		};
+		const rows = (M[p.mode] || M.abc).map((r) => r.split(' ').map((k) => (/^[25]./.test(k) ? { k: k.slice(1), n: +k[0] } : { k, n: 1 })));
 		const { c, t } = P, rh = h / rows.length, g = 2;
 		P.rr(0, 0, w, h, 0, c.surface2);
 		rows.forEach((row, ri) => {
-			const keys = row === ' ' ? ['ABC', '123', 'space', '⏎'] : [...row], kw = (w - g) / (row === ' ' ? 5 : 10);
-			const total = row === ' ' ? kw * 5 : kw * keys.length, x0 = (w - total) / 2;
-			let x = x0;
-			keys.forEach((k) => {
-				const ww = k === 'space' ? kw * 2 : kw;
-				P.rr(x + g / 2, ri * rh + g, ww - g, rh - g * 1.5, Math.min(4, t.radius), k.length > 1 ? c.surface : c.surface, null);
-				P.text(k === 'space' ? '' : k, x + ww / 2, ri * rh + rh / 2, { size: 'small', align: 'center', max: ww - 2 });
-				x += ww;
+			const units = row.reduce((s, k) => s + k.n, 0), u = (w - g) / units;
+			let x = g / 2;
+			row.forEach(({ k, n }) => {
+				const kx = x + g / 2, ky = ri * rh + g, kwid = u * n - g, kh = rh - g * 1.5;
+				/* as zerolag-ui: in dark themes a key is a little lighter than the keyboard, with a thin outline */
+				P.rr(kx, ky, kwid, kh, Math.min(4, t.radius), t.dark ? mix(c.surface2, c.text, 30) : c.surface, t.dark ? mix(c.surface2, c.text, 55) : c.border, 1);
+				if (k === '␣') {                         /* space: open box sign under the middle */
+					const sw = Math.max(10, Math.min(kwid / 3, 48)), sh = Math.max(4, kh / 5), lw = kh >= 30 ? 2 : 1;
+					const sx = kx + (kwid - sw) / 2, sy = ky + (kh * 2) / 3;
+					P.x.fillStyle = c.muted;
+					P.x.fillRect(sx, sy - lw, sw, lw); P.x.fillRect(sx, sy - sh, lw, sh); P.x.fillRect(sx + sw - lw, sy - sh, lw, sh);
+				} else P.text(k, kx + kwid / 2, ky + kh / 2, { size: 'small', align: 'center', max: kwid - 2 });
+				x += u * n;
 			});
 		});
 	},
@@ -351,7 +369,7 @@ export const drawers = {
 		const rh = h / rows.length, g = t.mono ? 1 : t.gap / 2;
 		rows.forEach((r, ri) => r.forEach((k, ki) => {
 			const kw = w / r.length;
-			t.mono ? P.rr(ki * kw + 0.5, ri * rh + 0.5, kw - 1, rh - 1, 0, null, c.text, 1) : P.box(ki * kw + g / 2, ri * rh + g / 2, kw - g, rh - g, c.surface2);
+			t.mono ? P.rr(ki * kw + 0.5, ri * rh + 0.5, kw - 1, rh - 1, 0, null, c.text, 1) : t.dark ? P.box(ki * kw + g / 2, ri * rh + g / 2, kw - g, rh - g, mix(c.surface2, c.text, 30), mix(c.surface2, c.text, 55), 1) : P.box(ki * kw + g / 2, ri * rh + g / 2, kw - g, rh - g, c.surface2);
 			P.text(k, ki * kw + kw / 2, ri * rh + rh / 2, { align: 'center', max: kw - 2 });
 		}));
 	},
@@ -480,6 +498,7 @@ export const drawers = {
 		bt.forEach((s, i) => {
 			const x = t.pad + i * (bw + t.pad), y = h - bh - (t.mono ? 2 : t.pad), last = i === bt.length - 1;
 			if (t.mono) { if (last) { P.x.fillStyle = c.text; P.x.fillRect(x, y, bw, bh); } else P.rr(x + 0.5, y + 0.5, bw - 1, bh - 1, 0, null, c.text, 1); }
+			else if (!last && t.dark) P.box(x, y, bw, bh, mix(c.surface2, c.text, 30), mix(c.surface2, c.text, 55), 1);
 			else P.box(x, y, bw, bh, last ? c.primary : c.surface2);
 			P.text(s, x + bw / 2, y + bh / 2, { size: 'small', align: 'center', color: last ? (t.mono ? c.bg : c.on_primary) : c.text, max: bw - 2 });
 		});

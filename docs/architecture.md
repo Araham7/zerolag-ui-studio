@@ -79,7 +79,7 @@ Every plugin is a folder with a `manifest.json` and one JS module. The kinds:
 | `exporter` | turns the IR and the emitter's files into a project for one build system: `{ id, name, editions, description, project(ir, ui) }` | plain C, Arduino (32-bit), Arduino Uno / Nano / Mega (lite), ESP-IDF, STM32 (CMake), Linux framebuffer (`editor/plugins/exporters/`) |
 | `tool` | an extra panel | (later) theme editor, image and font converter |
 | `importer` | reads another file format into a design | (later) |
-| `display-shape` | a display shape: turns its settings into an outline polygon; Studio dims what is outside it and warns about widgets outside (editor only for now, see [display-shapes.md](display-shapes.md)) | rectangle, rounded rectangle, circle, ellipse, regular polygon, custom (points or SVG) |
+| `display-shape` | a display shape: turns its settings into an outline polygon; Studio dims what is outside it and warns about widgets outside; the export writes it as a visible rows table for zerolag-ui (see [display-shapes.md](display-shapes.md)) | rectangle, rounded rectangle, circle, ellipse, regular polygon, custom (points or SVG) |
 | `grid-style` | an editor grid look: draws one SVG tile, repeated by the browser (editor only, never in the preview or exported code) | lines, dots, crosses, major + minor lines |
 
 Example `manifest.json` (this is the real one of the built-in zerolag-ui plugin):

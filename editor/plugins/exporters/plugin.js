@@ -8,7 +8,7 @@
 
 /* zerolag-ui version the exports are written and tested against (= the
  * submodule third_party/zerolag-ui; tests/api.test.mjs checks they match) */
-export const ZEROLAG_UI_REF = '3211defb233b3534be211fe50f9b0260bed303d2';
+export const ZEROLAG_UI_REF = '15d9c18bbb3a5a6d6e88d6b79dc047f9876f4821';
 const ZL_GIT = 'https://github.com/Araham7/zerolag-ui.git';
 const ZL_ZIP = `https://github.com/Araham7/zerolag-ui/archive/${ZEROLAG_UI_REF}.zip`;
 
@@ -59,8 +59,8 @@ const base = (ir, ui, dir = '') => ({
 function panel(ir) {
 	const id = ir.board.id || '';
 	if (id.startsWith('rp2040')) return { type: 'ZL_UI_LCD_ST7789', invert: 1, bgr: 0, pins: { MOSI: 19, MISO: 16, SCK: 18, LCD_CS: 17, LCD_DC: 20, LCD_RST: 21, TOUCH_CS: 22 } };
-	if (id.includes('gc9a01')) return { type: 'ZL_UI_LCD_ST7789', invert: 1, bgr: 0, note: 'zerolag-ui has no GC9A01 driver yet: the ST7789 start-up is written here and the GC9A01 needs its own; the UI code (ui_gen.c) is the same.', pins: { MOSI: 23, MISO: 19, SCK: 18, LCD_CS: 5, LCD_DC: 2, LCD_RST: 4, TOUCH_CS: 15 } };
-	if (id.startsWith('esp32s3')) return { type: 'ZL_UI_LCD_ILI9341', invert: 0, bgr: 1, note: 'zerolag-ui has no ST7796 driver yet: the ILI9341 start-up is used, which many ST7796 panels accept. Check yours.', pins: { MOSI: 11, MISO: 13, SCK: 12, LCD_CS: 10, LCD_DC: 9, LCD_RST: 8, TOUCH_CS: 7 } };
+	if (id.includes('gc9a01')) return { type: 'ZL_UI_LCD_GC9A01', invert: 1, bgr: 1, note: 'GC9A01 IPS panels want invert = 1. Picture mirrored? set lcd.mirror = 1. Dark or pale? put your module maker\'s init table in lcd.init_seq.', pins: { MOSI: 23, MISO: 19, SCK: 18, LCD_CS: 5, LCD_DC: 2, LCD_RST: 4, TOUCH_CS: 15 } };
+	if (id.startsWith('esp32s3')) return { type: 'ZL_UI_LCD_ST7796', invert: 0, bgr: 1, note: 'Most ST7796S modules are not inverted; an IPS one may need lcd.invert = 1.', pins: { MOSI: 11, MISO: 13, SCK: 12, LCD_CS: 10, LCD_DC: 9, LCD_RST: 8, TOUCH_CS: 7 } };
 	return { type: 'ZL_UI_LCD_ILI9341', invert: 0, bgr: 1, pins: { MOSI: 23, MISO: 19, SCK: 18, LCD_CS: 5, LCD_DC: 2, LCD_RST: 4, TOUCH_CS: 15 } };
 }
 
@@ -78,6 +78,7 @@ const plainC = {
 			'\t(void)d; (void)a; (void)px;   /* send the pixels of area a to your screen */', '}', '',
 			'int main(void)', '{', '\tdisp.w = UI_SCREEN_W; disp.h = UI_SCREEN_H; disp.fmt = UI_SCREEN_FMT;',
 			'\tdisp.buf = lines; disp.buf_px = UI_SCREEN_W * 20; disp.flush = flush;',
+			'\tdisp.visible = UI_VISIBLE_ROWS;   /* round or shaped glass: draw only what it shows */',
 			'\tzl_ui_init(&disp, pool, sizeof pool);', '\tui_init();', '\tfor (;;) {',
 			'\t\t/* zl_ui_pointer(x, y, down) when the touch screen reports */',
 			'\t\tzl_ui_tick(0 /* your millisecond clock */);', '\t}', '}', ''].join('\n') : [
@@ -95,7 +96,7 @@ const plainC = {
 /* ------------------------------------------------------------ Arduino (32-bit) */
 const arduino = {
 	id: 'arduino', name: 'Arduino sketch (ESP32, RP2040, 32-bit boards)', editions: ['full'],
-	description: 'A sketch folder with zerolag-ui\'s own ILI9341 / ST7789 and XPT2046 drivers on the SPI library.',
+	description: 'A sketch folder with zerolag-ui\'s own display drivers (ILI9341, ST7789, ST7796S, GC9A01) and XPT2046 touch on the SPI library.',
 	project(ir, ui) {
 		const n = sketchName(ir), d = n + '/', pn = panel(ir), P = pn.pins, touch = ir.board.touch !== false;
 		const ino = [`/* ${n}.ino: "${ir.name}" made with zerolag-ui Studio.`,
@@ -125,7 +126,7 @@ const arduino = {
 			...(touch ? ['\ttouch.xfer = touch_xfer; touch.z_min = 300;', '\ttouch.cal.raw_x0 = 200; touch.cal.raw_x1 = 3900;   /* measure yours at the corners */',
 				'\ttouch.cal.raw_y0 = 240; touch.cal.raw_y1 = 3800;', '\ttouch.cal.w = UI_SCREEN_W; touch.cal.h = UI_SCREEN_H;'] : []), '',
 			'\tdisp.w = UI_SCREEN_W; disp.h = UI_SCREEN_H; disp.fmt = ZL_UI_FMT_RGB565_SWAP;', '\tdisp.buf = lines; disp.buf_px = UI_SCREEN_W * 16;',
-			'\tdisp.flush = zl_ui_lcd_flush; disp.user = &lcd;', '\tzl_ui_init(&disp, pool, sizeof pool);', '\tui_init();', '}', '',
+			'\tdisp.flush = zl_ui_lcd_flush; disp.user = &lcd;', '\tdisp.visible = UI_VISIBLE_ROWS;   /* round or shaped glass: draw only what it shows */', '\tzl_ui_init(&disp, pool, sizeof pool);', '\tui_init();', '}', '',
 			'void loop()', '{',
 			...(touch ? ['\tstatic bool was;', '\tzl_coord x, y;', '\tbool down = zl_ui_xpt2046_read(&touch, &x, &y);', '\tif (down || was) zl_ui_pointer(x, y, down);', '\twas = down;'] : []),
 			'\tzl_ui_tick(millis());', '\tdelay(5);', '}', ''].filter((l) => l !== null).join('\n');
@@ -171,7 +172,7 @@ const arduinoLite = {
 /* ------------------------------------------------------------ ESP-IDF */
 const espIdf = {
 	id: 'esp-idf', name: 'ESP-IDF project (ESP32, ESP32-S3)', editions: ['full'],
-	description: 'An ESP-IDF 5.x project with zerolag-ui as a component, ILI9341 + XPT2046 on SPI.',
+	description: 'An ESP-IDF 5.x project with zerolag-ui as a component, its own display driver for the board (ILI9341, ST7796S, GC9A01...) + XPT2046 on SPI.',
 	project(ir, ui) {
 		const n = sketchName(ir).toLowerCase(), pn = panel(ir), P = pn.pins, touch = ir.board.touch !== false;
 		const target = (ir.board.id || '').startsWith('esp32s3') ? 'esp32s3' : 'esp32';
@@ -206,7 +207,7 @@ const espIdf = {
 			touch ? '\ttouch = (zl_ui_xpt2046){ .xfer = touch_xfer, .z_min = 300, .cal = { .raw_x0 = 200, .raw_x1 = 3900, .raw_y0 = 240, .raw_y1 = 3800, .w = UI_SCREEN_W, .h = UI_SCREEN_H } };' : null, '',
 			'\tdisp = (zl_ui_display){ .w = UI_SCREEN_W, .h = UI_SCREEN_H, .fmt = ZL_UI_FMT_RGB565_SWAP,',
 			'\t                        .buf = heap_caps_malloc(UI_SCREEN_W * ROWS * 2, MALLOC_CAP_DMA), .buf_px = UI_SCREEN_W * ROWS,',
-			'\t                        .flush = zl_ui_lcd_flush, .user = &lcd };', '\tzl_ui_init(&disp, pool, sizeof pool);', '\tui_init();', '',
+			'\t                        .flush = zl_ui_lcd_flush, .user = &lcd, .visible = UI_VISIBLE_ROWS };', '\tzl_ui_init(&disp, pool, sizeof pool);', '\tui_init();', '',
 			touch ? '\tbool was = false;' : null, '\tfor (;;) {',
 			...(touch ? ['\t\tzl_coord x, y;', '\t\tbool down = zl_ui_xpt2046_read(&touch, &x, &y);', '\t\tif (down || was) zl_ui_pointer(x, y, down);', '\t\twas = down;'] : []),
 			'\t\tzl_ui_tick((uint32_t)(esp_timer_get_time() / 1000));', '\t\tvTaskDelay(pdMS_TO_TICKS(5));', '\t}', '}', ''].filter((l) => l !== null).join('\n');
@@ -244,7 +245,7 @@ const stm32 = {
 			'static void flush(zl_ui_display *d, const zl_ui_area *a, const void *px)', '{', `\tconst ${fb} *p = px;`, '\tint w = a->x1 - a->x0;',
 			'\tfor (int y = a->y0; y < a->y1; y++)', '\t\tfor (int x = 0; x < w; x++) ui_framebuffer[y * d->w + a->x0 + x] = *p++;', '}', '',
 			'void ui_port_start(void)', '{', '\tdisp.w = UI_SCREEN_W; disp.h = UI_SCREEN_H; disp.fmt = UI_SCREEN_FMT;',
-			'\tdisp.buf = lines; disp.buf_px = UI_SCREEN_W * 20; disp.flush = flush;', '\tzl_ui_init(&disp, pool, sizeof pool);', '\tui_init();', '}', '',
+			'\tdisp.buf = lines; disp.buf_px = UI_SCREEN_W * 20; disp.flush = flush;', '\tdisp.visible = UI_VISIBLE_ROWS;', '\tzl_ui_init(&disp, pool, sizeof pool);', '\tui_init();', '}', '',
 			'void ui_port_loop(void)', '{', '\t/* touch: call zl_ui_pointer(x, y, down) with your touch driver here */', '\tzl_ui_tick(ui_ms);', '}', ''].join('\n');
 		const main = ['/* main.c: starts the UI. With CubeMX / CubeIDE, call ui_port_start() after the',
 			' * MX_..._Init() calls and ui_port_loop() in the while (1) loop, and drop this file. */',
@@ -318,7 +319,7 @@ const linuxFb = {
 			' *   ZL_UI_INPUT=/dev/input/event0 ./' + n + ' */', '#include "zl_ui_linux_fb.h"', '#include "ui_gen.h"', '#include <signal.h>', '',
 			'static uint8_t pool[UI_POOL_SIZE];', 'static volatile int stop;', 'static void on_sig(int s) { (void)s; stop = 1; }', '',
 			'int main(void)', '{', '\tzl_ui_linux_fb fb;', '\tif (zl_ui_linux_fb_open(&fb, NULL, NULL, pool, sizeof pool)) return 1;',
-			'\tsignal(SIGINT, on_sig); signal(SIGTERM, on_sig);', '\tui_init();', '\tzl_ui_linux_fb_run(&fb, &stop);', '\tzl_ui_linux_fb_close(&fb);', '\treturn 0;', '}', ''].join('\n');
+			'\tsignal(SIGINT, on_sig); signal(SIGTERM, on_sig);', '\tzl_ui_display_set_visible(UI_VISIBLE_ROWS);   /* round or shaped screen: only what it shows */', '\tui_init();', '\tzl_ui_linux_fb_run(&fb, &stop);', '\tzl_ui_linux_fb_close(&fb);', '\treturn 0;', '}', ''].join('\n');
 		const cmake = ['# Linux framebuffer project made with zerolag-ui Studio.', 'cmake_minimum_required(VERSION 3.13)', `project(${n} C)`,
 			`set(ZEROLAG_UI_DIR "" CACHE PATH "a zerolag-ui folder (empty = download commit ${ZEROLAG_UI_REF.slice(0, 7)})")`,
 			'if(ZEROLAG_UI_DIR)', '  add_subdirectory(${ZEROLAG_UI_DIR} zerolag-ui)', '  set(ZL ${ZEROLAG_UI_DIR})', 'else()', '  include(FetchContent)',

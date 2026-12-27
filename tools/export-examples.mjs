@@ -16,7 +16,7 @@ const ex = Object.fromEntries(examples(studio.reg).map((e) => [e.name, e.design]
 /* the same 60-widget design on the ESP32-S3 board and on the Discovery board */
 const onBoard = (d, board) => { const b = studio.reg.boards.get(board); return { ...JSON.parse(JSON.stringify(d)), board, display: { w: b.w, h: b.h, color: b.color, dpi: null } }; };
 const jobs = [
-	['plain-c', 'motor', ex['full-motor']], ['plain-c', 'lite', ex['lite-panel']],
+	['plain-c', 'motor', ex['full-motor']], ['plain-c', 'lite', ex['lite-panel']], ['plain-c', 'hex', ex['full-hex-watch']],
 	['arduino', 'motor', ex['full-motor']], ['arduino', 'all', onBoard(ex['full-dark'], 'esp32s3-st7796-320x480')],
 	['arduino-lite', 'uno', ex['lite-panel']], ['arduino-lite', 'nano', onBoard(ex['lite-tricky'], 'nano-ssd1306-128x32')],
 	['arduino-lite', 'mega', onBoard(ex['lite-oled_white'], 'mega-sh1106-128x64')], ['arduino-lite', 'mega-tricky', ex['lite-tricky']],

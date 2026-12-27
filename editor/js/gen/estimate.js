@@ -26,6 +26,7 @@ export function estimate(ir) {
 	for (const t of types) flash += S.type[t]?.flash ?? S.unknownType.flash;
 	for (const w of all) { flash += S.each[w.type]?.flash ?? S.unknownEach.flash; ram += S.each[w.type]?.ram ?? S.unknownEach.ram; }
 	for (const t of types) ram += S.type[t]?.ram ?? 0;
+	if (ir.display.rows) flash += ir.display.rows.length * 2;   /* the display shape's visible rows table (const) */
 	/* full: the object pool holds the widgets of the screen that is shown */
 	let pool = 0;
 	if (ir.edition === 'full') {

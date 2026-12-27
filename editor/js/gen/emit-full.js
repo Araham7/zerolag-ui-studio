@@ -278,13 +278,19 @@ export function emitFull(ir) {
 		return out.join('\n');
 	});
 
+	const rows = ir.display.rows;   /* display shape: visible span per row, or null */
+
 	/* ---- header ---- */
 	const h = [genHeader('ui_gen.h', ir, 'your UI as C code. Written new on every export: do not edit, put your code in ui_user.c.'), '',
 		'#ifndef UI_GEN_H', '#define UI_GEN_H', '#include "zl_ui.h"', '', '#ifdef __cplusplus', 'extern "C" {', '#endif', '',
 		`#define UI_SCREEN_W ${ir.display.w}`, `#define UI_SCREEN_H ${ir.display.h}`,
 		`#define UI_SCREEN_FMT ${ir.display.color === 'xrgb8888' ? 'ZL_UI_FMT_XRGB8888' : 'ZL_UI_FMT_RGB565'}   /* the panel's own byte order may need ZL_UI_FMT_RGB565_SWAP */`,
 		`#define UI_THEME ${C_THEME(ir.theme.key)}`,
-		...(ir.display.shape && ir.display.shape !== 'rect' ? [`/* display shape in Studio: ${ir.display.shape}. The code draws the whole ${ir.display.w} x ${ir.display.h} framebuffer; the panel shows only its shape. */`] : []),
+		...(rows ? [`/* display shape: ${ir.display.shape}. Set disp.visible = UI_VISIBLE_ROWS before zl_ui_init():`,
+			' * zerolag-ui then draws and sends only the rows and pixels the glass shows. */',
+			'extern const uint16_t ui_visible_rows[2 * UI_SCREEN_H];   /* x0, x1 (x1 not included) per row */',
+			'#define UI_VISIBLE_ROWS ui_visible_rows']
+			: ['#define UI_VISIBLE_ROWS NULL   /* the whole rectangle is shown */']),
 		`#define UI_POOL_SIZE ${ir.poolSize || 32768}u   /* bytes for zl_ui_init(); Studio's estimate for this design */`, '',
 		'/* screens */',
 		'enum {', ...ir.screens.map((s) => `\t${SID(s)},   /* ${s.name.replace(/\*\//g, '* /')} */`), '\tUI_SCREEN_COUNT', '};', '',
@@ -336,6 +342,9 @@ export function emitFull(ir) {
 	const c = [genHeader('ui_gen.c', ir, 'your UI as C code. Written new on every export: do not edit, put your code in ui_user.c.'), '',
 		'#include "ui_gen.h"', '', '#if defined(__GNUC__) || defined(__clang__)', '#define UI_WEAK __attribute__((weak))', '#else',
 		'#define UI_WEAK   /* no weak symbols: write every ui_on_... in ui_user.c */', '#endif', '',
+		...(rows ? ['/* the rows the glass shows: x0, x1 (x1 not included) for each of the ' + ir.display.h + ' rows */',
+			'const uint16_t ui_visible_rows[2 * UI_SCREEN_H] = {',
+			...Array.from({ length: Math.ceil(ir.display.h / 8) }, (_, k) => '\t' + rows.slice(16 * k, 16 * k + 16).join(', ') + ','), '};', ''] : []),
 		...known.map((w) => `zl_ui_obj *ui_${w.id};`), '',
 		...vars.map((w) => (FULL_VARS[w.type] === 'range'
 			? `int32_t ui_lo_${w.id} = ${cInt(w.p.lo, 25)}, ui_hi_${w.id} = ${cInt(w.p.hi, 75)};`
@@ -348,12 +357,9 @@ export function emitFull(ir) {
 		'\tif (flags & 2) zl_ui_set_flag(o, ZL_UI_DISABLED, true);', '\tif (flags & 1) zl_ui_set_hidden(o, true);', '}', '',
 		...builds.flatMap((b) => [b, '']),
 		'static void ui_forget(void)', '{', ...known.map((w) => `\tui_${w.id} = NULL;`), '}', '',
-		'/* Delete all children. Not zl_ui_obj_clean(): inside a timer or an event zerolag-ui',
-		' * deletes later, so it would wait for ever; this walks the list once instead. */',
-		'static void ui_clear(zl_ui_obj *p)', '{', '\tfor (zl_ui_obj *c = p->child, *nx; c; c = nx) {', '\t\tnx = c->next;', '\t\tzl_ui_obj_del(c);', '\t}',
-		'\tp->scroll_x = p->scroll_y = 0;', '}', '',
 		'void ui_show(int screen)', '{', '\tif (screen < 0 || screen >= UI_SCREEN_COUNT) return;', '\tzl_ui_obj *scr = zl_ui_screen();',
-		'\tui_clear(scr);', '\tui_clear(zl_ui_top_layer());', '\tui_forget();',
+		'\t/* inside a timer or an event zerolag-ui frees the old widgets after the callback */',
+		'\tzl_ui_obj_clean(scr);', '\tzl_ui_obj_clean(zl_ui_top_layer());', '\tui_forget();',
 		'\tzl_ui_set_pad(scr, 0, 0);', '\tzl_ui_set_flag(scr, ZL_UI_SCROLLABLE, false);', '\tui_cur = screen;', '\tswitch (screen) {',
 		...ir.screens.map((s) => `\tcase ${SID(s)}: build_${s.id}(scr); break;`), '\t}', '\tui_on_screen(screen);', '}', '',
 		'static void ui_go_cb(void *user)', '{', '\t(void)user;', '\tzl_ui_timer_del(ui_go_timer);', '\tui_go_timer = -1;', '\tui_show(ui_next);', '}', '',

@@ -37,7 +37,7 @@ Same text = same picture, so a screen that did not change is not drawn again.
 | Imports | none (no Emscripten JS glue, no WASI): loaded with plain `WebAssembly.instantiate` |
 | Memory | no malloc: a 2 MB object pool, a 40-line draw buffer and the RGBA picture are static |
 | Biggest screen | 2048 px wide, 2048 x 1600 pixels; bigger custom screens use the JS drawing |
-| zerolag-ui version | git submodule `third_party/zerolag-ui`, pinned to commit `3211def` (no release tag yet; it moves to a tag later) |
+| zerolag-ui version | git submodule `third_party/zerolag-ui`, pinned to commit `15d9c18` (no release tag yet; it moves to a tag later). From `3211def` the move brought: keyboard keys that show in dark themes and a space bar with its sign, ST7796S and GC9A01 drivers, safe delete inside callbacks, and the visible rows table for shaped screens |
 | Fallback | if the .wasm file can't load or a render fails, the phase 1 JS drawing is used; ⋯ menu → Preview switches between them, `editor/?renderer=js` opens with the JS drawing |
 
 ## Checked pixel for pixel
@@ -70,6 +70,16 @@ All 46 lite widgets on a 128 x 64 OLED:
 - **Lite widgets size themselves.** In lite, Studio sets only where a widget sits; its size is what lite draws.
 - **Icons.** zerolag-ui's fonts have no Wi-Fi, bell or power symbol, so those icons show the nearest symbol that exists. Lite's 8x8 symbols have no star or power symbol either.
 - **A widget type the toolkit does not have** (after switching to a board with the other edition) still shows as "?".
+
+## Keyboard in dark themes
+
+zerolag-ui commit `9752bf2` (in the pin above) fixed the keyboard in dark themes: the keys had the colour of the keyboard behind them, so the space bar looked like a gap and labels like **m** and the backspace sign ran together. Now each key is a little lighter, with a thin outline, and the space bar shows its open box sign. The button grid, the tab bar and message box buttons got the same look. The quick JS drawing (`editor/?renderer=js`) was changed to match, with zerolag-ui's own key layout.
+
+| Before (`3211def`) | After (`15d9c18`) | JS drawing, after |
+|---|---|---|
+| ![before](screens/keyboard-dark-before.png) | ![after](screens/keyboard-dark-after.png) | <img src="screens/keyboard-js-fallback.png" width="320"> |
+
+When the pin moved, the pixel test showed changes on 42 screens, all on the keyboard, the button grid, the tab view and the message box (the space sign alone in light themes); every other widget stayed the same. The engine was then built again from the new pin, and the test is back to 0 pixels differ.
 
 ## Build it yourself
 

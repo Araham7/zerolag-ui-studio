@@ -16,6 +16,7 @@ import { buildScene } from '../editor/js/render/scene.js';
 import { createHeadless } from '../editor/js/api/headless.js';
 import { generate } from '../editor/js/gen/generate.js';
 import { examples } from './export/examples.mjs';
+import { visibleRows } from '../editor/js/core/shape.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const ZL = join(root, 'third_party/zerolag-ui');
@@ -68,7 +69,7 @@ function buildExport(name, files, edition, withUser) {
 	return { d, bin };
 }
 
-let screens = 0, pixels = 0, builds = 0;
+let screens = 0, pixels = 0, builds = 0, shaped = 0, seen = 0, area = 0, hidden = 0, hiddenPx = 0;
 const pool = {};
 for (const ex of examples(studio.reg)) {
 	const files = generate(ex.design, studio.reg).files;
@@ -84,8 +85,18 @@ for (const ex of examples(studio.reg)) {
 		const a = wasmDraw(buildScene(ex.design, s, tk, theme));
 		const b = new Uint8Array(readFileSync(join(d, `shot.${i}.rgba`)));
 		assert.equal(a.length, b.length, ex.name + ': size');
+		/* a shaped screen: compare the pixels the glass shows; rows it hides must never be sent */
+		const rows = visibleRows(ex.design.display, studio.reg.shapes), Wd = ex.design.display.w;
 		let diff = 0;
-		for (let k = 0; k < a.length; k += 4) if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2]) diff++;
+		for (let k = 0; k < a.length; k += 4) {
+			const p = k / 4, X = p % Wd, Y = (p - X) / Wd;
+			if (rows && (X < rows[2 * Y] || X >= rows[2 * Y + 1])) {
+				if (rows[2 * Y] >= rows[2 * Y + 1]) { hiddenPx++; if (b[k] | b[k + 1] | b[k + 2]) hidden++; }
+				continue;
+			}
+			if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2]) diff++;
+		}
+		if (rows) { shaped++; area += a.length / 4; for (let y = 0; y < rows.length / 2; y++) seen += rows[2 * y + 1] - rows[2 * y]; }
 		if (out && diff) writeFileSync(join(out, `${ex.name}-${i}.diff.txt`), String(diff));
 		assert.equal(diff, 0, `${ex.name} screen ${s.id}: ${diff} pixels differ between the exported code and the preview`);
 		screens++; pixels += a.length / 4;
@@ -119,6 +130,9 @@ for (const ex of examples(studio.reg)) {
 	console.log('ok events: tap, drag and keys reach the hooks; values follow the widgets; screens change from callbacks; values kept');
 }
 
+assert.ok(hiddenPx > 0, 'a shaped example has rows the glass hides');
+assert.equal(hidden, 0, `${hidden} pixels were sent in rows the glass hides`);
+console.log(`ok shaped screens (circle, hexagon): ${shaped} screens the same as the preview inside the shape; ${hiddenPx} pixels in hidden rows never sent; the table covers ${(100 * seen / area).toFixed(1)}% of the pixels`);
 console.log(`ok ${builds} exports built with -Wall -Wextra -Werror; ${screens} screens the same as the preview pixel for pixel (${(pixels / 1e6).toFixed(2)} million pixels)`);
 if (out) writeFileSync(join(out, 'pool.json'), JSON.stringify(pool, null, 1));
 export { buildExport, studio };

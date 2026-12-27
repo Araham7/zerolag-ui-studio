@@ -51,15 +51,26 @@ What your code gets:
 | Target | For | What you get | Built in CI with |
 |---|---|---|---|
 | Plain C | any board | the three files and `main_example.c` | gcc, `-Wall -Wextra -Werror` |
-| Arduino sketch | ESP32, ESP32-S3, RP2040, other 32-bit boards | a sketch folder with zerolag-ui's own ILI9341 / ST7789 + XPT2046 drivers on the SPI library | arduino-cli, `esp32:esp32:esp32` and `esp32s3` |
+| Arduino sketch | ESP32, ESP32-S3, RP2040, other 32-bit boards | a sketch folder with zerolag-ui's own display driver for the board (ILI9341, ST7789, ST7796S, GC9A01) + XPT2046 on the SPI library | arduino-cli, `esp32:esp32:esp32` and `esp32s3` |
 | Arduino sketch (lite) | Uno, Nano, Mega | SSD1306 / SH1106 on I2C, six buttons on D2 to D7 | arduino-cli, `arduino:avr:uno`, `nano`, `mega` |
 | ESP-IDF project | ESP32, ESP32-S3 | ESP-IDF 5.x project, zerolag-ui as a component in `components/zerolag-ui` | ESP-IDF 5.3.1, esp32 and esp32s3 |
 | STM32 project | STM32F429 (Cortex-M4F) | CMake + Ninja, arm-none-eabi toolchain file, start-up and linker script (no HAL needed), a display port that copies into an LTDC framebuffer. For CubeIDE, copy the `ui` folder into your project. | arm-none-eabi-gcc 13, CMake |
 | Linux framebuffer | Raspberry Pi, any Linux | CMake project with zerolag-ui's `/dev/fb0` + evdev port | gcc, CMake |
 
-The pins and the display driver in each main program are a start for the board you picked: change them to your wiring. zerolag-ui has drivers for ILI9341 and ST7789 today; for ST7796 (ESP32-S3 board) and GC9A01 (round board) the export says so in the code.
+The pins and the display driver in each main program are a start for the board you picked: change them to your wiring. Each board gets zerolag-ui's own driver for its panel:
 
-The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`3211def`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
+| Board | Driver | Set in the code |
+|---|---|---|
+| ESP32 + ILI9341 2.8", STM32 boards with SPI panels | `ZL_UI_LCD_ILI9341` | `bgr = 1` |
+| RP2040 + ST7789 1.3" | `ZL_UI_LCD_ST7789` | `invert = 1` |
+| ESP32-S3 + ST7796 3.5" (320 x 480) | `ZL_UI_LCD_ST7796` | `bgr = 1`, `invert = 0` (an IPS module may need 1) |
+| ESP32 + GC9A01 1.28" round (240 x 240) | `ZL_UI_LCD_GC9A01` | `bgr = 1`, `invert = 1`, and the round table `disp.visible = UI_VISIBLE_ROWS` |
+
+If the picture is mirrored, set `lcd.mirror = 1`. If a GC9A01 or ST7796S module looks dark or pale, put its maker's power / gamma table in `lcd.init_seq` (zerolag-ui's wiring guide explains it).
+
+A design with a round or other shaped display also gets the table of the rows the glass shows (`ui_visible_rows`), and every main program sets `disp.visible = UI_VISIBLE_ROWS;` before `zl_ui_init()`. For a rectangle it is `NULL`. See [display-shapes.md](display-shapes.md#option-b-the-shape-in-exported-code).
+
+The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`15d9c18`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
 
 ## The three ways to save an export
 
@@ -85,13 +96,15 @@ On a phone the dialog shows the files under each other:
 | Hidden and disabled widgets | 1 | 1 | same pixels |
 | Hard texts (quotes, backslash, `*/`, UTF-8), changed settings, a widget type the toolkit does not have | 1 | 1 | same pixels |
 | Studio's starter (2 screens), the round watch, the AI-made fan controller | 3 | 6 | same pixels |
+| The watch on a flat-top hexagon (shaped screen, rows table set) | 1 | 1 | same pixels inside the shape; hidden rows never sent |
 | All 46 lite widgets in the 3 OLED colours, 128 x 64 and 128 x 32 | 4 | 69 | same pixels |
 | Lite: small panel (2 screens), hard texts | 2 | 3 | same pixels |
-| **Total** | **32** | **246 screens, 27.5 million pixels** | **0 pixels differ** |
+| **Total** | **33** | **247 screens, 27.6 million pixels** | **0 pixels differ** |
 
 - The exported files are built with `-Wall -Wextra -Werror`.
 - The pool the native build uses is exactly `UI_POOL_SIZE` from `ui_gen.h`, so the test also shows that Studio's pool size is enough.
 - **Events:** a test `ui_user.c` taps a button, drags a slider and taps a switch through zerolag-ui's normal input path, and presses keys for lite. It checks that the hooks run, that `ui_val_...` follows the widgets, that a screen change from a callback works, and that values are kept when a screen is built again.
+- **Shaped screens** (round watch, hexagon): the harness sets `UI_VISIBLE_ROWS` as a board does. Pixels inside the shape must be the same as the preview, and the rows the glass hides must never be sent (see [display-shapes.md](display-shapes.md#checked)).
 - On GitHub, the same test runs against the WebAssembly engine that CI builds from the submodule, before the site goes online.
 
 ## Flash and RAM estimate

@@ -1,4 +1,8 @@
-# zerolag-ui Studio
+<p align="center">
+  <img src="assets/icon/zerolag-ui-studio-256.png" alt="zerolag-ui Studio icon" width="128" height="128">
+</p>
+
+<h1 align="center">zerolag-ui Studio</h1>
 
 **A drag-and-drop UI designer in the browser for [zerolag-ui](https://github.com/Araham7/zerolag-ui).**
 
@@ -43,7 +47,7 @@ flowchart LR
 
 The design file is the center: the editor writes it, the preview reads it, the code generator turns it into C. The same zerolag-ui code is used for the preview and for the board, so they can not look different.
 
-Details of each part: [docs/architecture.md](docs/architecture.md).
+Details of each part: [docs/architecture.md](docs/architecture.md). The icon and its files: [docs/icon.md](docs/icon.md).
 
 ## Why a separate repo
 
@@ -60,7 +64,8 @@ engine/           C glue + build script that compiles zerolag-ui to WebAssembly
 generator/        code generators: c/, arduino/, esp-idf/, stm32/ + size estimate
 boards/           one small file per board: chip, flash, RAM, screen, edition
 examples/         sample designs (thermostat, motor panel, Uno menu)
-docs/             architecture and user guide
+assets/icon/      app icon: SVG master, PNG sizes, favicon.ico (see docs/icon.md)
+docs/             architecture, icon and user guide
 third_party/zerolag-ui/   git submodule, fixed to a release tag
 .github/workflows/        build WebAssembly, test generators, deploy to Pages
 ```

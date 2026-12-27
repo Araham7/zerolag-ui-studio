@@ -145,6 +145,8 @@ flowchart LR
 
 The site is static: no server, no account, no data sent anywhere. Designs stay on your computer.
 
+The site and the editor use the Studio icon from `assets/icon/` as favicon, touch icon and header logo. See [icon.md](icon.md).
+
 ## Later
 
 - Link with IoT Studio, so a widget can show or control an IoT device value.

@@ -38,7 +38,7 @@ All in [`assets/icon/`](../assets/icon/):
 | `zerolag-ui-studio-128.png`, `-64.png`, `-48.png`, `-32.png`, `-16.png` | Docs, toolbar, small sizes |
 | `favicon.ico` | Browser tab (16, 32 and 48 px inside one file) |
 
-When the editor is built, `editor/index.html` will use:
+The editor (`editor/index.html`) uses:
 
 ```html
 <link rel="icon" href="../assets/icon/favicon.ico" sizes="any">
@@ -47,3 +47,6 @@ When the editor is built, `editor/index.html` will use:
 ```
 
 The PNG and ICO files are made from the SVG, so change the SVG first and then make the other sizes again (any SVG to PNG tool, for example `rsvg-convert -w 256 -h 256`).
+
+---
+<sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>

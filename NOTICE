@@ -1,0 +1,21 @@
+zerolag-ui Studio
+Copyright © 2026 Araham Abeddin
+
+This product is zerolag-ui Studio, written by Araham Abeddin
+(https://github.com/Araham7/zerolag-ui-studio).
+
+It is licensed under the Apache License, Version 2.0 (see the LICENSE file).
+
+Anyone who redistributes zerolag-ui Studio, in source or binary form, with or
+without changes, must keep this NOTICE file with it and must give credit to
+Araham Abeddin as the original author, as section 4(d) of the Apache License
+2.0 requires. A changed version must say that it was changed.
+
+Code that zerolag-ui Studio generates from your own design (for example ui.c,
+ui.h, sketches and project files) belongs to you. It carries no license
+condition from zerolag-ui Studio, and you may use it in any project, open or
+closed, free or paid, without credit.
+
+Optional plugins (for example a plugin for the LVGL library) keep their own
+licenses. Studio lists each plugin's license and credit on its About page and
+adds a THIRD_PARTY_NOTICES file to every export that uses such a plugin.

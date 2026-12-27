@@ -1,153 +1,197 @@
-# zerolag-ui Studio: architecture
+# zerolag-ui Studio: architecture (v2)
 
-> **Status: plan.** Nothing here is built yet. Names and formats may still change in the step where each part is built. This file is updated in the same push as every change.
+> **Status.** Phase 1 (the editor) is built: see [editor.md](editor.md). The preview engine, code generator, variables and events are planned and come in the next phases. This file is updated in the same push as every change.
 
-Studio has four parts and one board picker. The design file in the middle is the only thing the parts share.
+Studio is a **small core with everything else as plugins**. A new widget, board, export target or a whole other UI library (for example LVGL) is added as a plugin, without changing the core.
 
-```mermaid
-flowchart LR
-    U["You"] --> E["Editor"]
-    E <--> J["design.json"]
-    J --> P["Preview engine<br/>(WebAssembly)"]
-    P --> E
-    J --> G["Code generator"]
-    BP["Board picker"] --> E
-    BP --> G
-    G --> X["Exported project<br/>(zip or files)"]
-```
+## Decision: own web app first, VS Code later
 
-## 1. Editor
-
-Plain HTML, CSS and JavaScript. No framework and no library, so the page stays small and loads fast on GitHub Pages.
-
-| Panel | What it does |
-|---|---|
-| Widget list | All widgets of the chosen edition: 60 for zerolag-ui, 45 for zerolag-ui-lite. Search by name. |
-| Canvas | The screen at its real size (with zoom). Drag to place, handles to resize, snap to grid, row / column layout like zerolag-ui's own layout. The pixels come from the preview engine. |
-| Tree | Screens and the widgets inside them, parent and child. Drag to reorder. |
-| Properties | Text, position, size, layout, font size, theme, and the settings each widget has (min / max of a slider, items of a list...). |
-| Variables | Make a variable with a name, a type (bool, int, float, text) and a start value. Bind it to a widget property. |
-| Events | "When this happens, do that" rows, for example: on press, set `motor_on` = 1; on value change, copy to `speed`; go to screen 2. |
-| Board and theme | Board picker (see below) and the 20 zerolag-ui themes. |
-
-Undo / redo keeps a list of changes to design.json. The design is saved to the browser's local storage while you work and can be downloaded or opened as a design.json file.
-
-## 2. Design file (design.json)
-
-One JSON file holds the whole UI. It is plain text, so it works well with git. A schema file (`schema/design.schema.json`) checks it.
-
-```json
-{
-  "format": "zerolag-ui-studio/1",
-  "zerolag_ui": "0.1.0",
-  "board": "esp32-ili9341-240x320",
-  "theme": "dark",
-  "variables": [
-    { "name": "motor_on", "type": "bool", "value": false },
-    { "name": "speed", "type": "int", "value": 0, "min": 0, "max": 100 }
-  ],
-  "screens": [
-    {
-      "name": "main",
-      "layout": "column",
-      "children": [
-        { "id": "title", "type": "label", "text": "Motor" },
-        { "id": "run", "type": "switch", "bind": { "checked": "motor_on" } },
-        { "id": "spd", "type": "slider", "min": 0, "max": 100, "bind": { "value": "speed" } },
-        { "id": "go", "type": "button", "text": "Settings",
-          "events": [ { "on": "press", "do": "screen", "to": "settings" } ] }
-      ]
-    }
-  ]
-}
-```
-
-Rules:
-
-- `id` is the C name used in the generated code, so it must be a valid C name and unique.
-- `type` is a zerolag-ui widget name. The list of types and their properties is made from zerolag-ui's own widget list, so the two can not drift apart.
-- `zerolag_ui` records the library version the design was made with.
-
-## 3. Preview engine
-
-The real zerolag-ui C code, compiled to WebAssembly. The page gives it the design, it draws into a pixel buffer, and the editor shows that buffer on the canvas. Mouse and touch on the canvas go into `zl_ui_pointer()`, so sliders and buttons work in the preview just like on the board.
+- Studio is its **own standalone web app**, hosted on GitHub Pages. It opens from a link on a phone, tablet, laptop or PC, with nothing to install, and it can also run on ZeroLag OS.
+- The core and the editor are plain JavaScript modules (no framework, no library). A **VS Code extension** comes later as a thin wrapper that opens the same modules inside a VS Code webview. An Arduino IDE wrapper may follow the same way.
+- So the work is done once, and every place where Studio runs shows the same editor.
 
 ```mermaid
 flowchart LR
-    J["design.json"] --> L["loader (C)<br/>creates widgets with<br/>zl_ui_*_create()"]
-    L --> ZL["zerolag-ui core<br/>(same source as the board)"]
-    M["mouse / touch"] --> ZL
-    ZL --> F["flush() writes into<br/>a WebAssembly memory buffer"]
-    F --> C["canvas in the page<br/>(putImageData)"]
+    M["core + editor<br/>(plain JS modules)"] --> W["Web app<br/>GitHub Pages<br/>phone, tablet, laptop, PC"]
+    M -. "later" .-> V["VS Code extension<br/>(thin webview wrapper)"]
+    M -. "maybe" .-> A["Arduino IDE wrapper"]
 ```
 
-- Source: the zerolag-ui submodule, not a copy, so the preview is the library.
-- Build: clang targeting wasm32. zerolag-ui uses a few C library functions (`snprintf`, `memcpy`, `math.h`), so a small C library for WebAssembly is needed (wasi-libc or Emscripten). Which one is decided in Step 2; the rule is a small file and no JS framework.
-- The lite edition (`zll_*` functions) gets its own small build, drawn as the 1-bit OLED it will run on.
-- Fonts and themes are the same as on the board.
-
-## 4. Code generator
-
-Turns design.json into source code for the chosen board. It is plain JS and runs in the browser.
-
-| Target | Output |
-|---|---|
-| Plain C | `ui.h`, `ui.c` (creates all screens and widgets), `ui_vars.c` (variables and events), a `main.c` example |
-| Arduino | a sketch folder with `.ino` + the same `ui.c`, uses the zerolag-ui Arduino library (or zerolag-ui-lite for Uno / Nano / Mega) |
-| ESP-IDF | a project with `CMakeLists.txt`, `main/`, and zerolag-ui as a component |
-| STM32 | files for a HAL / CubeIDE project, using `ports/stm32-hal` |
-
-The generated code:
-
-- calls only the public zerolag-ui API (`zl_ui_*`, lite: `zll_*`);
-- has one C variable per Studio variable and one small function per event, with clear names taken from the `id`s;
-- marks the places where your own code goes (read a sensor, drive a motor) and keeps them when you export again;
-- is tested in CI: each example design is generated and compiled for every target.
-
-### Flash and RAM estimate
-
-While you design, a bar shows how much flash and RAM the UI will use on the chosen board.
-
-- Flash: core + each widget type used + each font used. The numbers come from zerolag-ui's own measured sizes (for example core + all 60 widgets + drivers about 49 KB on Cortex-M4 -Os; lite widgets 80 B to 2.3 KB each).
-- RAM: pool size for the widgets and texts + draw buffer (rows x width x bytes per pixel). Lite: 22 bytes per widget.
-- It is an estimate. The real size is what the compiler reports; CI checks the estimate against real builds of the example designs.
-
-## Board picker
-
-Each board is one small file in `boards/`: chip, flash, RAM, screen size, color format, touch, and which edition it uses.
+## The four layers
 
 ```mermaid
 flowchart TD
-    B{"Board chosen"} -->|"ESP32, RP2040, STM32,<br/>SAMD, Teensy, Linux, ZeroLag OS"| F["zerolag-ui (full)<br/>60 widgets, color, 20 themes"]
-    B -->|"Arduino Uno, Nano, Mega<br/>(2 to 8 KB RAM)"| L["zerolag-ui-lite<br/>45 widgets, SSD1306 / SH1106 OLED"]
-    F --> W["Widget list shows<br/>only widgets this edition has"]
-    L --> W
+    subgraph CORE["1. Core (small, stable)"]
+        DM["Design model<br/>versioned JSON + migrations"]
+        CB["Command bus<br/>every change is a command<br/>= undo / redo"]
+        EB["Event bus<br/>changed, selected, board, theme"]
+        PL["Plugin loader<br/>reads manifest.json,<br/>checks apiVersion"]
+    end
+    subgraph PLUG["2. Plugins"]
+        TK["Toolkit<br/>zerolag-ui, zerolag-ui lite, LVGL"]
+        WP["Widget pack<br/>widgets, properties, events,<br/>flash / RAM cost"]
+        BD["Board<br/>Uno, ESP32, STM32, RPi, phone..."]
+        EX["Exporter<br/>Arduino, ESP-IDF, STM32,<br/>PlatformIO, Linux, ZeroLag OS"]
+        TL["Tool panel<br/>theme editor, image and<br/>font converter"]
+        IM["Importer<br/>other design files"]
+    end
+    subgraph PREV["3. Preview"]
+        R["Renderer interface"]
+        PH["Phase 1: JS canvas renderer"]
+        WA["Phase 2: toolkit in WebAssembly,<br/>inside a sandbox (Worker)"]
+    end
+    subgraph GEN["4. Code generator"]
+        IR["Common IR<br/>(screens, widgets, props, events)"]
+        EM["Per-toolkit emitter"]
+        OUT["ui_gen.c / ui_gen.h (always new)<br/>ui_user.c (never overwritten)<br/>THIRD_PARTY_NOTICES"]
+    end
+    PL --> TK & WP & BD & EX & TL & IM
+    CB --> DM
+    DM --> EB
+    EB --> R
+    R --> PH
+    R -.-> WA
+    DM --> IR --> EM --> OUT
+    TK --> EM
+    EX --> OUT
 ```
 
-If a design is moved to a smaller board, Studio lists the widgets that the smaller edition does not have and what the estimate goes over.
+### 1. Core
+
+The core knows nothing about any one widget, board or library. It has four parts:
+
+| Part | File | What it does |
+|---|---|---|
+| Design model | `editor/js/core/model.js` | The design as one JSON object. Has a `format` and a `version`. `migrate()` brings old files up to the current version, so old designs always open. `validate()` checks a file before it is opened. See [design-format.md](design-format.md). |
+| Command bus | `editor/js/core/commands.js` | Every change (add, delete, move, resize, set a property, reorder, add a screen, change board or theme) is a command with `do` and `undo`. The bus keeps the undo and redo lists. A drag shows live and becomes **one** command when it ends. |
+| Event bus | `editor/js/core/events.js` | Parts talk through events (`design:changed`, `selection:changed`, `screen:changed`...), so the canvas, layers and properties panels do not depend on each other. |
+| Plugin loader | `editor/js/core/plugins.js` | Reads each plugin's `manifest.json`, checks `apiVersion`, loads its JS module and registers what it gives. Keeps the license and credit of every plugin for the About page. |
+
+### 2. Plugins
+
+Every plugin is a folder with a `manifest.json` and one JS module. The kinds:
+
+| Kind | Gives | Built-in examples |
+|---|---|---|
+| `toolkit` | which widget pack, how to draw, how to emit code | zerolag-ui (60 widgets), zerolag-ui lite (46 widgets) |
+| `widget-pack` | widgets: name, group, default size, properties, events, flash / RAM cost | inside each toolkit plugin |
+| `board` | chip, flash, RAM, screen size, color format, touch, which toolkit | ESP32, STM32, RP2040, Raspberry Pi, Linux, ZeroLag OS phone, Arduino Uno / Nano / Mega |
+| `exporter` | turns the IR into a project for one build system | (phase 3) Arduino, ESP-IDF, STM32, PlatformIO, Linux, ZeroLag OS |
+| `tool` | an extra panel | (later) theme editor, image and font converter |
+| `importer` | reads another file format into a design | (later) |
+
+Example `manifest.json` (this is the real one of the built-in zerolag-ui plugin):
+
+```json
+{
+  "id": "zerolag-ui",
+  "name": "zerolag-ui",
+  "kind": "toolkit",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "entry": "plugin.js",
+  "edition": "full",
+  "license": "Apache-2.0",
+  "credit": "zerolag-ui, © 2026 Araham Abeddin",
+  "homepage": "https://github.com/Araham7/zerolag-ui"
+}
+```
+
+Fields: `id` (unique, lower case), `name`, `kind`, `version` (of the plugin), `apiVersion` (the core API it was written for; the loader refuses a plugin it does not support), `entry` (the JS module), `license` (SPDX name), `credit` (the line shown on the About page and in exports), `homepage`.
+
+### 3. Preview
+
+The editor never draws widgets itself. It calls a **renderer** with this small interface (`editor/js/render/renderer.js`):
+
+```js
+renderer.draw(ctx, design, screen, { theme, mono })   // draw one screen
+renderer.size(type)                                    // default size of a widget
+```
+
+- **Phase 1 (now):** a plain JS canvas renderer draws each widget with the real zerolag-ui theme colors. It is a placeholder, close to the real look but not pixel exact.
+- **Phase 2 (next):** the chosen toolkit's real C code compiled to WebAssembly, running in a Web Worker (a sandbox). It draws into a pixel buffer that the editor shows. If a toolkit plugin crashes, only the Worker stops, the editor keeps working. Because it is the same C code as on the board, the preview shows exactly what the board shows.
+
+### 4. Code generator (phase 3)
+
+```mermaid
+flowchart LR
+    D["design.json"] --> IR["Common IR<br/>screens, widgets,<br/>properties, events,<br/>variables"]
+    IR --> E1["zerolag-ui emitter"]
+    IR --> E2["zerolag-ui lite emitter"]
+    IR --> E3["LVGL emitter (plugin)"]
+    E1 & E2 & E3 --> X["Exporter plugin<br/>Arduino / ESP-IDF / STM32 /<br/>PlatformIO / Linux / ZeroLag OS"]
+    X --> Z["project folder or zip"]
+```
+
+- The design is first turned into a common IR, then the toolkit's emitter writes C from it. A new library needs only a new emitter, not a new generator.
+- `ui_gen.c` and `ui_gen.h` are written new on every export. **`ui_user.c` is never overwritten**: your own code (read a sensor, drive a motor) lives there and stays.
+- Every export gets a `THIRD_PARTY_NOTICES` file with the license and credit of each plugin that the design used.
+- Code that Studio generates from your design is **yours**, with no license condition from Studio.
+
+## How a change flows
+
+```mermaid
+sequenceDiagram
+    participant U as You
+    participant E as Editor (canvas, panels)
+    participant C as Command bus
+    participant M as Design model
+    participant B as Event bus
+    participant R as Renderer
+    participant S as Autosave
+    U->>E: drag a slider onto the canvas
+    E->>C: run(add widget)
+    C->>M: change the design
+    C->>B: design:changed
+    B->>R: draw the screen again
+    B->>E: update layers and properties
+    B->>S: save to local storage
+    U->>E: Ctrl+Z
+    E->>C: undo()
+    C->>M: put it back
+```
+
+## Third-party libraries and credit (for example LVGL)
+
+- LVGL is under the MIT license. It can be added as an **optional toolkit plugin**. The plugin's manifest names its license (`MIT`) and its credit (the LVGL copyright line).
+- Studio shows the license and credit of every loaded plugin on its **About** page, and adds them to `THIRD_PARTY_NOTICES` in every export that uses the plugin.
+- No LVGL code is copied into this repo. The LVGL plugin downloads LVGL's official release when it is built. No code or design from SquareLine Studio or any other UI designer is used. Studio is written from scratch.
+
+## Features and roadmap
+
+```mermaid
+flowchart TD
+    P1["Phase 1: editor (done)<br/>responsive shell, widget list, canvas,<br/>drag and drop, move, resize, snap,<br/>properties, layers, screens, undo / redo,<br/>save / open JSON, autosave, 20 themes"]
+    P2["Phase 2: WebAssembly preview<br/>real zerolag-ui and lite drawing,<br/>in a Worker sandbox"]
+    P3["Phase 3: code generator<br/>IR, emitters, Arduino / ESP-IDF / STM32 /<br/>PlatformIO / Linux / ZeroLag OS, zip"]
+    P4["Phase 4: variables and no-code events<br/>bind to properties, go to screen"]
+    P5["Phase 5: flash / RAM meter per board"]
+    P6["Phase 6: tools<br/>image and font to C array,<br/>theme editor, many languages"]
+    P7["Phase 7: LVGL plugin,<br/>VS Code extension"]
+    P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7
+```
+
+Full feature list: drag and drop, snap and grid, layers, many screens and transitions between them, the 20 zerolag-ui themes, variables and no-code events, image and font conversion to C arrays, text in many languages, live flash / RAM meter, autosave, zip export.
 
 ## How zerolag-ui is included
 
-- `third_party/zerolag-ui` is a git submodule, fixed to a zerolag-ui release tag.
-- Moving to a newer zerolag-ui is one commit that changes the submodule, rebuilds the WebAssembly and reruns the generator tests.
-- No zerolag-ui code is copied into this repo, and no code from any other UI designer is used. Studio is written from scratch.
-
-> Note: zerolag-ui has no release tag yet (version 0.1.0 is in `library.properties`, but no git tag). The submodule will be added when the tag `v0.1.0` exists.
+- Phase 1 needs no zerolag-ui code: the widget list and theme colors are written in the plugin from zerolag-ui's docs ([widgets](https://github.com/Araham7/zerolag-ui/blob/main/docs/widgets.md), [lite](https://github.com/Araham7/zerolag-ui/blob/main/docs/lite.md), [themes](https://github.com/Araham7/zerolag-ui/blob/main/docs/themes.md)).
+- From phase 2, `third_party/zerolag-ui` is a git submodule fixed to a zerolag-ui release tag, and the WebAssembly is built from it. zerolag-ui has no release tag yet; the submodule is added when the tag exists.
 
 ## Hosting
 
 ```mermaid
 flowchart LR
-    R["push to main"] --> A["GitHub Actions<br/>build WebAssembly,<br/>test generators"]
+    R["push to main"] --> A["GitHub Actions<br/>.github/workflows/pages.yml"]
     A --> PG["GitHub Pages<br/>araham7.github.io/zerolag-ui-studio"]
-    D["zerolag-ui docs<br/>araham7.github.io/zerolag-ui"] -- "Open Studio link" --> PG
+    D["zerolag-ui docs"] -- "Open Studio link" --> PG
 ```
 
-The site is static: no server, no account, no data sent anywhere. Designs stay on your computer.
+The site is static: no server, no account, no data sent anywhere. Designs stay on your device (browser storage and the `.json` files you save).
 
-The site and the editor use the Studio icon from `assets/icon/` as favicon, touch icon and header logo. See [icon.md](icon.md).
+## License
 
-## Later
+Studio's own code: Apache License 2.0 with a `NOTICE` file. Anyone who passes Studio on, changed or not, must keep the `NOTICE` and the credit to Araham Abeddin. See [LICENSE](../LICENSE) and [NOTICE](../NOTICE).
 
-- Link with IoT Studio, so a widget can show or control an IoT device value.
-- Import a screenshot or sketch as a background to trace over.
+---
+<sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>

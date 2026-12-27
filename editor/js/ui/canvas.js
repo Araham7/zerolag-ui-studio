@@ -131,6 +131,8 @@ export class CanvasView {
 		const d = this.d;
 		if (!d) return;
 		const z = this.zoom, sel = this.app.state.sel, one = sel.length === 1;
+		const dragging = this.drag && (this.drag.mode === 'move' || this.drag.mode === 'resize');
+		const lastSel = this.s.widgets.filter((w) => sel.includes(w.id)).pop()?.id;
 		let html = '';
 		for (const w of this.s.widgets) {
 			if (!sel.includes(w.id)) continue;
@@ -143,6 +145,11 @@ export class CanvasView {
 					const ly = dir.includes('n') ? 0 : dir.includes('s') ? 100 : 50;
 					html += `<i class="h" data-d="${dir}" data-id="${w.id}" style="left:${lx}%;top:${ly}%"></i>`;
 				}
+			}
+			/* one tap deletes the selection (goes through undo like Delete) */
+			if (w.id === lastSel && !dragging) {
+				const n = sel.length > 1 ? ' ' + sel.length : '';
+				html += `<button class="del${tagBelow ? ' below' : ''}" type="button" title="Delete${n ? n + ' widgets' : ' widget'} (Delete key)" aria-label="Delete">${icon('trash')}${n ? `<b>${sel.length}</b>` : ''}</button>`;
 			}
 			html += '</div>';
 		}
@@ -234,6 +241,11 @@ export class CanvasView {
 				this.drag = { mode: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), z0: this.zoom };
 				return;
 			}
+		}
+		if (e.target.closest('.del')) {
+			e.preventDefault(); e.stopPropagation();
+			this.app.deleteSelected();
+			return;
 		}
 		const app = this.app, p = this.toDesign(e.clientX, e.clientY);
 		const handle = e.target.classList.contains('h') ? e.target : null;

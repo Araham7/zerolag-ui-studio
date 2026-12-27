@@ -344,6 +344,24 @@ body > .panel { display: none; } /* until the layout puts it in a dock */
 	white-space: nowrap;
 }
 .sel .tag.below { bottom: auto; top: calc(100% + 3px); }
+/* floating delete button of the selection */
+.sel .del {
+	position: absolute;
+	right: -4px;
+	bottom: calc(100% + 3px);
+	display: inline-flex; align-items: center; gap: 2px;
+	height: 26px; min-width: 26px; padding: 0 5px;
+	border: 0; border-radius: 13px;
+	background: #e5484d; color: #fff;
+	pointer-events: auto; cursor: pointer;
+	box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+	touch-action: none;
+}
+.sel .del svg { width: 16px; height: 16px; }
+.sel .del b { font: 700 11px var(--font); }
+.sel .del.below { bottom: auto; top: calc(100% + 3px); }
+.sel .del:hover { background: #d13438; }
+@media (pointer: coarse) { .sel .del { height: 34px; min-width: 34px; border-radius: 17px; } .sel .del svg { width: 19px; height: 19px; } }
 .hover-box { position: absolute; outline: 1px dashed var(--accent); pointer-events: none; opacity: .7; }
 
 .h {

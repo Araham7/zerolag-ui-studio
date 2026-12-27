@@ -1,0 +1,542 @@
+/* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
+/* zerolag-ui Studio: start-up and the app object that the panels share.
+ * Core (model, command bus, event bus, plugin loader) + built-in plugins
+ * + renderer + the four panels (widget list, canvas, layers, properties). */
+
+import { EventBus } from './core/events.js';
+import { Model, createDesign, STUDIO_VERSION } from './core/model.js';
+import { CommandBus, addWidgets, removeWidgets, updateWidgets, moveInOrder, addScreen, removeScreen, updateDesign } from './core/commands.js';
+import { PluginRegistry, API_VERSION } from './core/plugins.js';
+import { CanvasRenderer } from './render/renderer.js';
+import { Storage } from './storage.js';
+import { CanvasView } from './ui/canvas.js';
+import { Palette } from './ui/palette.js';
+import { Layers } from './ui/layers.js';
+import { Props } from './ui/props.js';
+import { icon } from './ui/icons.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+class App {
+	constructor() {
+		this.bus = new EventBus();
+		this.model = new Model(this.bus);
+		this.cmds = new CommandBus(this.model, this.bus);
+		this.reg = new PluginRegistry(this.bus);
+		this.renderer = new CanvasRenderer(this.reg);
+		this.state = { screen: 'main', sel: [] };
+		this.clip = null;
+	}
+
+	async start() {
+		await this.reg.loadAll(new URL('../plugins/index.json', import.meta.url));
+		if (!this.reg.toolkits.size) throw new Error('No toolkit plugin could be loaded.');
+		this.storage = new Storage(this);
+		this.canvas = new CanvasView(this);
+		this.palette = new Palette(this);
+		this.layers = new Layers(this);
+		this.props = new Props(this);
+		this.toolbar();
+		this.layout();
+		this.keys();
+
+		this.bus.on('design:changed', ({ cmd, how }) => {
+			if (cmd.screen && how !== 'undo' && this.model.screen(cmd.screen)) this.state.screen = cmd.screen;
+			if (!this.model.screen(this.state.screen)) this.state.screen = this.model.design.screens[0].id;
+			const want = how === 'undo' ? cmd.undoSelect : cmd.select;
+			this.select(want || this.state.sel, true);
+			const d = this.model.design;
+			$('design-name').value = d.meta.name;
+			/* undo / redo can change the toolkit or theme too */
+			if (d.toolkit !== this.last.toolkit) this.bus.emit('toolkit:changed');
+			else if (d.theme !== this.last.theme) this.bus.emit('theme:changed', d.theme);
+			if (d.toolkit !== this.last.toolkit || d.theme !== this.last.theme || d.board !== this.last.board) this.syncPickers();
+			this.last = { toolkit: d.toolkit, theme: d.theme, board: d.board };
+		});
+		this.bus.on('history:changed', (h) => {
+			$('tb-undo').disabled = !h.canUndo;
+			$('tb-redo').disabled = !h.canRedo;
+			$('tb-undo').title = 'Undo ' + h.undoLabel + ' (Ctrl Z)';
+			$('tb-redo').title = 'Redo ' + h.redoLabel + ' (Ctrl Shift Z)';
+		});
+
+		let d = null;
+		const params = new URLSearchParams(location.search);
+		if (!params.has('fresh')) d = this.storage.restore();
+		this.load(d || starter(this));
+		if (this.reg.failed.length) this.toast('Plugin not loaded: ' + this.reg.failed.map((f) => f.folder).join(', '), true);
+	}
+
+	/* --------------------------------------------------------- state */
+
+	load(d) {
+		if (!this.reg.toolkits.has(d.toolkit)) d.toolkit = [...this.reg.toolkits.keys()][0];
+		this.state = { screen: d.screens[0].id, sel: [] };
+		this.last = { toolkit: d.toolkit, theme: d.theme, board: d.board };
+		this.model.set(d);
+		this.cmds.clear();
+		$('design-name').value = d.meta.name;
+		this.syncPickers();
+		this.bus.emit('selection:changed', []);
+	}
+
+	toolkit() { return this.reg.toolkits.get(this.model.design.toolkit) || [...this.reg.toolkits.values()][0]; }
+	def(type) { return this.toolkit().widgets.find((w) => w.type === type); }
+	board() { return this.reg.boards.get(this.model.design.board); }
+	screen() { return this.model.screen(this.state.screen) || this.model.design.screens[0]; }
+	widget(id) { return this.screen().widgets.find((w) => w.id === id); }
+	selected() { return this.screen().widgets.filter((w) => this.state.sel.includes(w.id)); }
+
+	select(ids, quiet) {
+		const have = new Set(this.screen().widgets.map((w) => w.id));
+		const next = ids.filter((id) => have.has(id));
+		const same = next.length === this.state.sel.length && next.every((x, i) => x === this.state.sel[i]);
+		this.state.sel = next;
+		if (!same || !quiet) this.bus.emit('selection:changed', next);
+	}
+
+	setScreen(id) {
+		if (!this.model.screen(id)) return;
+		this.state.screen = id;
+		this.state.sel = [];
+		this.bus.emit('screen:changed', id);
+		this.bus.emit('selection:changed', []);
+	}
+
+	run(cmd) { this.cmds.run(cmd); }
+
+	/* --------------------------------------------------------- actions */
+
+	addWidget(type, at) {
+		const def = this.def(type);
+		if (!def) return;
+		const d = this.model.design, { w: W, h: H } = d.display, g = d.grid.snap ? d.grid.size : 1;
+		let w = Math.min(def.w, W), h = Math.min(def.h, H);
+		if (def.fullWidth) w = W;
+		let c = at || this.canvas.visibleCenter();
+		if (!at) {
+			/* tap-to-add: do not stack new widgets exactly on top of each other */
+			const n = this.screen().widgets.length % 6;
+			c = { x: c.x + n * g * 2 - g * 5, y: c.y + n * g * 2 - g * 5 };
+		}
+		const snap = (v) => Math.round(v / g) * g;
+		const x = Math.max(0, Math.min(W - w, snap(c.x - w / 2)));
+		const y = Math.max(0, Math.min(H - h, snap(c.y - h / 2)));
+		const props = {};
+		for (const p of def.props || []) props[p.key] = p.default;
+		const widget = { id: this.model.uniqueId(type), type, x, y, w, h, props, hidden: false, disabled: false };
+		this.run(addWidgets(this.state.screen, [widget]));
+		/* on a phone, close the sheet so the new widget is seen at full size */
+		this.sheetOpen?.(this.active.sheet, false);
+		this.toast('Added ' + def.name);
+	}
+
+	deleteSelected() {
+		const ids = this.state.sel;
+		if (ids.length) this.run(removeWidgets(this.state.screen, ids));
+	}
+
+	duplicate(list = this.selected(), offset = true) {
+		if (!list.length) return;
+		const taken = this.model.allIds(), d = this.model.design, g = d.grid.size;
+		const copies = list.map((w) => {
+			const id = this.model.uniqueId(w.id.replace(/_\d+$/, ''), taken);
+			taken.add(id);
+			const c = clone(w);
+			c.id = id;
+			if (offset) { c.x = Math.min(d.display.w - c.w, c.x + g); c.y = Math.min(d.display.h - c.h, c.y + g); }
+			return c;
+		});
+		this.run(addWidgets(this.state.screen, copies));
+	}
+
+	toFront() {
+		const s = this.screen(), id = this.state.sel[0];
+		if (id && s.widgets.at(-1).id !== id) this.run(moveInOrder(s.id, id, s.widgets.length - 1));
+	}
+
+	nudge(dx, dy) {
+		const d = this.model.design, list = this.selected();
+		if (!list.length) return;
+		const changes = list.map((w) => {
+			const x = Math.max(0, Math.min(d.display.w - w.w, w.x + dx)), y = Math.max(0, Math.min(d.display.h - w.h, w.y + dy));
+			return { id: w.id, before: { x: w.x, y: w.y }, after: { x, y } };
+		}).filter((c) => c.before.x !== c.after.x || c.before.y !== c.after.y);
+		if (changes.length) this.run(updateWidgets(this.state.screen, changes, 'Move'));
+	}
+
+	align(how) {
+		const list = this.selected();
+		if (list.length < 2) return;
+		const x0 = Math.min(...list.map((w) => w.x)), x1 = Math.max(...list.map((w) => w.x + w.w));
+		const y0 = Math.min(...list.map((w) => w.y)), y1 = Math.max(...list.map((w) => w.y + w.h));
+		const changes = list.map((w) => {
+			const a = { x: w.x, y: w.y };
+			if (how === 'l') a.x = x0;
+			if (how === 'r') a.x = x1 - w.w;
+			if (how === 'c') a.x = Math.round((x0 + x1) / 2 - w.w / 2);
+			if (how === 't') a.y = y0;
+			if (how === 'b') a.y = y1 - w.h;
+			if (how === 'm') a.y = Math.round((y0 + y1) / 2 - w.h / 2);
+			return { id: w.id, before: { x: w.x, y: w.y }, after: a };
+		});
+		this.run(updateWidgets(this.state.screen, changes, 'Align'));
+	}
+
+	addScreen(copyOf) {
+		const d = this.model.design;
+		const id = this.model.uniqueId(copyOf ? copyOf.id : 'screen');
+		const s = copyOf ? clone(copyOf) : { widgets: [] };
+		s.id = id;
+		s.name = copyOf ? copyOf.name + ' copy' : 'Screen ' + (d.screens.length + 1);
+		if (copyOf) {
+			const taken = this.model.allIds();
+			taken.add(id);
+			for (const w of s.widgets) { w.id = this.model.uniqueId(w.id.replace(/_\d+$/, ''), taken); taken.add(w.id); }
+		}
+		this.run(addScreen(s));
+		this.setScreen(id);
+	}
+
+	async deleteScreen(id) {
+		const d = this.model.design;
+		if (d.screens.length < 2) return;
+		const s = this.model.screen(id);
+		if (s.widgets.length && !(await this.confirm('Delete screen "' + s.name + '"?', 'It has ' + s.widgets.length + ' widgets. You can undo this.', 'Delete'))) return;
+		this.run(removeScreen(id));
+		this.setScreen(d.screens[0].id);
+	}
+
+	toggleGrid(key) {
+		const g = this.model.design.grid;
+		this.run(updateDesign({ ['grid.' + key]: g[key] }, { ['grid.' + key]: !g[key] }, (g[key] ? 'Hide ' : 'Show ') + key));
+	}
+
+	changeTheme(key) {
+		const d = this.model.design;
+		if (key === d.theme) return;
+		this.run(updateDesign({ theme: d.theme }, { theme: key }, 'Theme'));
+	}
+
+	async changeBoard(id) {
+		const d = this.model.design, b = this.reg.boards.get(id);
+		if (!b || id === d.board) return;
+		const tk = this.reg.toolkits.get(b.toolkit);
+		const before = { board: d.board, toolkit: d.toolkit, display: clone(d.display), theme: d.theme };
+		const after = {
+			board: id,
+			toolkit: tk ? tk.id : d.toolkit,
+			display: b.custom ? clone(d.display) : { w: b.w, h: b.h, color: b.color },
+			theme: tk && tk.id !== d.toolkit ? tk.defaultTheme : d.theme,
+		};
+		if (after.toolkit !== d.toolkit) {
+			const missing = new Set();
+			for (const s of d.screens) for (const w of s.widgets) if (!tk.widgets.some((x) => x.type === w.type)) missing.add(w.type);
+			const msg = b.name + ' uses ' + tk.name + ' (' + tk.widgets.length + ' widgets).' +
+				(missing.size ? ' These widget types are not in it and will show as "?" until you change or delete them: ' + [...missing].join(', ') + '.' : '');
+			if (!(await this.confirm('Switch to ' + tk.name + '?', msg, 'Switch'))) { this.syncPickers(); return; }
+		}
+		const big = [];
+		for (const s of d.screens) for (const w of s.widgets) if (w.x + w.w > after.display.w || w.y + w.h > after.display.h) big.push(w.id);
+		this.canvas.fit = true;
+		this.run(updateDesign(before, after, 'Board'));
+		this.canvas.render();
+		if (big.length) this.toast(big.length + ' widgets are outside the new screen. Move them in.');
+	}
+
+	syncPickers() {
+		const d = this.model.design, tk = this.toolkit();
+		const bp = $('tb-board'), tp = $('tb-theme');
+		if (!bp) return;
+		bp.innerHTML = [...this.reg.boards.values()].map((b) => `<option value="${b.id}"${b.id === d.board ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
+		tp.innerHTML = tk.themes.map((t) => `<option value="${t.key}"${t.key === d.theme ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
+	}
+
+	/* ------------------------------------------------------ file menu */
+
+	async newDesign() {
+		const boards = [...this.reg.boards.values()];
+		const r = await this.dialog('New design', `
+			<div class="f"><span>Name</span><input type="text" name="name" value="My UI" required></div>
+			<div class="f"><span>Board</span><select name="board">${boards.map((b) => `<option value="${b.id}"${b.id === this.model.design.board ? ' selected' : ''}>${esc(b.name)} (${b.w} × ${b.h})</option>`).join('')}</select></div>
+			<p class="hint">This replaces the design that is open now (undo starts fresh). Save it first if you want to keep it as a file.</p>`,
+		[['cancel', 'Cancel'], ['ok', 'Create', 'primary']]);
+		if (r?.button !== 'ok') return;
+		const b = this.reg.boards.get(r.data.board), tk = this.reg.toolkits.get(b.toolkit);
+		const nd = createDesign({ name: r.data.name || 'My UI', board: b.id, toolkit: tk.id, screen: { w: b.w, h: b.h, color: b.color }, theme: tk.defaultTheme });
+		if (tk.mono) nd.grid.size = 2; /* 128 x 64 pixels: a fine grid */
+		this.load(nd);
+		this.toast('New design: ' + (r.data.name || 'My UI'));
+	}
+
+	open() {
+		const f = $('file');
+		f.value = '';
+		f.onchange = async () => {
+			if (!f.files[0]) return;
+			try {
+				const d = await this.storage.openFile(f.files[0]);
+				this.load(d);
+				this.toast('Opened ' + f.files[0].name);
+			} catch (e) { this.toast('Could not open: ' + e.message, true); }
+		};
+		f.click();
+	}
+
+	save() { this.toast('Saved ' + this.storage.download()); }
+
+	async exportDialog() {
+		await this.dialog('Export code', `
+			<p>Code export comes in phase 3. It will write <code>ui_gen.c</code>, <code>ui_gen.h</code> and a <code>ui_user.c</code> that is never overwritten, for plain C, Arduino, ESP-IDF, STM32, PlatformIO, Linux and ZeroLag OS.</p>
+			<p class="hint">Code that Studio makes from your design is yours, with no license condition.</p>
+			<p>For now you can save the design as a JSON file and open it again later.</p>`,
+		[['cancel', 'Close'], ['save', 'Save design.json', 'primary']]).then((r) => { if (r?.button === 'save') this.save(); });
+	}
+
+	async about() {
+		const list = this.reg.manifests.map((m) => `<div class="plug"><b>${esc(m.name)} <small>${esc(m.version)}</small><span class="lic">${esc(m.license)}</span></b>
+			<small>${esc(m.kind)} · ${esc(m.description || '')}</small><br><small>${esc(m.credit)}</small></div>`).join('');
+		await this.dialog('About zerolag-ui Studio', `
+			<p><b>zerolag-ui Studio ${STUDIO_VERSION}</b>: drag-and-drop UI designer for zerolag-ui. Plugin API ${API_VERSION}. Renderer: ${esc(this.renderer.name)}.</p>
+			<p class="copyright">© 2026 Araham Abeddin. Licensed under the Apache License 2.0. Anyone who passes Studio on must keep its NOTICE file and the credit to Araham Abeddin.<br>
+			<a href="https://github.com/Araham7/zerolag-ui-studio" target="_blank" rel="noopener">github.com/Araham7/zerolag-ui-studio</a></p>
+			<h3 style="margin:14px 0 4px;font-size:13px">Plugins and their licenses</h3>${list}`,
+		[['cancel', 'Close', 'primary']]);
+	}
+
+	/* ------------------------------------------------------------ UI */
+
+	toolbar() {
+		const t = $('tools');
+		t.innerHTML = `
+			<button class="tb hide-phone" id="tb-new" title="New design">${icon('new')}<span class="lbl">New</span></button>
+			<button class="tb hide-phone" id="tb-open" title="Open design (Ctrl O)">${icon('open')}<span class="lbl">Open</span></button>
+			<button class="tb hide-phone" id="tb-save" title="Save design (Ctrl S)">${icon('save')}<span class="lbl">Save</span></button>
+			<span class="sep hide-phone"></span>
+			<button class="tb" id="tb-undo" title="Undo (Ctrl Z)" disabled>${icon('undo')}</button>
+			<button class="tb" id="tb-redo" title="Redo (Ctrl Shift Z)" disabled>${icon('redo')}</button>
+			<span class="sep hide-phone"></span>
+			<select class="pick hide-phone" id="tb-board" aria-label="Board" title="Board and screen"></select>
+			<select class="pick hide-phone" id="tb-theme" aria-label="Theme" title="zerolag-ui theme"></select>
+			<button class="tb primary hide-phone" id="tb-export" title="Export code">${icon('export')}<span class="lbl">Export</span></button>
+			<div class="menu" id="menu">
+				<button class="tb" id="tb-more" title="More" aria-haspopup="true" aria-expanded="false">${icon('more')}</button>
+				<div class="menu-pop" role="menu">
+					<button data-m="new">${icon('new')} New design</button>
+					<button data-m="open">${icon('open')} Open design…</button>
+					<button data-m="save">${icon('save')} Save design.json</button>
+					<button data-m="export">${icon('export')} Export code…</button>
+					<hr>
+					<button data-m="theme">${icon('moon')} <span id="m-theme">Editor theme</span></button>
+					<button data-m="about">${icon('info')} About and licenses</button>
+				</div>
+			</div>`;
+		$('tb-new').onclick = () => this.newDesign();
+		$('tb-open').onclick = () => this.open();
+		$('tb-save').onclick = () => this.save();
+		$('tb-undo').onclick = () => this.cmds.undo();
+		$('tb-redo').onclick = () => this.cmds.redo();
+		$('tb-export').onclick = () => this.exportDialog();
+		$('tb-board').onchange = (e) => this.changeBoard(e.target.value);
+		$('tb-theme').onchange = (e) => this.changeTheme(e.target.value);
+		const menu = $('menu');
+		$('tb-more').onclick = (e) => { e.stopPropagation(); menu.classList.toggle('open'); $('tb-more').setAttribute('aria-expanded', menu.classList.contains('open')); this.themeLabel(); };
+		document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target)) menu.classList.remove('open'); });
+		menu.querySelector('.menu-pop').onclick = (e) => {
+			const b = e.target.closest('[data-m]');
+			if (!b) return;
+			if (b.dataset.m !== 'theme') menu.classList.remove('open');
+			({ new: () => this.newDesign(), open: () => this.open(), save: () => this.save(), export: () => this.exportDialog(), about: () => this.about(), theme: () => this.cycleEditorTheme() })[b.dataset.m]();
+		};
+		const name = $('design-name');
+		name.onchange = () => {
+			const v = name.value.trim() || 'My UI', old = this.model.design.meta.name;
+			if (v !== old) this.run(updateDesign({ 'meta.name': old }, { 'meta.name': v }, 'Rename design'));
+		};
+		name.onkeydown = (e) => { if (e.key === 'Enter') name.blur(); };
+		this.themeLabel();
+	}
+
+	cycleEditorTheme() {
+		const order = ['auto', 'light', 'dark'];
+		const cur = localStorage.getItem('zls.editorTheme') || 'auto';
+		const next = order[(order.indexOf(cur) + 1) % 3];
+		localStorage.setItem('zls.editorTheme', next);
+		document.documentElement.dataset.theme = next === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : next;
+		this.themeLabel();
+	}
+
+	themeLabel() {
+		const cur = localStorage.getItem('zls.editorTheme') || 'auto';
+		const el = $('m-theme');
+		if (el) el.textContent = 'Editor theme: ' + { auto: 'same as device', light: 'light', dark: 'dark' }[cur];
+	}
+
+	/* Puts the three panels where they fit: desktop = left (widgets +
+	 * layers) and right (properties); tablet = left (widgets) and right
+	 * tabs (properties, layers); phone = bottom sheet with a tab bar. */
+	layout() {
+		const panels = { palette: $('panel-palette'), layers: $('panel-layers'), props: $('panel-props') };
+		const left = $('dock-left'), right = $('dock-right'), sheet = $('sheet'), tabbar = $('tabbar');
+		const phoneQ = matchMedia('(max-width: 767px), (max-height: 520px)');
+		const tabletQ = matchMedia('(max-width: 1180px)');
+		let mode = '';
+		this.active = this.active || { right: 'props', sheet: 'palette' };
+
+		const tabs = (dock, names, key) => {
+			const bar = dock.querySelector('.dock-tabs');
+			bar.innerHTML = '';
+			dock.classList.toggle('tabbed', names.length > 1);
+			for (const n of names) {
+				const b = document.createElement('button');
+				b.textContent = panels[n].dataset.title;
+				b.setAttribute('role', 'tab');
+				b.onclick = () => { this.active[key] = n; show(dock, names, key); };
+				bar.append(b);
+			}
+			show(dock, names, key);
+		};
+		const show = (dock, names, key) => {
+			const cur = names.includes(this.active[key]) ? this.active[key] : names[0];
+			names.forEach((n, i) => {
+				panels[n].classList.toggle('active', n === cur);
+				const b = dock.querySelector('.dock-tabs').children[i];
+				if (b) b.setAttribute('aria-selected', n === cur);
+			});
+		};
+		const sheetShow = (n, open) => {
+			this.active.sheet = n;
+			sheet.classList.toggle('open', open);
+			for (const k of Object.keys(panels)) panels[k].classList.toggle('active', k === n);
+			for (const b of tabbar.children) b.setAttribute('aria-selected', open && b.dataset.p === n);
+		};
+
+		const apply = () => {
+			const m = phoneQ.matches ? 'phone' : tabletQ.matches ? 'tablet' : 'desktop';
+			if (m === mode) return;
+			mode = m;
+			document.body.dataset.layout = m;
+			if (m === 'desktop') {
+				left.append(panels.palette, panels.layers);
+				right.append(panels.props);
+				tabs(left, [], 'left');
+				left.classList.remove('tabbed');
+				tabs(right, ['props'], 'right');
+				for (const p of Object.values(panels)) p.classList.add('active');
+			} else if (m === 'tablet') {
+				left.append(panels.palette);
+				right.append(panels.props, panels.layers);
+				tabs(left, ['palette'], 'left');
+				panels.palette.classList.add('active');
+				tabs(right, ['props', 'layers'], 'right');
+			} else {
+				sheet.append(panels.palette, panels.layers, panels.props);
+				tabbar.innerHTML = ['palette', 'layers', 'props'].map((n) => `<button data-p="${n}" role="tab">${icon(panels[n].dataset.icon)}<span>${panels[n].dataset.title}</span></button>`).join('');
+				for (const b of tabbar.children) b.onclick = () => sheetShow(b.dataset.p, !(sheet.classList.contains('open') && this.active.sheet === b.dataset.p));
+				sheetShow(this.active.sheet, false);
+			}
+			this.canvas.fit = true;
+			requestAnimationFrame(() => this.canvas.render());
+		};
+		$('grab').onclick = () => sheetShow(this.active.sheet, false);
+		sheet.addEventListener('transitionend', () => this.canvas.fit && this.canvas.render());
+		this.openPanel = (n) => {
+			if (mode === 'phone') sheetShow(n, true);
+			else if (mode === 'tablet' && n !== 'palette') { this.active.right = n; show(right, ['props', 'layers'], 'right'); }
+		};
+		this.sheetOpen = (n, open = true) => mode === 'phone' && sheetShow(n, open);
+		phoneQ.addEventListener('change', apply);
+		tabletQ.addEventListener('change', apply);
+		apply();
+	}
+
+	keys() {
+		addEventListener('keydown', (e) => {
+			const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
+			const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+			if (mod && k === 's') { e.preventDefault(); return this.save(); }
+			if (mod && k === 'o') { e.preventDefault(); return this.open(); }
+			if (typing || $('dlg').open) return;
+			const g = e.shiftKey ? this.model.design.grid.size : 1;
+			if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? this.cmds.redo() : this.cmds.undo(); }
+			if (mod && k === 'y') { e.preventDefault(); return this.cmds.redo(); }
+			if (mod && k === 'd') { e.preventDefault(); return this.duplicate(); }
+			if (mod && k === 'a') { e.preventDefault(); return this.select(this.screen().widgets.map((w) => w.id)); }
+			if (mod && k === 'c') { this.clip = clone(this.selected()); return; }
+			if (mod && k === 'x') { this.clip = clone(this.selected()); return this.deleteSelected(); }
+			if (mod && k === 'v') { if (this.clip?.length) this.duplicate(this.clip, true); return; }
+			if (mod && (k === '=' || k === '+')) { e.preventDefault(); return this.canvas.setZoom(this.canvas.zoom * 1.25); }
+			if (mod && k === '-') { e.preventDefault(); return this.canvas.setZoom(this.canvas.zoom / 1.25); }
+			if (mod && k === '0') { e.preventDefault(); this.canvas.fit = true; return this.canvas.render(); }
+			if (mod) return;
+			if (k === 'delete' || k === 'backspace') { e.preventDefault(); return this.deleteSelected(); }
+			if (k === 'escape') return this.select([]);
+			if (k === 'g') return this.toggleGrid('show');
+			if (k === 's') return this.toggleGrid('snap');
+			const arrows = { arrowleft: [-g, 0], arrowright: [g, 0], arrowup: [0, -g], arrowdown: [0, g] };
+			if (arrows[k] && this.state.sel.length) { e.preventDefault(); this.nudge(...arrows[k]); }
+		});
+	}
+
+	toast(msg, bad) {
+		const t = document.createElement('div');
+		t.className = 'toast' + (bad ? ' bad' : '');
+		t.textContent = msg;
+		$('toasts').append(t);
+		setTimeout(() => t.remove(), bad ? 5000 : 1800);
+	}
+
+	/* small promise based dialog; returns { button, data } */
+	dialog(title, body, buttons) {
+		const dlg = $('dlg'), form = $('dlg-form');
+		form.innerHTML = `<div class="dlg-head"><h2>${esc(title)}</h2><button class="mini" value="cancel" formnovalidate title="Close">${icon('close')}</button></div>
+			<div class="dlg-body">${body}</div>
+			<div class="dlg-foot">${buttons.map(([v, l, cls]) => `<button class="btn ${cls || ''}" value="${v}"${v === 'cancel' ? ' formnovalidate' : ''}>${esc(l)}</button>`).join('')}</div>`;
+		return new Promise((res) => {
+			dlg.onclose = () => res({ button: dlg.returnValue, data: Object.fromEntries(new FormData(form)) });
+			dlg.returnValue = 'cancel';
+			dlg.showModal();
+			form.querySelector('input, select')?.focus();
+		});
+	}
+
+	async confirm(title, text, yes) {
+		const r = await this.dialog(title, `<p>${esc(text)}</p>`, [['cancel', 'Cancel'], ['ok', yes, 'primary']]);
+		return r.button === 'ok';
+	}
+}
+
+/* First design a new user sees: a small motor panel on an ESP32 screen. */
+function starter(app) {
+	const b = app.reg.boards.get('esp32-ili9341-240x320') || [...app.reg.boards.values()][0];
+	const d = createDesign({ name: 'Motor panel', board: b.id, toolkit: b.toolkit, screen: { w: b.w, h: b.h, color: b.color }, theme: 'dark' });
+	const def = (t) => Object.fromEntries((app.reg.toolkits.get(b.toolkit).widgets.find((w) => w.type === t)?.props || []).map((p) => [p.key, p.default]));
+	const W = (id, type, x, y, w, h, props = {}) => ({ id, type, x, y, w, h, props: { ...def(type), ...props }, hidden: false, disabled: false });
+	d.screens[0].widgets = [
+		W('status', 'statusbar', 0, 0, 240, 24, { time: '09:41', wifi: 3, battery: 76 }),
+		W('title', 'label', 16, 32, 208, 32, { text: 'Motor 1', size: 'title' }),
+		W('speed', 'arc', 56, 72, 128, 128, { value: 65 }),
+		W('run_label', 'label', 16, 216, 120, 28, { text: 'Running' }),
+		W('run', 'switch', 168, 216, 56, 28, { checked: true }),
+		W('power', 'slider', 16, 256, 208, 24, { value: 40 }),
+		W('stop', 'button', 16, 288, 96, 28, { text: 'Stop', kind: 'danger' }),
+		W('settings', 'button', 128, 288, 96, 28, { text: 'Settings', kind: 'outline' }),
+	];
+	d.screens.push({ id: 'settings_screen', name: 'Settings', widgets: [
+		W('set_title', 'label', 16, 32, 208, 28, { text: 'Settings', size: 'title' }),
+		W('mode', 'segmented', 16, 72, 208, 32, { items: 'Auto\nManual\nOff' }),
+		W('wifi_on', 'checkbox', 16, 120, 208, 28, { text: 'Wi-Fi', checked: true }),
+		W('brightness', 'bar', 16, 164, 208, 14, { value: 70 }),
+		W('back', 'button', 16, 280, 208, 32, { text: 'Back' }),
+	] });
+	return d;
+}
+
+const app = new App();
+window.zlStudio = app; /* handy in the browser console */
+app.start().catch((e) => {
+	console.error(e);
+	document.body.insertAdjacentHTML('beforeend', `<div class="toasts"><div class="toast bad">Studio could not start: ${esc(e.message)}</div></div>`);
+});

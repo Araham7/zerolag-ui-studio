@@ -1,0 +1,93 @@
+<!doctype html>
+<!-- © 2026 Araham Abeddin. Licensed under the Apache License 2.0. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="zerolag-ui Studio: drag-and-drop UI designer for the zerolag-ui C toolkit. Runs in the browser on phone, tablet, laptop and PC.">
+<meta name="author" content="Araham Abeddin">
+<meta name="theme-color" content="#0b1222">
+<title>zerolag-ui Studio</title>
+<link rel="icon" href="../assets/icon/favicon.ico" sizes="any">
+<link rel="icon" href="../assets/icon/zerolag-ui-studio.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon/zerolag-ui-studio-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/studio.css">
+<script>
+	/* editor theme before first paint, so there is no flash */
+	(function () {
+		var t = localStorage.getItem('zls.editorTheme') || 'auto';
+		if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+		document.documentElement.dataset.theme = t;
+		/* show start-up errors on the page, not only in the console */
+		var shown = 0;
+		var show = function (m) {
+			var b = document.getElementById('toasts');
+			/* the ResizeObserver note is a harmless browser message, not an error */
+			if (!b || /ResizeObserver loop/.test(m) || shown++ > 3) return;
+			var d = document.createElement('div');
+			d.className = 'toast bad';
+			d.textContent = 'Error: ' + m;
+			b.appendChild(d);
+		};
+		addEventListener('error', function (e) { show(e.message || (e.target && e.target.src) || 'could not load a file'); }, true);
+		addEventListener('unhandledrejection', function (e) { show(e.reason && e.reason.message || String(e.reason)); });
+	})();
+</script>
+</head>
+<body>
+<div class="app" id="app">
+	<header class="topbar">
+		<div class="brand">
+			<img src="../assets/icon/zerolag-ui-studio-64.png" alt="">
+			<b>zerolag-ui Studio</b>
+		</div>
+		<input class="design-name" id="design-name" aria-label="Design name" spellcheck="false">
+		<div class="tools" id="tools"></div>
+	</header>
+
+	<main class="work" id="work">
+		<aside class="dock left" id="dock-left"><div class="dock-tabs"></div></aside>
+
+		<section class="stage" aria-label="Canvas">
+			<div class="stage-bar" id="stage-bar"></div>
+			<div class="viewport" id="viewport">
+				<div class="spacer" id="spacer">
+					<div class="device" id="device">
+						<div class="frame" id="frame">
+							<canvas id="screen"></canvas>
+							<div class="overlay" id="overlay" tabindex="0" aria-label="Screen. Arrow keys move the selected widget."></div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<aside class="dock right" id="dock-right"><div class="dock-tabs"></div></aside>
+
+		<div class="sheet" id="sheet"><div class="grab" id="grab" title="Close"></div></div>
+	</main>
+
+	<nav class="tabbar" id="tabbar" aria-label="Panels"></nav>
+</div>
+
+<section class="panel" id="panel-palette" data-title="Widgets" data-icon="widgets">
+	<div class="panel-head">Widgets <span class="grow"></span><small id="palette-count"></small></div>
+	<div class="panel-body" id="palette"></div>
+</section>
+<section class="panel" id="panel-layers" data-title="Layers" data-icon="layers">
+	<div class="panel-head">Screens and layers</div>
+	<div class="panel-body" id="layers"></div>
+</section>
+<section class="panel" id="panel-props" data-title="Properties" data-icon="props">
+	<div class="panel-head">Properties</div>
+	<div class="panel-body props" id="props"></div>
+</section>
+
+<dialog id="dlg"><form method="dialog" id="dlg-form"></form></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

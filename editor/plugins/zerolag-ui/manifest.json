@@ -1,0 +1,14 @@
+{
+  "id": "zerolag-ui",
+  "name": "zerolag-ui",
+  "kind": "toolkit",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "entry": "plugin.js",
+  "edition": "full",
+  "description": "The full zerolag-ui toolkit: 60 widgets, 20 themes, color screens.",
+  "license": "Apache-2.0",
+  "credit": "zerolag-ui, © 2026 Araham Abeddin",
+  "homepage": "https://github.com/Araham7/zerolag-ui",
+  "copyright": "© 2026 Araham Abeddin. Licensed under the Apache License 2.0."
+}

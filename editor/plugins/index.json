@@ -1,0 +1,4 @@
+{
+  "about": "Built-in plugins of zerolag-ui Studio. © 2026 Araham Abeddin. Licensed under the Apache License 2.0.",
+  "plugins": ["zerolag-ui", "zerolag-ui-lite", "boards"]
+}

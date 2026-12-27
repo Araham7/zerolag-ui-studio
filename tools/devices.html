@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- © 2026 Araham Abeddin. Licensed under the Apache License 2.0. -->
+<!-- Shows the editor in a frame of one device size, to check the layout on
+     phone, tablet, laptop and PC from one browser window.
+     devices.html?d=phone | tablet | laptop | pc | phone-land   or  ?w=390&h=844 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zerolag-ui Studio: device sizes</title>
+<style>
+	html, body { margin: 0; height: 100%; background: #2a2f3a; font: 13px system-ui, sans-serif; color: #dfe5ee; overflow: hidden; }
+	nav { height: 34px; display: flex; gap: 6px; align-items: center; padding: 0 10px; }
+	nav a { color: #9cc0ff; }
+	#box { position: absolute; left: 10px; top: 34px; transform-origin: 0 0; box-shadow: 0 0 0 1px #000, 0 10px 40px rgba(0,0,0,.5); }
+	iframe { display: block; border: 0; background: #fff; }
+</style>
+</head>
+<body>
+<nav>
+	<b>Device:</b>
+	<a href="?d=phone">Phone 390x844</a> <a href="?d=phone-land">Phone landscape 844x390</a>
+	<a href="?d=tablet">Tablet 820x1180</a> <a href="?d=laptop">Laptop 1366x768</a> <a href="?d=pc">PC 1920x1080</a>
+	<span id="info"></span>
+</nav>
+<div id="box"><iframe id="f" title="zerolag-ui Studio"></iframe></div>
+<script>
+	const sizes = { phone: [390, 844], 'phone-land': [844, 390], tablet: [820, 1180], laptop: [1366, 768], pc: [1920, 1080] };
+	const q = new URLSearchParams(location.search);
+	const [w, h] = sizes[q.get('d')] || [Number(q.get('w')) || 390, Number(q.get('h')) || 844];
+	const f = document.getElementById('f'), box = document.getElementById('box');
+	f.width = w; f.height = h;
+	f.src = '../editor/index.html' + (q.has('fresh') ? '?fresh' : '');
+	const fit = () => {
+		const s = Math.min(1, (innerWidth - 20) / w, (innerHeight - 44) / h);
+		box.style.transform = 'scale(' + s + ')';
+		document.getElementById('info').textContent = ' ' + w + ' x ' + h + (s < 1 ? ' (shown at ' + Math.round(s * 100) + '%)' : '');
+	};
+	addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>

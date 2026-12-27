@@ -1,0 +1,14 @@
+{
+  "id": "zerolag-ui-lite",
+  "name": "zerolag-ui lite",
+  "kind": "toolkit",
+  "version": "0.3.0",
+  "apiVersion": 1,
+  "entry": "plugin.js",
+  "edition": "lite",
+  "description": "zerolag-ui lite for Arduino Uno, Nano and Mega: 46 widgets on 1-bit SSD1306 / SH1106 OLED screens.",
+  "license": "Apache-2.0",
+  "credit": "zerolag-ui lite, © 2026 Araham Abeddin",
+  "homepage": "https://github.com/Araham7/zerolag-ui/blob/main/docs/lite.md",
+  "copyright": "© 2026 Araham Abeddin. Licensed under the Apache License 2.0."
+}

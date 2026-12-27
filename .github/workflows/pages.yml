@@ -1,11 +1,15 @@
 # © 2026 Araham Abeddin. Licensed under the Apache License 2.0.
 # Puts zerolag-ui Studio on GitHub Pages on every push to main.
 # One-time setting in the repo: Settings > Pages > Source = "GitHub Actions".
+# The check job builds the zerolag-ui WebAssembly engine from the pinned
+# submodule, checks it pixel for pixel against zerolag-ui's own simulator,
+# and only then makes the site.
 name: Deploy to GitHub Pages
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -14,35 +18,56 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  EMSDK_VERSION: 7.0.5
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Check JavaScript syntax and JSON files
         run: |
-          for f in $(find editor -name '*.js'); do node --check "$f"; done
+          for f in $(find editor tests -name '*.js' -o -name '*.mjs'); do node --check "$f"; done
           for f in $(find editor -name '*.json' -o -name '*.webmanifest'); do node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))"; done
       - name: Test the design model and undo / redo
         run: node tests/core.test.mjs
+      - name: Install Emscripten (official emsdk, pinned version)
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+      - name: Build the WebAssembly engine and the native checker
+        run: |
+          . "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          engine/build.sh wasm
+          engine/build.sh native
+      - name: WebAssembly vs zerolag-ui's own simulator, pixel for pixel
+        run: node tests/wasm.test.mjs
+      - name: Make the site folder
+        run: |
+          mkdir _site
+          cp -r index.html editor assets docs tools LICENSE NOTICE README.md _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: check
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: .
       - id: deployment
         uses: actions/deploy-pages@v4

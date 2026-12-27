@@ -8,6 +8,7 @@ import { Model, createDesign, STUDIO_VERSION } from './core/model.js';
 import { CommandBus, addWidgets, removeWidgets, updateWidgets, moveInOrder, addScreen, removeScreen, updateDesign } from './core/commands.js';
 import { PluginRegistry, API_VERSION } from './core/plugins.js';
 import { CanvasRenderer } from './render/renderer.js';
+import { WasmRenderer, loadEngine } from './render/wasm.js';
 import { Storage } from './storage.js';
 import { CanvasView } from './ui/canvas.js';
 import { Palette } from './ui/palette.js';
@@ -33,6 +34,7 @@ class App {
 	async start() {
 		await this.reg.loadAll(new URL('../plugins/index.json', import.meta.url));
 		if (!this.reg.toolkits.size) throw new Error('No toolkit plugin could be loaded.');
+		await this.startEngine();
 		this.storage = new Storage(this);
 		this.canvas = new CanvasView(this);
 		this.palette = new Palette(this);
@@ -67,6 +69,34 @@ class App {
 		if (!params.has('fresh')) d = this.storage.restore();
 		this.load(d || starter(this));
 		if (this.reg.failed.length) this.toast('Plugin not loaded: ' + this.reg.failed.map((f) => f.folder).join(', '), true);
+	}
+
+	/* The real zerolag-ui (WebAssembly) draws the canvas. If the .wasm file
+	 * can't load, the JS canvas renderer stays. ?renderer=js or the menu picks JS. */
+	async startEngine() {
+		this.jsRenderer = this.renderer;
+		this.wasmRenderer = null;
+		try {
+			const x = await loadEngine(new URL('../wasm/zerolag-ui.wasm', import.meta.url));
+			this.wasmRenderer = new WasmRenderer(this.jsRenderer, x);
+		} catch (e) { console.warn('zerolag-ui WebAssembly engine not loaded, using the JS renderer', e); }
+		const want = new URLSearchParams(location.search).get('renderer') || localStorage.getItem('zls.preview') || 'wasm';
+		this.renderer = want === 'js' || !this.wasmRenderer ? this.jsRenderer : this.wasmRenderer;
+	}
+
+	togglePreview() {
+		if (!this.wasmRenderer) { this.toast('The WebAssembly engine did not load, so the JS preview is used', true); return; }
+		this.renderer = this.renderer === this.wasmRenderer ? this.jsRenderer : this.wasmRenderer;
+		localStorage.setItem('zls.preview', this.renderer === this.wasmRenderer ? 'wasm' : 'js');
+		this.canvas.render();
+		this.palette.build();
+		this.previewLabel();
+		this.toast('Preview: ' + this.renderer.name);
+	}
+
+	previewLabel() {
+		const el = $('m-preview');
+		if (el) el.textContent = this.renderer === this.wasmRenderer ? 'Preview: board pixels (WebAssembly)' : 'Preview: quick JS drawing';
 	}
 
 	/* --------------------------------------------------------- state */
@@ -329,6 +359,7 @@ class App {
 					<button data-m="save">${icon('save')} Save design.json</button>
 					<button data-m="export">${icon('export')} Export code…</button>
 					<hr>
+					<button data-m="preview">${icon('screen')} <span id="m-preview">Preview</span></button>
 					<button data-m="theme">${icon('moon')} <span id="m-theme">Editor theme</span></button>
 					<button data-m="about">${icon('info')} About and licenses</button>
 				</div>
@@ -342,13 +373,13 @@ class App {
 		$('tb-board').onchange = (e) => this.changeBoard(e.target.value);
 		$('tb-theme').onchange = (e) => this.changeTheme(e.target.value);
 		const menu = $('menu');
-		$('tb-more').onclick = (e) => { e.stopPropagation(); menu.classList.toggle('open'); $('tb-more').setAttribute('aria-expanded', menu.classList.contains('open')); this.themeLabel(); };
+		$('tb-more').onclick = (e) => { e.stopPropagation(); menu.classList.toggle('open'); $('tb-more').setAttribute('aria-expanded', menu.classList.contains('open')); this.themeLabel(); this.previewLabel(); };
 		document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target)) menu.classList.remove('open'); });
 		menu.querySelector('.menu-pop').onclick = (e) => {
 			const b = e.target.closest('[data-m]');
 			if (!b) return;
-			if (b.dataset.m !== 'theme') menu.classList.remove('open');
-			({ new: () => this.newDesign(), open: () => this.open(), save: () => this.save(), export: () => this.exportDialog(), about: () => this.about(), theme: () => this.cycleEditorTheme() })[b.dataset.m]();
+			if (b.dataset.m !== 'theme' && b.dataset.m !== 'preview') menu.classList.remove('open');
+			({ new: () => this.newDesign(), open: () => this.open(), save: () => this.save(), export: () => this.exportDialog(), about: () => this.about(), theme: () => this.cycleEditorTheme(), preview: () => this.togglePreview() })[b.dataset.m]();
 		};
 		const name = $('design-name');
 		name.onchange = () => {

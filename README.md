@@ -6,14 +6,15 @@
 
 **A drag-and-drop UI designer in the browser for [zerolag-ui](https://github.com/Araham7/zerolag-ui).** It runs on a phone, tablet, laptop or PC, with nothing to install.
 
-Put widgets on a screen, set their properties, switch boards and themes, then (in the next phases) see the real zerolag-ui rendering and export a clean C, Arduino, ESP-IDF or STM32 project.
+Put widgets on a screen, set their properties, switch boards and themes, and see them drawn by **the real zerolag-ui C code in WebAssembly**, so the preview has the board's own pixels. Code export (C, Arduino, ESP-IDF, STM32) is the next phase.
 
-> **Status: phase 1 (the editor) works.** Drag and drop, move, resize, snap, properties, layers, screens, undo / redo, save / open, autosave, 11 boards, 20 themes, zerolag-ui (60 widgets) and zerolag-ui lite (46 widgets). The WebAssembly preview and code export are the next phases. Roadmap below.
+> **Status: phase 1 (the editor) and phase 2 (WebAssembly preview) work.** Drag and drop, move, resize, snap, properties, layers, screens, undo / redo, one-tap delete button, save / open, autosave, 11 boards, 20 themes, zerolag-ui (60 widgets) and zerolag-ui lite (46 widgets), all drawn by zerolag-ui itself and checked pixel for pixel against zerolag-ui's own simulator. Code export is the next phase. Roadmap below.
 
 **Open it:** https://araham7.github.io/zerolag-ui-studio/ (once GitHub Pages is on, see [Hosting](#hosting)).
 
 <p align="center">
-  <img src="docs/screens/pc-1920x1080.png" alt="Studio on a PC" width="640"><br>
+  <img src="docs/screens/wasm-vs-js-side-by-side.png" alt="Phase 1 JS drawing vs real zerolag-ui in WebAssembly" width="560"><br>
+  <img src="docs/screens/wasm-pc-1920x992.png" alt="Studio on a PC" width="640"><br>
   <img src="docs/screens/tablet-820x1180.png" alt="Studio on a tablet" height="360">
   <img src="docs/screens/phone-390x844-widgets.png" alt="Studio on a phone" height="360">
 </p>
@@ -26,6 +27,8 @@ Put widgets on a screen, set their properties, switch boards and themes, then (i
 4. Set each widget's C name, position, size and its own settings (text, min / max / value, items, kind, color...).
 5. Add screens, try the 20 zerolag-ui themes, switch the editor between light and dark.
 6. Undo / redo everything, save the design as a `.design.json` file and open it again. The open design is saved in the browser by itself.
+7. See the screen exactly as the board draws it: the canvas is drawn by zerolag-ui compiled to WebAssembly (full edition, and lite for Uno / Nano / Mega). Details: [docs/wasm-preview.md](docs/wasm-preview.md).
+8. Delete the selected widget with one tap on the red 🗑 button next to it (also Delete / Backspace, or Delete in Properties). Undo brings it back.
 
 Full guide with all keys and touch gestures: [docs/editor.md](docs/editor.md).
 
@@ -47,12 +50,13 @@ flowchart LR
     end
     U["You: drag, tap, type"] --> UI["Editor panels<br/>widgets, canvas,<br/>layers, properties"]
     UI --> C --> M --> E --> UI
-    E --> R["Renderer<br/>phase 1: JS canvas<br/>phase 2: WebAssembly"]
+    E --> R["Renderer<br/>zerolag-ui in WebAssembly<br/>(JS drawing as fallback)"]
+    R --> W["engine/ bridge (C)<br/>+ zerolag-ui submodule"]
     L --> T1 & T2 & B & X
     M --> S["Autosave + .design.json"]
 ```
 
-Studio is a small core with everything else as plugins, so a new widget, board, export target or another UI library (for example LVGL, with its MIT credit) is added without changing the core. Details: [docs/architecture.md](docs/architecture.md). Design file format: [docs/design-format.md](docs/design-format.md). Icon: [docs/icon.md](docs/icon.md).
+Studio is a small core with everything else as plugins, so a new widget, board, export target or another UI library (for example LVGL, with its MIT credit) is added without changing the core. Details: [docs/architecture.md](docs/architecture.md). WebAssembly preview: [docs/wasm-preview.md](docs/wasm-preview.md). Design file format: [docs/design-format.md](docs/design-format.md). Icon: [docs/icon.md](docs/icon.md).
 
 It is Studio's own web app first (GitHub Pages, every device). The core and editor are plain JS modules, so a thin VS Code extension can wrap them later.
 
@@ -62,10 +66,13 @@ It is Studio's own web app first (GitHub Pages, every device). The core and edit
 index.html        sends the browser to editor/
 editor/           the web app: index.html, css/, js/ (no framework, no library)
   js/core/        design model, command bus, event bus, plugin loader
-  js/render/      renderer interface + phase 1 canvas renderer
+  js/render/      renderer interface, WebAssembly renderer (wasm.js, scene.js), JS fallback
   js/ui/          canvas, widget list, layers, properties
   plugins/        built-in plugins: zerolag-ui, zerolag-ui-lite, boards
-tests/            core tests (node tests/core.test.mjs)
+  wasm/           zerolag-ui.wasm: zerolag-ui + lite + the Studio bridge (built by engine/build.sh)
+engine/           the C bridge between a design and zerolag-ui, build script, native checker
+third_party/      zerolag-ui as a git submodule, pinned to one commit
+tests/            core tests + WebAssembly vs zerolag-ui simulator, pixel for pixel
 tools/            devices.html: the editor at phone, tablet, laptop, PC size
 assets/icon/      app icon: SVG master, PNG sizes, favicon.ico
 docs/             architecture, editor guide, design format, icon, screenshots
@@ -83,18 +90,20 @@ python3 -m http.server 8000
 
 (Opening `editor/index.html` straight from the disk does not work, because browsers do not load JS modules from `file://`.)
 
-Tests: `node tests/core.test.mjs` (Node 18 or newer, no packages).
+Clone with the submodule: `git clone --recursive https://github.com/Araham7/zerolag-ui-studio.git` (or `git submodule update --init` after a plain clone).
+
+Tests: `node tests/core.test.mjs` (Node 18 or newer, no packages). The WebAssembly engine is already built in `editor/wasm/`; to build and check it yourself (Emscripten + a C compiler), see [docs/wasm-preview.md](docs/wasm-preview.md#build-it-yourself).
 
 ## Hosting
 
-`.github/workflows/pages.yml` checks the code and puts the site on GitHub Pages on every push to `main`. It needs one setting, once, by the repo owner: **Settings → Pages → Build and deployment → Source: GitHub Actions**. After that the site is at https://araham7.github.io/zerolag-ui-studio/.
+`.github/workflows/pages.yml` checks the code, builds the WebAssembly engine from the pinned zerolag-ui, checks it pixel for pixel against zerolag-ui's simulator, and then puts the site on GitHub Pages on every push to `main`. It needs one setting, once, by the repo owner: **Settings → Pages → Build and deployment → Source: GitHub Actions**. After that the site is at https://araham7.github.io/zerolag-ui-studio/.
 
 ## Roadmap
 
 ```mermaid
 flowchart TD
     S0["Architecture docs, icon, license"] --> S1["Phase 1: editor (done)<br/>phone, tablet, laptop, PC"]
-    S1 --> S2["Phase 2: WebAssembly preview<br/>real zerolag-ui drawing"]
+    S1 --> S2["Phase 2: WebAssembly preview (done)<br/>real zerolag-ui drawing"]
     S2 --> S3["Phase 3: code export<br/>C, Arduino, ESP-IDF, STM32,<br/>PlatformIO, Linux, ZeroLag OS"]
     S3 --> S4["Phase 4: variables and<br/>no-code events"]
     S4 --> S5["Phase 5: flash / RAM meter"]

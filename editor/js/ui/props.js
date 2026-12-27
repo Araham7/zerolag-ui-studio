@@ -9,6 +9,7 @@ import { updateWidgets, updateScreen, updateDesign } from '../core/commands.js';
 import { isCName } from '../core/model.js';
 import { UNITS, GRID_DEFAULTS, clampSpacing, convertSpacing, dpiOf, gridStep } from '../core/grid.js';
 import { outlineOf, classify, isRect, withDefaults, simplifyClosed, toFraction, shapeCenter, arrangeOnCircle } from '../core/shape.js';
+import { fontsForm, bindFonts, pickIcon, iconPicture } from './fonts.js';
 import { svgToPoints } from './svg-import.js';
 
 /* spacing in pixels before the 1 px floor */
@@ -92,6 +93,12 @@ export class Props {
 		const set = (key, v) => { if (key.startsWith('props.')) w.props[key.slice(6)] = v; else w[key] = v; };
 		const get = (key) => (key.startsWith('props.') ? w.props[key.slice(6)] : w[key]);
 
+		if (def) this.bindIcons(w, def, (key, before, after) => {
+			if (before === after) return;
+			w.props[key] = after;
+			commit('props.' + key, before, after, 'Change ' + key);
+		});
+
 		for (const f of this.el.querySelectorAll('[data-key]')) {
 			const key = f.dataset.key;
 			if (key === 'id') {
@@ -158,11 +165,44 @@ export class Props {
 		switch (p.kind) {
 		case 'bool': return `<div class="f">${lab}<input type="checkbox" data-key="${k}"${v ? ' checked' : ''}></div>`;
 		case 'number': return `<div class="f">${lab}<input type="number" data-key="${k}" data-kind="number" value="${esc(v)}"${p.min !== undefined ? ` min="${p.min}"` : ''}${p.max !== undefined ? ` max="${p.max}"` : ''} step="any"></div>`;
+		case 'icon': return `<div class="f">${lab}<button class="btn icon-pick" type="button" data-icon="${p.key}" data-set="${p.set || ''}"><i></i>${esc(v || 'none')}</button></div>`;
+		case 'font': {
+			const own = this.app.model.design.assets?.fonts || [];
+			return own.length ? `<div class="f">${lab}<select data-key="${k}"><option value="">(app font)</option>${own.map((f) => `<option value="${esc(f.id)}"${f.id === v ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>` : '';
+		}
 		case 'select': return `<div class="f">${lab}<select data-key="${k}">${p.options.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
 		case 'color': return `<div class="f">${lab}<input type="color" data-key="${k}" value="${esc(v)}"></div>`;
-		case 'lines': return `<div class="f stack">${lab}<textarea data-key="${k}" rows="${Math.min(6, String(v).split('\n').length + 1)}" spellcheck="false">${esc(v)}</textarea></div>`;
-		default: return `<div class="f">${lab}<input type="text" data-key="${k}" value="${esc(v)}" spellcheck="false"></div>`;
+		case 'lines': return `<div class="f stack">${lab}<textarea data-key="${k}" rows="${Math.min(6, String(v).split('\n').length + 1)}" spellcheck="false">${esc(v)}</textarea>${this.insertBtn(p)}</div>`;
+		default: return `<div class="f">${lab}<div class="with-ins"><input type="text" data-key="${k}" value="${esc(v)}" spellcheck="false">${this.insertBtn(p)}</div></div>`;
 		}
+	}
+
+	/* small button that puts an icon into a text */
+	insertBtn(p) {
+		if (this.app.toolkit().mono && !p.icons) return '';
+		return `<button class="mini ins" type="button" data-ins="${p.key}" data-set="${p.icons || ''}" title="Insert an icon">☺</button>`;
+	}
+
+	bindIcons(w, def, put) {
+		const app = this.app;
+		for (const b of this.el.querySelectorAll('[data-icon]')) {
+			const key = b.dataset.icon, p = def.props.find((x) => x.key === key), cur = w.props[key] ?? p.default;
+			const c = iconPicture(app, cur, b.dataset.set);
+			if (c) b.querySelector('i').replaceWith(c);
+			b.onclick = async () => {
+				const n = await pickIcon(app, { set: b.dataset.set, none: w.type !== 'icon' && !b.dataset.set, current: cur });
+				if (n !== null) put(key, cur, n);
+			};
+		}
+		for (const b of this.el.querySelectorAll('[data-ins]')) b.onclick = async () => {
+			const key = b.dataset.ins, f = this.el.querySelector(`[data-key="props.${key}"]`), old = String(w.props[key] ?? def.props.find((x) => x.key === key).default);
+			const at = f.selectionStart ?? f.value.length, text = f.value;
+			const n = await pickIcon(app, { set: b.dataset.set });
+			if (!n) return;
+			if (b.dataset.set) return put(key, old, text ? text + '\n' + n : n);
+			const pre = text.slice(0, at), post = text.slice(at);
+			put(key, old, pre + (pre && !/\s$/.test(pre) ? ' ' : '') + `:${n}:` + (post && !/^\s/.test(post) ? ' ' : '') + post);
+		};
 	}
 
 	/* --------------------------------------------------- many widgets */
@@ -283,10 +323,12 @@ export class Props {
 			${custom ? '' : '<p class="hint">Pick "Custom screen" to type your own size.</p>'}
 			${this.shapeForm()}
 			<div class="f"><span>Theme</span><select data-d="theme">${tk.themes.map((t) => `<option value="${t.key}"${t.key === d.theme ? ' selected' : ''}>${t.id}: ${esc(t.name)}</option>`).join('')}</select></div>
+			${fontsForm(app)}
 			${this.gridForm()}
 			<p class="hint">Select a widget on the screen to edit it.</p>`;
 		this.bindGrid();
 		this.bindShape();
+		bindFonts(app, this.el);
 
 		for (const f of this.el.querySelectorAll('[data-d]')) {
 			const key = f.dataset.d;

@@ -28,6 +28,9 @@ EXPORT int zs_width(void) { return cur_w; }
 EXPORT int zs_height(void) { return cur_h; }
 EXPORT int zs_max_px(void) { return ZS_MAX_PX; }
 EXPORT int zs_max_w(void) { return ZS_MAX_W; }
+EXPORT uint8_t *zs_assets_buf(void) { return zs_assets_mem(); }
+EXPORT int zs_assets_max(void) { return ZS_ASSETS_MAX; }
+EXPORT int zs_assets(int len) { return zs_assets_load(len); }
 
 static void flush(zl_ui_display *d, const zl_ui_area *a, const void *px)
 {

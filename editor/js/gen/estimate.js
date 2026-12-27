@@ -8,6 +8,7 @@
  * objects). Checked against real builds in tests/export.test.mjs. */
 
 import SIZES from './sizes.js';
+import { ownSets } from '../core/text.js';
 
 export function estimate(ir) {
 	const S = SIZES[ir.edition];
@@ -27,6 +28,16 @@ export function estimate(ir) {
 	for (const w of all) { flash += S.each[w.type]?.flash ?? S.unknownEach.flash; ram += S.each[w.type]?.ram ?? S.unknownEach.ram; }
 	for (const t of types) ram += S.type[t]?.ram ?? 0;
 	if (ir.display.rows) flash += ir.display.rows.length * 2;   /* the display shape's visible rows table (const) */
+	/* fonts the design adds: icons, languages, own fonts (each file measured) */
+	const F = SIZES.fonts;
+	if (ir.edition === 'full' && F && ir.fonts) {
+		for (const n of ir.fonts.add) flash += F[n] || 0;
+		for (const k of new Set(ir.fonts.add.filter((n) => !n.startsWith('icons_')).map((n) => n.split('_')[0]))) flash += F[k] || 0;
+		if (ir.fonts.scripts.length) { flash += F.shaper; ram += F.shaper_ram || 0; }
+		if (ir.fonts.thai) flash += F.thai_words;
+		const sizes = new Set(Object.values(ir.metrics.font));
+		for (const s of ownSets(ir.design, ir.fonts)) if (!s.name || sizes.has(s.px)) flash += Math.floor(s.set.data.length * 3 / 4);
+	}
 	/* full: the object pool holds the widgets of the screen that is shown */
 	let pool = 0;
 	if (ir.edition === 'full') {

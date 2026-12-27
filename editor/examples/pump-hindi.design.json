@@ -1,0 +1,266 @@
+{
+  "format": "zerolag-ui-studio",
+  "version": 4,
+  "meta": {
+    "name": "Pump station (Hindi)",
+    "created": "2026-12-28T00:00:00.000Z",
+    "modified": "2026-12-28T00:00:00.000Z",
+    "studio": "0.1.0"
+  },
+  "toolkit": "zerolag-ui",
+  "board": "esp32s3-st7796-320x480",
+  "display": {
+    "dpi": null,
+    "w": 320,
+    "h": 480,
+    "color": "rgb565",
+    "shape": {
+      "type": "rect"
+    }
+  },
+  "theme": "zerolag",
+  "grid": {
+    "show": true,
+    "snap": true,
+    "unit": "px",
+    "spacing": 8,
+    "style": "lines",
+    "majorEvery": 4,
+    "color": "#78a0ff",
+    "opacity": 0.16
+  },
+  "fonts": {
+    "app": "",
+    "urdu": "naskh",
+    "oneSize": false
+  },
+  "assets": {
+    "fonts": [],
+    "icons": []
+  },
+  "variables": [],
+  "screens": [
+    {
+      "id": "main",
+      "name": "Main",
+      "widgets": [
+        {
+          "id": "bar",
+          "type": "appbar",
+          "x": 0,
+          "y": 0,
+          "w": 320,
+          "h": 48,
+          "props": {
+            "icon": "menu",
+            "title": "पंप स्टेशन 2",
+            "actions": ":bell:\n:more:"
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "news",
+          "type": "marquee",
+          "x": 12,
+          "y": 54,
+          "w": 296,
+          "h": 26,
+          "props": {
+            "text": "पंप 1 ठीक चल रहा है। अगली सर्विस सोमवार को सुबह 9 बजे होगी।",
+            "size": "normal",
+            "speed": -1,
+            "font": ""
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "tank_a",
+          "type": "tank",
+          "x": 12,
+          "y": 86,
+          "w": 100,
+          "h": 130,
+          "props": {
+            "min": 0,
+            "max": 100,
+            "value": 64,
+            "unit": "%",
+            "limits": true,
+            "low": 10,
+            "high": 90
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "flow",
+          "type": "scope",
+          "x": 122,
+          "y": 86,
+          "w": 186,
+          "h": 130,
+          "props": {
+            "mode": "sweep",
+            "points": 100,
+            "min": 0,
+            "max": 100,
+            "traces": "बहाव\nदबाव",
+            "note": "10 s/div"
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "temp",
+          "type": "bignum",
+          "x": 16,
+          "y": 224,
+          "w": 140,
+          "h": 46,
+          "props": {
+            "value": 42.5,
+            "unit": "°C",
+            "size": "title"
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "pump_on",
+          "type": "tile",
+          "x": 164,
+          "y": 222,
+          "w": 144,
+          "h": 52,
+          "props": {
+            "icon": "pump",
+            "title": "पंप",
+            "detail": "चालू",
+            "checked": true
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "alarm_list",
+          "type": "alarms",
+          "x": 12,
+          "y": 282,
+          "w": 296,
+          "h": 80,
+          "props": {
+            "items": "warning|फ़िल्टर बदलें|10:42\nerror|मोटर बहुत गरम|10:47"
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "stop",
+          "type": "button",
+          "x": 12,
+          "y": 370,
+          "w": 296,
+          "h": 46,
+          "props": {
+            "text": ":estop: बंद करें",
+            "kind": "danger"
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "nav",
+          "type": "bottomnav",
+          "x": 0,
+          "y": 424,
+          "w": 320,
+          "h": 56,
+          "props": {
+            "items": ":home: होम\n:chart_line: चार्ट\n:gear: सेटिंग",
+            "value": 0,
+            "badges": "0\n2\n0"
+          },
+          "hidden": false,
+          "disabled": false
+        }
+      ]
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "widgets": [
+        {
+          "id": "bar2",
+          "type": "appbar",
+          "x": 0,
+          "y": 0,
+          "w": 320,
+          "h": 48,
+          "props": {
+            "icon": "back",
+            "title": "सेटिंग",
+            "actions": ""
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "wifi_row",
+          "type": "settings_row",
+          "x": 0,
+          "y": 56,
+          "w": 320,
+          "h": 56,
+          "props": {
+            "icon": "wifi",
+            "title": "वाई-फ़ाई",
+            "detail": "ZeroLag-Home",
+            "right": "switch",
+            "checked": true,
+            "text": "Auto"
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "lang_row",
+          "type": "settings_row",
+          "x": 0,
+          "y": 116,
+          "w": 320,
+          "h": 56,
+          "props": {
+            "icon": "globe",
+            "title": "भाषा",
+            "detail": "",
+            "right": "value",
+            "checked": true,
+            "text": "हिन्दी"
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "drive1",
+          "type": "drive",
+          "x": 12,
+          "y": 184,
+          "w": 296,
+          "h": 288,
+          "props": {
+            "name": "पंप मोटर",
+            "min": 0,
+            "max": 3000,
+            "value": 0,
+            "unit": "rpm",
+            "timeout": 1000
+          },
+          "hidden": false,
+          "disabled": false
+        }
+      ]
+    }
+  ]
+}

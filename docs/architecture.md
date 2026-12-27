@@ -58,13 +58,14 @@ flowchart TD
 
 ### 1. Core
 
-The core knows nothing about any one widget, board or library. It has four parts:
+The core knows nothing about any one widget, board or library. It has these parts:
 
 | Part | File | What it does |
 |---|---|---|
 | Design model | `editor/js/core/model.js` | The design as one JSON object. Has a `format` and a `version`. `migrate()` brings old files up to the current version, so old designs always open. `validate()` checks a file before it is opened. See [design-format.md](design-format.md). |
 | Command bus | `editor/js/core/commands.js` | Every change (add, delete, move, resize, set a property, reorder, add a screen, change board or theme) is a command with `do` and `undo`. The bus keeps the undo and redo lists. A drag shows live and becomes **one** command when it ends. |
 | Event bus | `editor/js/core/events.js` | Parts talk through events (`design:changed`, `selection:changed`, `screen:changed`...), so the canvas, layers and properties panels do not depend on each other. |
+| Icons, languages, fonts | `editor/js/core/text.js` | Turns icon names into characters, finds the scripts in the texts, and says which fonts the preview and the code must add. Holds the format of own fonts and icons. See [fonts-and-icons.md](fonts-and-icons.md). |
 | Plugin loader | `editor/js/core/plugins.js` | Reads each plugin's `manifest.json`, checks `apiVersion`, loads its JS module and registers what it gives. Keeps the license and credit of every plugin for the About page. |
 
 ### 2. Plugins
@@ -73,7 +74,7 @@ Every plugin is a folder with a `manifest.json` and one JS module. The kinds:
 
 | Kind | Gives | Built-in examples |
 |---|---|---|
-| `toolkit` | which widget pack, how to draw, how to emit code | zerolag-ui (60 widgets), zerolag-ui lite (46 widgets) |
+| `toolkit` | which widget pack, how to draw, how to emit code | zerolag-ui (76 widgets), zerolag-ui lite (51 widgets) |
 | `widget-pack` | widgets: name, group, default size, properties, events, flash / RAM cost | inside each toolkit plugin |
 | `board` | chip, flash, RAM, screen size, color format, touch, which toolkit | ESP32, STM32, RP2040, Raspberry Pi, Linux, ZeroLag OS phone, Arduino Uno / Nano / Mega |
 | `exporter` | turns the IR and the emitter's files into a project for one build system: `{ id, name, editions, description, project(ir, ui) }` | plain C, Arduino (32-bit), Arduino Uno / Nano / Mega (lite), ESP-IDF, STM32 (CMake), Linux framebuffer (`editor/plugins/exporters/`) |
@@ -185,7 +186,7 @@ flowchart TD
     P3["Phase 3: code export (done)<br/>IR, emitters, plain C / Arduino / ESP-IDF /<br/>STM32 / Linux, zip, flash / RAM estimate,<br/>Command API + MCP server for AI"]
     P4["Phase 4: variables and no-code events<br/>bind to properties, go to screen"]
     P5["Phase 5: flash / RAM from the real build<br/>in the browser, more boards"]
-    P6["Phase 6: tools<br/>image and font to C array,<br/>theme editor, many languages"]
+    P6["Phase 6: tools<br/>image to C array, theme editor<br/>(fonts, languages, icons: done)"]
     P7["Phase 7: LVGL plugin,<br/>VS Code extension"]
     P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7
 ```
@@ -195,7 +196,7 @@ Full feature list: drag and drop, snap and grid, any display shape (round, polyg
 ## How zerolag-ui is included
 
 - Phase 1 needs no zerolag-ui code: the widget list and theme colors are written in the plugin from zerolag-ui's docs ([widgets](https://github.com/Araham7/zerolag-ui/blob/main/docs/widgets.md), [lite](https://github.com/Araham7/zerolag-ui/blob/main/docs/lite.md), [themes](https://github.com/Araham7/zerolag-ui/blob/main/docs/themes.md)).
-- From phase 2, `third_party/zerolag-ui` is a git submodule fixed to a zerolag-ui release tag, and the WebAssembly is built from it. zerolag-ui has no release tag yet; the submodule is added when the tag exists.
+- From phase 2, `third_party/zerolag-ui` is a git submodule fixed to one commit, and the WebAssembly is built from it. When it moves: `node tools/make-icons.mjs` (icon names), `engine/build.sh wasm`, `node tools/measure-sizes.mjs`, the new commit in `editor/plugins/exporters/plugin.js`, then the tests.
 
 ## Hosting
 

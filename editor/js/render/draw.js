@@ -6,6 +6,9 @@
 
 const TAU = Math.PI * 2;
 const lines = (s, def = '') => String(s ?? def).split('\n');
+/* this drawing has no icon pictures: a dot stands for one */
+const plain = (s) => String(s ?? '').replace(/:[a-z][a-z0-9_]*:/g, '●');
+const dot = (P, x, y, r, col) => P.circle(x, y, r, null, col || P.c.primary, 2);
 /* zl_ui_mix: t 0 = a, 255 = b (colours as #rrggbb) */
 const mix = (a, b, t) => {
 	const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16), u = 255 - t;
@@ -177,7 +180,7 @@ export const drawers = {
 	},
 
 	icon(P, w, h, p) {
-		P.text(GLYPH[p.symbol] || '★', w / 2, h / 2 + 1, { px: Math.min(w, h) * 0.85, align: 'center', color: P.t.mono ? P.c.text : P.c.primary });
+		P.text(GLYPH[p.symbol] || '●', w / 2, h / 2 + 1, { px: Math.min(w, h) * 0.85, align: 'center', color: P.t.mono ? P.c.text : P.c.primary });
 	},
 
 	avatar(P, w, h, p) {
@@ -685,18 +688,105 @@ export const drawers = {
 		P.rr(0.5, 0.5, w - 1, h - 1, 0, null, c.border, 1);
 	},
 
+	marquee(P, w, h, p) { P.text(plain(p.text), 0, h / 2, { size: p.size }); },
+	appbar(P, w, h, p) {
+		const n = lines(p.actions).filter(Boolean).length;
+		P.rr(0, 0, w, h, 0, P.c.surface); P.line(0, h - 0.5, w, h - 0.5, P.c.border);
+		if (p.icon) dot(P, h / 2, h / 2, h / 6);
+		P.text(plain(p.title), p.icon ? h : P.t.pad, h / 2, { size: 'large', max: w - h * (n + 1) });
+		for (let i = 0; i < n; i++) dot(P, w - h * (i + 0.5), h / 2, h / 6, P.c.text);
+	},
+	bottomnav(P, w, h, p) {
+		const it = lines(p.items).slice(0, 5), cw = w / it.length;
+		P.rr(0, 0, w, h, 0, P.c.surface); P.line(0, 0.5, w, 0.5, P.c.border);
+		it.forEach((s, i) => {
+			const col = i === num(p.value) ? P.c.primary : P.c.muted;
+			dot(P, cw * (i + 0.5), h * 0.35, h / 8, col);
+			P.text(plain(s).replace(/^● */, ''), cw * (i + 0.5), h * 0.78, { size: 'small', align: 'center', color: col, max: cw });
+		});
+	},
+	settings_row(P, w, h, p) {
+		const x = p.icon ? h * 0.8 : P.t.pad;
+		if (p.icon) dot(P, h * 0.4, h / 2, h / 7);
+		P.text(plain(p.title), x, p.detail ? h * 0.33 : h / 2);
+		if (p.detail) P.text(plain(p.detail), x, h * 0.72, { size: 'small', color: P.c.muted });
+		if (p.right === 'value') P.text(plain(p.text) + ' ›', w - P.t.pad, h / 2, { align: 'right', color: P.c.muted });
+		if ((p.right ?? 'switch') === 'switch') { P.x.save(); P.x.translate(w - P.t.pad - 40, h / 2 - 11); drawers.switch(P, 40, 22, p); P.x.restore(); }
+	},
+	tile(P, w, h, p) {
+		const on = p.checked, fg = P.t.mono ? (on ? P.c.bg : P.c.text) : on ? P.c.on_primary : P.c.text;
+		P.box(0.5, 0.5, w - 1, h - 1, on ? P.c.primary : P.t.mono ? null : P.c.surface2, P.t.mono ? P.c.text : null);
+		if (P.t.mono) { dot(P, w / 2, h * 0.35, 6, fg); P.text(p.text, w / 2, h - 7, { align: 'center', color: fg }); return; }
+		dot(P, P.t.pad + 8, h / 2, 7, fg);
+		P.text(plain(p.title), P.t.pad + 24, p.detail ? h * 0.35 : h / 2, { color: fg });
+		if (p.detail) P.text(plain(p.detail), P.t.pad + 24, h * 0.7, { size: 'small', color: fg });
+	},
+	shade(P, w, h, p) {
+		if (!p.open) return;
+		const c = P.c, pad = P.t.pad, ti = lines(p.tiles).filter(Boolean);
+		P.rr(0, 0, w, h, 0, c.bg);
+		ti.forEach((s, i) => { const [t, on] = s.split('|'), bw = (w - pad * 3) / 2, x = pad + (i % 2) * (bw + pad), y = pad + Math.floor(i / 2) * 44; P.box(x, y, bw, 38, on === 'on' ? c.primary : c.surface2); P.text(plain(t), x + 8, y + 19, { color: on === 'on' ? c.on_primary : c.text }); });
+		let y = pad * 2 + Math.ceil(ti.length / 2) * 44;
+		for (const s of lines(p.notes).filter(Boolean)) { const [t, m, z] = s.split('|'); P.box(pad, y, w - 2 * pad, 50, c.surface); P.text(plain(t), pad * 2, y + 15); P.text(plain(m), pad * 2, y + 36, { size: 'small', color: c.muted, max: w - 5 * pad }); P.text(z || '', w - 2 * pad, y + 15, { size: 'small', align: 'right', color: c.muted }); y += 56; }
+	},
+	pin(P, w, h, p) {
+		const n = Math.max(1, num(p.digits, 4));
+		if (P.t.mono) { for (let i = 0; i < n; i++) P.rr(i * 14 + 1.5, 1.5, 11, h - 3, 0, null, P.c.text); return; }
+		for (let i = 0; i < n; i++) P.circle(w / 2 + (i - (n - 1) / 2) * 18, h * 0.08, 5, null, P.c.muted, 2);
+		['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].forEach((k, i) => { if (!k) return; const x = (i % 3) * w / 3, y = h * 0.17 + Math.floor(i / 3) * h * 0.2; P.box(x + 3, y + 3, w / 3 - 6, h * 0.2 - 6, P.c.surface2); P.text(k, x + w / 6, y + h * 0.1, { align: 'center', size: 'large' }); });
+	},
+	swipe(P, w, h, p) { P.rr(0, 0, w, h, h / 2, P.c.surface2); P.text(plain(p.text), w / 2 + h / 3, h / 2, { align: 'center', color: P.c.muted, max: w - h }); P.circle(h / 2, h / 2, h / 2 - 3, P.c.primary); },
+	tank(P, w, h, p) {
+		const f = frac(p), v = num(p.value), warn = p.limits && (v < num(p.low) || v > num(p.high)), ink = P.t.mono ? P.c.text : warn ? P.c.warning : P.c.primary;
+		P.rr(1, 1, w - 2, h - 2, P.t.mono ? 0 : 8, P.t.mono ? null : P.c.surface2, P.t.mono ? P.c.text : P.c.border, P.t.mono ? 1 : 2);
+		P.rr(3, 3 + (h - 6) * (1 - f), w - 6, (h - 6) * f, P.t.mono ? 0 : 5, ink);
+		P.text(P.t.mono ? Math.round(f * 100) + '%' : v + ' ' + (p.unit || ''), w / 2, h / 2, { align: 'center', color: P.t.mono && f > 0.5 ? P.c.bg : P.c.text });
+	},
+	alarms(P, w, h, p) {
+		P.box(0.5, 0.5, w - 1, h - 1, P.c.surface, P.c.border);
+		lines(p.items).filter(Boolean).reverse().forEach((s, i) => { const [k, t, z] = s.split('|'), y = 18 + i * 30; P.circle(14, y, 5, { error: P.c.danger, warning: P.c.warning }[k] || P.c.primary); P.text(plain(t), 28, y, { max: w - 80 }); P.text(z || '', w - 8, y, { size: 'small', align: 'right', color: P.c.muted }); });
+	},
+	log(P, w, h, p) {
+		const lh = P.t.mono ? 8 : P.t.font.small + 4, n = Math.floor(h / lh);
+		if (!P.t.mono) P.box(0.5, 0.5, w - 1, h - 1, P.c.surface, P.c.border);
+		lines(p.text).filter(Boolean).slice(-n).forEach((s, i) => { const m = /^(normal|dim|ok|warn|error)\|(.*)$/.exec(s); P.text(plain(m ? m[2] : s), P.t.mono ? 0 : 6, (i + 0.5) * lh + (P.t.mono ? 0 : 3), { size: 'small', max: w - 8, color: { dim: P.c.muted, ok: P.c.success, warn: P.c.warning, error: P.c.danger }[m?.[1]] || P.c.text }); });
+	},
+	scope(P, w, h, p) {
+		P.box(0.5, 0.5, w - 1, h - 1, P.c.surface, P.c.border);
+		for (let i = 1; i < 5; i++) P.line(4, (h * i) / 5, w - 4, (h * i) / 5, P.c.border);
+		lines(p.traces).filter(Boolean).slice(0, 4).forEach((s, i) => { const col = [P.c.primary, P.c.success, P.c.warning, P.c.danger][i]; P.poly(wave(40, 1 + i * 0.4).map((v, k) => [6 + (k * (w - 12)) / 39, h * (0.95 - v * 0.8)]), col, 2); P.text(plain(s), 8 + i * 50, 10, { size: 'small', color: col }); });
+	},
+	drive(P, w, h, p) {
+		P.box(0.5, 0.5, w - 1, h - 1, P.c.surface, P.c.border);
+		P.text(plain(p.name), 10, 16); P.text('No data', w - 10, 16, { align: 'right', color: P.c.muted });
+		P.text('-- ' + (p.unit || ''), w / 2, h * 0.38, { align: 'center', size: 'title' });
+		['Start', 'Stop', 'Reset'].forEach((s, i) => { P.box(8 + (i * (w - 16)) / 3 + 2, h - 40, (w - 16) / 3 - 4, 32, [P.c.success, P.c.danger, P.c.surface2][i]); P.text(s, 8 + ((i + 0.5) * (w - 16)) / 3, h - 24, { align: 'center', color: i < 2 ? P.c.on_primary : P.c.text }); });
+	},
+
 	/* lite only */
+	iconbar(P, w, h, p) {
+		const n = lines(p.icons).slice(0, 10).length;
+		for (let i = 0; i < n; i++) { const on = i === num(p.selected); if (on) P.rr((w * i) / n, 0, w / n, h, 0, P.c.text); P.rr((w * (i + 0.5)) / n - 3, h / 2 - 3, 6, 6, 0, on ? P.c.bg : P.c.text); }
+	},
 	number(P, w, h, p) {
 		P.text(p.text ?? 'Value', 0, h / 2, { max: w * 0.6 });
 		P.text(num(p.value) + (p.unit ? ' ' + p.unit : ''), w, h / 2, { align: 'right' });
 		for (let x = P.x.measureText(String(p.text ?? 'Value')).width + 2; x < w * 0.55; x += 2) P.x.fillRect(x, h / 2 + 3, 1, 1);
 	},
-	bignum(P, w, h, p) { P.text(num(p.value, 0), w / 2, h / 2, { px: 8 * num(p.scale, 3), align: 'center' }); },
+	bignum(P, w, h, p) {
+		if (P.t.mono) return P.text(num(p.value, 0), w / 2, h / 2, { px: 8 * num(p.scale, 3), align: 'center' });
+		P.text(num(p.value, 0) + ' ' + (p.unit ?? ''), 0, h / 2, { px: Math.min(h, p.size === '64 px' ? 64 : P.t.font[p.size] || P.t.font.huge) });
+	},
 	progress_text(P, w, h, p) {
 		const v = num(p.value, 0), n = 8, k = Math.round((v / 100) * n);
 		P.text('[' + '='.repeat(k) + ' '.repeat(n - k) + '] ' + v + '%', 0, h / 2, { max: w });
 	},
 	scrollbar(P, w, h, p) {
+		if (!P.t.mono) {
+			const v = p.vertical !== false, L = v ? h : w, tot = Math.max(1, num(p.total, 100)), a = (L * num(p.value)) / tot, k = (L * num(p.visible, 30)) / tot;
+			P.rr(0, 0, w, h, 6, P.c.surface2);
+			return v ? P.rr(1, a, w - 2, k, 6, P.c.muted) : P.rr(a, 1, k, h - 2, 6, P.c.muted);
+		}
 		P.rr(0.5, 0.5, w - 1, h - 1, 0, null, P.c.text, 1);
 		P.x.fillStyle = P.c.text; P.x.fillRect(0, (h * 0.7 * num(p.value, 0)) / 100, w, h * 0.3);
 	},

@@ -23,6 +23,17 @@ int main(int argc, char **argv)
 	if (!f) { perror(argv[1]); return 1; }
 	int n = (int)fread(text, 1, ZS_SCENE_MAX, f);
 	fclose(f);
+	if (argc > 4) {                    /* own fonts and icons of the design */
+		f = fopen(argv[4], "rb");
+		if (!f) { perror(argv[4]); return 1; }
+		n = (int)fread(zs_assets_mem(), 1, ZS_ASSETS_MAX, f) ;
+		fclose(f);
+		if (zs_assets_load(n)) { fprintf(stderr, "bad assets\n"); return 1; }
+		f = fopen(argv[1], "rb");
+		if (!f) return 1;
+		n = (int)fread(text, 1, ZS_SCENE_MAX, f);
+		fclose(f);
+	}
 	if (zs_parse(&scene, text, n)) { fprintf(stderr, "bad scene\n"); return 1; }
 	int W = scene.w, H = scene.h;
 	uint8_t *rgba = calloc((size_t)W * H, 4);
@@ -36,7 +47,7 @@ int main(int argc, char **argv)
 			uint32_t c = sim.fb[i];
 			rgba[i * 4] = (uint8_t)(c >> 16); rgba[i * 4 + 1] = (uint8_t)(c >> 8); rgba[i * 4 + 2] = (uint8_t)c; rgba[i * 4 + 3] = 255;
 		}
-		if (argc > 3) zl_ui_sim_png(&sim, argv[3]);
+		if (argc > 3 && argv[3][0] != '-') zl_ui_sim_png(&sim, argv[3]);
 		zl_ui_sim_close(&sim);
 	} else {
 		static zll_sim ls;
@@ -44,7 +55,7 @@ int main(int argc, char **argv)
 		zs_lite_build(&scene);
 		zll_render();
 		for (int p = 0; p < (H + 7) / 8; p++) zs_copy_page(rgba, W, H, p, 0, W, ls.ram[p], scene.ink, scene.top);
-		if (argc > 3) zll_sim_png(&ls, argv[3], 4);
+		if (argc > 3 && argv[3][0] != '-') zll_sim_png(&ls, argv[3], 4);
 	}
 	f = fopen(argv[2], "wb");
 	if (!f) { perror(argv[2]); return 1; }

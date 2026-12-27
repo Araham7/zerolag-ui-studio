@@ -8,12 +8,18 @@
 
 /* zerolag-ui version the exports are written and tested against (= the
  * submodule third_party/zerolag-ui; tests/api.test.mjs checks they match) */
-export const ZEROLAG_UI_REF = '15d9c18bbb3a5a6d6e88d6b79dc047f9876f4821';
+export const ZEROLAG_UI_REF = '4effd322eadf2a562a74347eee37a7b947b060dc';
 const ZL_GIT = 'https://github.com/Araham7/zerolag-ui.git';
 const ZL_ZIP = `https://github.com/Araham7/zerolag-ui/archive/${ZEROLAG_UI_REF}.zip`;
 
 const slug = (s) => String(s || 'my_ui').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'my_ui';
 const sketchName = (ir) => { let n = slug(ir.name); if (/^[0-9]/.test(n)) n = 'ui_' + n; return n.slice(0, 60); };
+
+/* the design's own fonts and icons, with the license noted when they were added */
+function own(ir) {
+	const A = ir.design.assets || {}, f = (A.fonts || []).filter((x) => ir.fonts.fonts.includes(x.id)), i = ir.fonts.icons.length ? A.icons : [];
+	return [...f.map((x) => `- **Font ${x.name}** (as pictures in ui_gen.c): ${x.license}`), ...i.map((x) => `- **Icon ${x.name}** (:${x.id}:, as a picture in ui_gen.c): ${x.license}`)];
+}
 
 function notices(ir) {
 	return ['# Third-party notices', '',
@@ -23,6 +29,8 @@ function notices(ir) {
 		'The project uses these libraries, under their own licenses:', '',
 		...ir.credits.map((c) => `- **${c.name} ${c.version || ''}**: ${c.credit}. License: ${c.license}. ${c.homepage || ''}`),
 		`- **zerolag-ui** (the C library this code calls), by Araham Abeddin: ${ZL_GIT} (tested with commit ${ZEROLAG_UI_REF.slice(0, 7)}). See the license in that repository.`,
+		...(ir.edition === 'full' ? ['- **Fonts in zerolag-ui**: DejaVu Sans (Bitstream Vera license)' + (ir.fonts.scripts.length ? ' and Noto fonts by Google / Noto Sans CJK by Adobe and Google (SIL Open Font License 1.1)' : '') + '. Texts: `src/fonts/LICENSE-*.txt` in zerolag-ui.'] : []),
+		...(ir.edition === 'full' ? own(ir) : []),
 		''].join('\n');
 }
 
@@ -133,7 +141,8 @@ const arduino = {
 		return { files: { ...base(ir, ui, d), [d + n + '.ino']: ino,
 			'README.md': readme(ir, 'Arduino sketch', [
 				`1. Install the zerolag-ui library: download ${ZL_ZIP} and in the Arduino IDE use **Sketch > Include library > Add .ZIP Library**.`,
-				`2. Open \`${n}/${n}.ino\`, pick your board, change the pins at the top to your wiring, and upload.`, '',
+				`2. Open \`${n}/${n}.ino\`, pick your board, change the pins at the top to your wiring, and upload.`,
+				...((ir.estimate?.flash || 0) > 700000 ? ['', 'This design has big language fonts. If the sketch does not fit, pick **Tools > Partition Scheme > Huge APP (3MB No OTA)** on an ESP32, or turn on **One size only** in Studio (Properties > Fonts, languages, icons).'] : []), '',
 				'With arduino-cli:', '', '```sh', 'arduino-cli config set library.enable_unsafe_install true',
 				`arduino-cli lib install --git-url ${ZL_GIT}#${ZEROLAG_UI_REF}`, `arduino-cli compile --fqbn esp32:esp32:esp32 ${n}`, '```'],
 			[[`${n}/${n}.ino`, 'the sketch: display, touch, and the loop']]) }, main: d + n + '.ino' };
@@ -219,7 +228,7 @@ const espIdf = {
 				'if(NOT EXISTS ${CMAKE_CURRENT_LIST_DIR}/components/zerolag-ui/CMakeLists.txt)',
 				`  message(FATAL_ERROR "zerolag-ui is missing: git clone ${ZL_GIT} components/zerolag-ui (see README.md)")`, 'endif()',
 				'include($ENV{IDF_PATH}/tools/cmake/project.cmake)', `project(${n})`, ''].join('\n'),
-			'sdkconfig.defaults': `CONFIG_IDF_TARGET="${target}"\nCONFIG_ESPTOOLPY_FLASHSIZE_4MB=y\n`,
+			'sdkconfig.defaults': `CONFIG_IDF_TARGET="${target}"\nCONFIG_ESPTOOLPY_FLASHSIZE_4MB=y\nCONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y\n`,
 			'.gitignore': 'build/\nsdkconfig\nsdkconfig.old\nmanaged_components/\n',
 		};
 		files['README.md'] = readme(ir, 'ESP-IDF project', ['Needs ESP-IDF 5.x.', '', '```sh',

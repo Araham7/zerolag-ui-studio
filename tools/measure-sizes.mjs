@@ -26,10 +26,12 @@ const ARCH = {
 	full: { cc: 'arm-none-eabi-gcc', size: 'arm-none-eabi-size', name: 'Cortex-M4F (STM32F4), arm-none-eabi-gcc -Os',
 		flags: ['-mcpu=cortex-m4', '-mthumb', '-mfpu=fpv4-sp-d16', '-mfloat-abi=hard', '-Os', '-ffunction-sections', '-fdata-sections', '-std=c99', '-w'],
 		link: ['-Wl,--gc-sections', '--specs=nano.specs', '--specs=nosys.specs', '-lm'],
-		src: [...ls(join(ZL, 'src'), /^zl_ui_(core|draw|mem|shape|text|theme|unidata)\.c$|^w_.*\.c$/), ...ls(join(ZL, 'src/fonts'), /^font_.*\.c$/)], inc: ['-I' + join(ZL, 'src')],
+		src: [...ls(join(ZL, 'src'), /^zl_ui_(core|draw|mem|shape|text|theme|thai|thai_words|unidata)\.c$|^w_.*\.c$/), ...ls(join(ZL, 'src/fonts'), /\.c$/)], inc: ['-I' + join(ZL, 'src')],
 		main: '#include "ui_gen.h"\nstatic uint8_t pool[4096]; static uint16_t ln[240 * 8]; static zl_ui_display d;\nstatic void fl(zl_ui_display *x, const zl_ui_area *a, const void *p) { (void)x; (void)a; (void)p; }\nint main(void) { d.w = UI_SCREEN_W; d.h = UI_SCREEN_H; d.buf = ln; d.buf_px = 240 * 8; d.flush = fl; zl_ui_init(&d, pool, sizeof pool); ui_init(); for (;;) zl_ui_tick(0); }\n' },
 	lite: { cc: 'avr-gcc', size: 'avr-size', name: 'ATmega328P (Arduino Uno), avr-gcc -Os',
-		flags: ['-mmcu=atmega328p', '-Os', '-ffunction-sections', '-fdata-sections', '-std=gnu99', '-w', '-DF_CPU=16000000UL'], link: ['-Wl,--gc-sections'],
+		flags: ['-mmcu=atmega328p', '-Os', '-ffunction-sections', '-fdata-sections', '-std=gnu99', '-w', '-DF_CPU=16000000UL'],
+		/* all widgets together are bigger than an Uno: let the linker make the size anyway */
+		link: ['-Wl,--gc-sections', '-Wl,--defsym=__TEXT_REGION_LENGTH__=128K'],
 		src: ls(join(ZL, 'lite/src'), /\.c$/), inc: ['-I' + join(ZL, 'lite/src')],
 		main: '#include "ui_gen.h"\nstatic void snd(zll_display *d, uint8_t p, uint8_t a, uint8_t b, const uint8_t *x) { (void)d; (void)p; (void)a; (void)b; (void)x; }\nint main(void) { static zll_display d; d.w = UI_SCREEN_W; d.h = UI_SCREEN_H; d.send = snd; zll_init(&d); ui_init(); for (;;) zll_tick(0); }\n' },
 };
@@ -42,7 +44,7 @@ const objs = { full: libObjs('full'), lite: libObjs('lite') };
 
 function design(ed, widgets) {
 	const full = ed === 'full';
-	return { format: 'zerolag-ui-studio', version: 3, meta: { name: 'measure' }, toolkit: full ? 'zerolag-ui' : 'zerolag-ui-lite',
+	return { format: 'zerolag-ui-studio', version: 4, meta: { name: 'measure' }, toolkit: full ? 'zerolag-ui' : 'zerolag-ui-lite',
 		board: full ? 'esp32-ili9341-240x320' : 'uno-ssd1306-128x64', display: full ? { w: 240, h: 320, color: 'rgb565' } : { w: 128, h: 64, color: 'mono' },
 		theme: full ? 'dark' : 'oled_white', grid: {}, variables: [], screens: [{ id: 'main', name: 'Main', widgets }] };
 }
@@ -83,7 +85,7 @@ if (process.argv.includes('--check')) {
 	const rows = [];
 	let worst = 0;
 	for (const ex of examples(studio.reg)) {
-		if (!['full-dark', 'full-xrgb', 'full-tricky', 'full-motor', 'lite-oled_white', 'lite-128x32', 'lite-tricky'].includes(ex.name)) continue;
+		if (!['full-dark', 'full-xrgb', 'full-tricky', 'full-motor', 'full-hindi', 'full-languages', 'full-languages2', 'full-own', 'lite-oled_white', 'lite-128x32', 'lite-tricky'].includes(ex.name)) continue;
 		const ed = ex.design.toolkit === 'zerolag-ui' ? 'full' : 'lite';
 		const g = generate(ex.design, studio.reg);
 		const real = sizeOf(ed, ex.design), est = g.ir.estimate;
@@ -101,6 +103,24 @@ if (process.argv.includes('--check')) {
 }
 
 const out = { measured: new Date().toISOString().slice(0, 10), zerolagUi: readFileSync(join(root, '.git/modules/third_party/zerolag-ui/HEAD'), 'utf8').trim().slice(0, 7) };
+/* fonts and the text shaper: each file alone (text + data) */
+{
+	const A = ARCH.full, one = (files) => files.reduce((a, f) => {
+		const o = join(tmp, 'font.o');
+		run(A.cc, [...A.flags, ...A.inc, '-c', join(ZL, 'src', f), '-o', o]);
+		const [t, d] = run(A.size, [o]).split('\n')[1].trim().split(/\s+/).map(Number);
+		return a + t + d;
+	}, 0);
+	const F = { shaper: one(['zl_ui_shape.c', 'zl_ui_unidata.c']), thai_words: one(['zl_ui_thai.c', 'zl_ui_thai_words.c']) };
+	for (const f of execFileSync('ls', [join(ZL, 'src/fonts')]).toString().split('\n')) {
+		const m = /^(?:script_)?((?:icons_)?[a-z0-9_]+)\.c$/.exec(f);
+		if (m && !f.includes('demo') && !f.startsWith('font_')) F[m[1]] = one(['fonts/' + f]);
+	}
+	/* the shaper's own working memory (.bss), used only when a language needs it */
+	run(A.cc, [...A.flags, ...A.inc, '-c', join(ZL, 'src/zl_ui_shape.c'), '-o', join(tmp, 'shape.o')]);
+	F.shaper_ram = Number(run(A.size, [join(tmp, 'shape.o')]).split('\n')[1].trim().split(/\s+/)[2]);
+	out.fonts = F;
+}
 for (const ed of ['full', 'lite']) {
 	const tk = studio.reg.toolkits.get(ed === 'full' ? 'zerolag-ui' : 'zerolag-ui-lite');
 	const b = size(ed, []);
@@ -111,7 +131,9 @@ for (const ed of ['full', 'lite']) {
 	 * again and again if each type were measured alone. So: unique cost of a
 	 * type = size(all types) - size(all types but this one); shared = what is
 	 * left of size(all) - base. Each extra widget = size(2) - size(1). */
-	const W = (d, i) => ({ id: `${d.type}_${i}`, type: d.type, x: 0, y: 0, w: d.w, h: d.h, props: {} });
+	const W = (d, i) => ({ id: `${d.type}_${i}`, type: d.type, x: 0, y: 0, w: d.w, h: d.h,
+		/* without icons: their fonts are measured apart (out.fonts) */
+		props: ed !== 'full' ? {} : Object.fromEntries((d.props || []).filter((p) => p.kind === 'icon' || /:[a-z_]+:/.test(p.default)).map((p) => [p.key, p.kind === 'icon' ? '' : p.default.replace(/:[a-z_]+:/g, 'x')])) });
 	const allSize = size(ed, tk.widgets.map((d) => W(d, 1)));
 	let sumF = 0, sumR = 0;
 	for (const d of tk.widgets) {
@@ -125,6 +147,8 @@ for (const ed of ['full', 'lite']) {
 		if (ed === 'full') R.pool[d.type] = Math.max(0, poolUse([W(d, 1)]) - pb);
 		process.stdout.write('.');
 	}
+	/* the icon widget names zl_ui_icons_24, which the estimate adds with the icons */
+	if (ed === 'full') for (const k of ['flash', 'alone']) R.type.icon[k] = Math.max(0, R.type.icon[k] - out.fonts.icons_24);
 	R.shared = { flash: Math.max(0, allSize.flash - b.flash - sumF), ram: Math.max(0, allSize.ram - b.ram - sumR) };
 	R.all = allSize;
 	const m = (o) => Math.round(Object.values(o).reduce((a, v) => a + (v.flash ?? v), 0) / Object.keys(o).length);

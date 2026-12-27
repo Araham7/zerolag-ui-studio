@@ -10,6 +10,11 @@
       "id": "ai-fan",
       "name": "Fan controller made by an AI through the MCP server (ESP32 2.8\")",
       "file": "ai-fan.design.json"
+    },
+    {
+      "id": "pump-hindi",
+      "name": "Pump station in Hindi (ESP32-S3 320 x 480)",
+      "file": "pump-hindi.design.json"
     }
   ]
 }

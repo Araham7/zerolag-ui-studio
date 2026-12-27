@@ -33,11 +33,11 @@ Same text = same picture, so a screen that did not change is not drawn again.
 
 | | |
 |---|---|
-| Engine file | `editor/wasm/zerolag-ui.wasm`, about 267 KB, full + lite in one file |
+| Engine file | `editor/wasm/zerolag-ui.wasm`, about 500 KB, full + lite and the icon fonts in one file. `zerolag-ui-world.wasm` (3 MB, 1.3 MB over the net) adds the fonts of 20+ scripts, `zerolag-ui-cjk.wasm` (4.3 MB, 2.1 MB) also Chinese, Japanese, Korean. The editor loads those two only when a text needs them |
 | Imports | none (no Emscripten JS glue, no WASI): loaded with plain `WebAssembly.instantiate` |
-| Memory | no malloc: a 2 MB object pool, a 40-line draw buffer and the RGBA picture are static |
+| Memory | no malloc: a 2 MB object pool, a 40-line draw buffer, 4 MB for own fonts and icons, and the RGBA picture are static |
 | Biggest screen | 2048 px wide, 2048 x 1600 pixels; bigger custom screens use the JS drawing |
-| zerolag-ui version | git submodule `third_party/zerolag-ui`, pinned to commit `15d9c18` (no release tag yet; it moves to a tag later). From `3211def` the move brought: keyboard keys that show in dark themes and a space bar with its sign, ST7796S and GC9A01 drivers, safe delete inside callbacks, and the visible rows table for shaped screens |
+| zerolag-ui version | git submodule `third_party/zerolag-ui`, pinned to commit `4effd32` (no release tag yet; it moves to a tag later). It brought 16 new full and 5 new lite widgets, the 194 icons and the new shaper |
 | Fallback | if the .wasm file can't load or a render fails, the phase 1 JS drawing is used; ⋯ menu → Preview switches between them, `editor/?renderer=js` opens with the JS drawing |
 
 ## Checked pixel for pixel
@@ -46,20 +46,22 @@ Same text = same picture, so a screen that did not change is not drawn again.
 
 | What | Screens | Result |
 |---|---|---|
-| All 60 full widgets, in all 20 themes, RGB565 480 x 320 | 160 | same |
-| All 60 full widgets, XRGB8888 1024 x 600 | 3 | same |
+| All 76 full widgets, in all 20 themes, RGB565 480 x 320 | 260 | same |
+| All 76 full widgets, XRGB8888 1024 x 600 | 5 | same |
 | Hidden and disabled widgets | 1 | same |
-| All 46 lite widgets, 3 OLED colors, 128 x 64 | 48 | same |
-| All 46 lite widgets, 128 x 32 | 25 | same |
-| **Total** | **237 screens, 27 million pixels** | **0 pixels differ** |
+| 194 icons; 192 + 67 lite icons | 8 | same |
+| 19 texts (Hindi, Bangla, Urdu Naskh and Nastaliq, Chinese, mixed...) in 5 sizes | 19 | same |
+| Own font and own icons | 2 | same |
+| All 51 lite widgets, 3 OLED colors, 128 x 64, and 128 x 32 | 85 | same |
+| **Total** | **380 screens, 47 million pixels** | **0 pixels differ** |
 
 The test runs in GitHub Actions on every push, before the site is put online.
 
-All 60 full widgets as the engine draws them (dark theme, 1024 x 600):
+60 of the widgets as the engine draws them (dark theme, 1024 x 600); the 16 newer ones are in [editor.md](editor.md#icons-languages-and-fonts):
 
 ![60 widgets](screens/wasm-full-all-60-widgets.png)
 
-All 46 lite widgets on a 128 x 64 OLED:
+46 of the lite widgets on a 128 x 64 OLED:
 
 ![46 lite widgets](screens/wasm-lite-all-46-widgets.png)
 
@@ -68,12 +70,13 @@ All 46 lite widgets on a 128 x 64 OLED:
 - **Sample data.** Charts, sparkline, heatmap, canvas and image get fixed sample data in the preview, so they are not empty. On the board they show your app's data.
 - **Popups in their box.** Message box, toast and tooltip open over the screen on the board when your code shows them. In Studio they are drawn in their box so you can place them.
 - **Lite widgets size themselves.** In lite, Studio sets only where a widget sits; its size is what lite draws.
-- **Icons.** zerolag-ui's fonts have no Wi-Fi, bell or power symbol, so those icons show the nearest symbol that exists. Lite's 8x8 symbols have no star or power symbol either.
+- **Icons.** They come from zerolag-ui's own icon fonts at 16 and 24 px, and from your own icons at 16 to 48 px; a bigger icon box does not make them bigger. Lite's *Symbol* widget has no star or power symbol and shows the nearest one.
+- **Motor drive** shows "No data" until your code calls `zl_ui_drive_update()`, the same as on the board.
 - **A widget type the toolkit does not have** (after switching to a board with the other edition) still shows as "?".
 
 ## Keyboard in dark themes
 
-zerolag-ui commit `9752bf2` (in the pin above) fixed the keyboard in dark themes: the keys had the colour of the keyboard behind them, so the space bar looked like a gap and labels like **m** and the backspace sign ran together. Now each key is a little lighter, with a thin outline, and the space bar shows its open box sign. The button grid, the tab bar and message box buttons got the same look. The quick JS drawing (`editor/?renderer=js`) was changed to match, with zerolag-ui's own key layout.
+zerolag-ui commit `9752bf2` fixed the keyboard in dark themes: the keys had the colour of the keyboard behind them, so the space bar looked like a gap and labels like **m** and the backspace sign ran together. Now each key is a little lighter, with a thin outline, and the space bar shows its open box sign. The button grid, the tab bar and message box buttons got the same look. The quick JS drawing (`editor/?renderer=js`) was changed to match, with zerolag-ui's own key layout.
 
 | Before (`3211def`) | After (`15d9c18`) | JS drawing, after |
 |---|---|---|
@@ -87,10 +90,12 @@ When the pin moved, the pixel test showed changes on 42 screens, all on the keyb
 git submodule update --init                 # zerolag-ui
 # Emscripten (official emsdk), once:
 git clone https://github.com/emscripten-core/emsdk.git && cd emsdk && ./emsdk install 7.0.5 && ./emsdk activate 7.0.5 && . ./emsdk_env.sh && cd ..
-engine/build.sh wasm                        # editor/wasm/zerolag-ui.wasm
+engine/build.sh wasm                        # editor/wasm/*.wasm
 engine/build.sh native                      # build/compare (needs cc)
 node tests/wasm.test.mjs                    # WebAssembly vs zerolag-ui's simulator
 ```
+
+No Emscripten? `pip install ziglang`, then `ZIG="python3 -m ziglang" engine/build.sh wasm` builds the same engine with zig's clang.
 
 The built .wasm is also kept in the repo, so Studio works from any static web server without building. GitHub Actions builds it again from the pinned zerolag-ui and puts that build online.
 
@@ -100,8 +105,9 @@ The built .wasm is also kept in the repo, so Studio works from any static web se
 |---|---|
 | `engine/zs.h` | the scene format and the bridge's functions |
 | `engine/parse.c` | reads the scene text (in place, no malloc) |
-| `engine/full.c` | makes the 60 zerolag-ui widgets from the scene |
-| `engine/lite.c` | makes the 46 zerolag-ui lite widgets (static `zll_obj`, as in a sketch) |
+| `engine/full.c` | makes the 76 zerolag-ui widgets from the scene |
+| `engine/lite.c` | makes the 51 zerolag-ui lite widgets (static `zll_obj`, as in a sketch) |
+| `engine/fonts.c` | adds icon and script fonts by name, reads the design's own fonts and icons |
 | `engine/pixels.c`, `engine/engine.h` | toolkit pixels to RGBA, sizes, letting animations finish |
 | `engine/wasm.c` | the WebAssembly exports: `zs_scene_buf`, `zs_render`, `zs_pixels`, `zs_width`, `zs_height`, `zs_hit` |
 | `engine/native/compare.c` | the same scene drawn by zerolag-ui's own simulator ports, for the test |

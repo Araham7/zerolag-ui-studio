@@ -15,6 +15,8 @@ import { check } from './schema.js';
 import { createDesign, migrate, validate, normalize, isCName, toCName } from '../core/model.js';
 import { addWidgets, removeWidgets, updateWidgets, moveInOrder, addScreen, removeScreen, updateScreen, updateDesign } from '../core/commands.js';
 import { generate } from '../gen/generate.js';
+import { fontPlan, ICON_CP, FONTS_DEFAULT, SCRIPTS } from '../core/text.js';
+import { ICONS, LITE8, LITE16 } from '../core/icon-names.js';
 import { buildScene } from '../render/scene.js';
 import { encodePNG, toBase64 } from './png.js';
 
@@ -45,7 +47,7 @@ function defOf(core, type) {
 		(other ? ` It is in ${other.name}: switch with setBoard to a board that uses ${other.name}${tk.mono ? ' (a 32-bit board, for example esp32-ili9341-240x320)' : ''}.` : '') +
 		(near.length ? ` Similar types here: ${near.join(', ')}.` : '') + ' Use listWidgetTypes for the full list.');
 }
-function checkProps(def, props) {
+function checkProps(def, props, design) {
 	const known = new Map((def.props || []).map((p) => [p.key, p]));
 	for (const [k, v] of Object.entries(props)) {
 		const p = known.get(k);
@@ -55,6 +57,12 @@ function checkProps(def, props) {
 		if (p.kind === 'bool' && typeof v !== 'boolean') fail(`${def.type}.${k} must be true or false.`);
 		if ((p.kind === 'text' || p.kind === 'lines' || p.kind === 'color') && typeof v !== 'string') fail(`${def.type}.${k} must be text${p.kind === 'lines' ? ' (one item per line, split with \\n)' : ''}.`);
 		if (p.kind === 'color' && !/^#[0-9a-fA-F]{6}$/.test(v)) fail(`${def.type}.${k} must be a colour like "#22c55e".`);
+		if (p.kind === 'icon' || p.kind === 'font') {
+			if (typeof v !== 'string') fail(`${def.type}.${k} must be a name.`);
+			const a = design.assets || {};
+			const ok = !v || (p.kind === 'font' ? a.fonts?.some((x) => x.id === v) : p.set ? (v === 'settings' || (p.set === 'lite8' ? LITE8 : LITE16).includes(v)) : ICON_CP.has(v) || a.icons?.some((x) => x.id === v));
+			if (!ok) fail(p.kind === 'font' ? `No own font "${v}" in this design. Add it in Studio first (Fonts and languages).` : `No icon "${v}". Use listIcons.`);
+		}
 		if (p.kind === 'select' && !p.options.includes(v)) fail(`${def.type}.${k} must be one of: ${p.options.join(', ')}.`);
 	}
 }
@@ -80,6 +88,27 @@ export const COMMANDS = {
 			return { toolkit: tk.id, lite: !!tk.mono, themes: tk.themes.map((t) => t.key), groups: tk.groups,
 				widgets: tk.widgets.map((d) => ({ type: d.type, name: d.name, group: d.group, w: d.w, h: d.h,
 					props: (d.props || []).map((p) => ({ key: p.key, label: p.label, kind: p.kind, default: p.default, ...(p.options ? { options: p.options } : {}), ...(p.min !== undefined ? { min: p.min } : {}), ...(p.max !== undefined ? { max: p.max } : {}) })) })) };
+		},
+	},
+	listIcons: {
+		description: 'Icon names, by group. Icon settings take a name ("pump"); in any other text of zerolag-ui (full edition) write it between colons: ":save: Save". own: icons the user added to this design from SVG.',
+		input: obj({}),
+		run(c) {
+			if (tkOf(c).mono) return { lite: true, icons16: LITE16, icons8: LITE8 };
+			const groups = {};
+			for (const [n, g] of ICONS) (groups[g] ||= []).push(n);
+			return { groups, own: (c.model.design.assets?.icons || []).map((i) => i.id) };
+		},
+	},
+	setFonts: {
+		description: 'Fonts of the design. Languages (Hindi, Urdu, Bangla, 20+ scripts, Chinese, Japanese, Korean) need no setting: write the text, Studio adds the fonts. app: an own font of this design for the whole app ("" = zerolag-ui\'s). urdu: naskh or nastaliq. oneSize: only one size per language (less flash).',
+		input: obj({ app: { type: 'string' }, urdu: { type: 'string', enum: ['naskh', 'nastaliq'] }, oneSize: { type: 'boolean' } }),
+		run(c, a) {
+			const d = c.model.design, own = (d.assets?.fonts || []).map((f) => f.id);
+			if (a.app && !own.includes(a.app)) fail(`No own font "${a.app}" in this design${own.length ? ' (it has: ' + own.join(', ') + ')' : ''}. Add it in Studio first (Fonts and languages).`);
+			c.cmds.run(updateDesign({ fonts: { ...FONTS_DEFAULT, ...d.fonts } }, { fonts: { ...FONTS_DEFAULT, ...d.fonts, ...a } }, 'Fonts'));
+			const plan = fontPlan(d, tkOf(c));
+			return { fonts: d.fonts, ownFonts: own, languages: plan.scripts.map((k) => SCRIPTS[k].name) };
 		},
 	},
 	listScreens: {
@@ -199,12 +228,13 @@ export const COMMANDS = {
 		run(c, a) {
 			const def = defOf(c, a.type), s = screenOf(c, a.screen), d = c.model.design;
 			const props = a.props || {};
-			checkProps(def, props);
+			checkProps(def, props, c.model.design);
+			const k = def.scales ? tkOf(c).metrics(d.display.w, d.display.h).scale : 1;
 			const taken = c.model.allIds();
 			const id = a.id || c.model.uniqueId(a.type, taken);
 			if (taken.has(id)) fail(`The id "${id}" is already used. Pick another or leave id out.`);
 			const full = Object.fromEntries((def.props || []).map((p) => [p.key, p.default]));
-			const w = { id, type: a.type, x: Math.round(a.x), y: Math.round(a.y), w: Math.round(a.w ?? def.w), h: Math.round(a.h ?? def.h),
+			const w = { id, type: a.type, x: Math.round(a.x), y: Math.round(a.y), w: Math.round(a.w ?? Math.min(def.w * k, d.display.w)), h: Math.round(a.h ?? Math.min(def.h * k, d.display.h)),
 				props: { ...full, ...clone(props) }, hidden: !!a.hidden, disabled: !!a.disabled };
 			c.cmds.run(addWidgets(s.id, [w]));
 			return { id, screen: s.id, ...(outside(d, w) ? { warning: `"${id}" is partly outside the ${d.display.w} x ${d.display.h} screen.` } : {}), ...(tkOf(c).mono ? { note: 'zerolag-ui lite widgets size themselves; x and y are used, w and h only by some.' } : {}) };
@@ -215,7 +245,7 @@ export const COMMANDS = {
 		input: obj({ id: { type: 'string' }, props: { type: 'object' } }, ['id', 'props']),
 		run(c, a) {
 			const { s, w } = findWidget(c, a.id), def = defOf(c, w.type);
-			checkProps(def, a.props);
+			checkProps(def, a.props, c.model.design);
 			const before = {}, after = {};
 			for (const [k, v] of Object.entries(a.props)) { before['props.' + k] = w.props[k]; after['props.' + k] = v; }
 			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before, after }], 'Change ' + w.id));
@@ -306,7 +336,7 @@ export const COMMANDS = {
 			if (!c.render) fail('This Studio has no preview engine loaded.');
 			const s = screenOf(c, a.screen), d = c.model.design;
 			const tk = tkOf(c), th = tk.themes.find((t) => t.key === d.theme) || tk.themes[0];
-			const img = c.render(buildScene(d, s, tk, th));
+			const img = await c.render(buildScene(d, s, tk, th), d, fontPlan(d, tk, s));
 			if (!img) fail('The preview engine could not draw this screen (too big, or lite bigger than 128 x 64).');
 			const k = a.scale || (img.w <= 128 ? 2 : 1);
 			let px = img.rgba, W = img.w, H = img.h;

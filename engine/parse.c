@@ -40,7 +40,8 @@ int zs_parse(zs_scene *s, char *text, int len)
 	static char *rec[ZS_MAX_WIDGETS + 1], *f[6 + 2 * ZS_MAX_PROPS];
 	text[len] = 0;
 	int nr = split(text, 0x1E, rec, ZS_MAX_WIDGETS + 1);
-	int nf = split(rec[0], 0x1F, f, 6);
+	int nf = split(rec[0], 0x1F, f, 7);
+	s->fonts = nf > 5 ? f[5] : ""; s->app = nf > 6 ? f[6] : "";
 	if (nf < 5) return -1;
 	s->edition = f[0][0];
 	s->w = num(f[1], 0); s->h = num(f[2], 0);

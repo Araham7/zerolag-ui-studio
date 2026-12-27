@@ -5,9 +5,10 @@
 
 import { GRID_DEFAULTS, normalizeGrid } from './grid.js';
 import { SHAPE_DEFAULT, normalizeShape, shapeProblems } from './shape.js';
+import { FONTS_DEFAULT, ASSETS_DEFAULT, assetProblems } from './text.js';
 
 export const FORMAT = 'zerolag-ui-studio';
-export const VERSION = 3;
+export const VERSION = 4;
 export const STUDIO_VERSION = '0.1.0';
 
 const C_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
@@ -72,6 +73,8 @@ export function createDesign({ name = 'My UI', board, toolkit = 'zerolag-ui', sc
 		display: { dpi: null, ...screen, shape: normalizeShape(shape || screen.shape || SHAPE_DEFAULT) },
 		theme,
 		grid: { ...GRID_DEFAULTS },
+		fonts: { ...FONTS_DEFAULT },
+		assets: ASSETS_DEFAULT(),
 		variables: [],
 		screens: [{ id: 'main', name: 'Main', widgets: [] }],
 	};
@@ -121,6 +124,15 @@ const migrations = {
 		d.version = 3;
 		return d;
 	},
+	/* 3 -> 4: own fonts and icons, and how languages get their fonts (see
+	 * docs/fonts-and-icons.md). Old designs have none. */
+	3(old) {
+		const d = JSON.parse(JSON.stringify(old));
+		d.fonts = { ...FONTS_DEFAULT };
+		d.assets = ASSETS_DEFAULT();
+		d.version = 4;
+		return d;
+	},
 };
 
 function versionOf(obj) {
@@ -147,6 +159,7 @@ export function validate(d) {
 	if (!d.display || !(d.display.w > 0) || !(d.display.h > 0)) err.push('display.w and display.h must be positive numbers.');
 	if (d.display && d.display.dpi != null && !(d.display.dpi > 0)) err.push('display.dpi must be a positive number or null.');
 	if (d.display && d.display.shape !== undefined) err.push(...shapeProblems(d.display.shape));
+	err.push(...assetProblems(d));
 	if (!Array.isArray(d.screens) || !d.screens.length) err.push('screens must be a list with at least one screen.');
 	const ids = new Set();
 	for (const s of d.screens || []) {
@@ -172,6 +185,8 @@ export function normalize(d) {
 	d.grid = normalizeGrid(d.grid);
 	if (d.display && d.display.dpi === undefined) d.display.dpi = null;
 	if (d.display) d.display.shape = normalizeShape(d.display.shape);
+	d.fonts = { ...FONTS_DEFAULT, ...(d.fonts || {}) };
+	d.assets = { ...ASSETS_DEFAULT(), ...(d.assets || {}) };
 	d.variables = d.variables || [];
 	d.toolkit = d.toolkit || 'zerolag-ui';
 	for (const s of d.screens) {

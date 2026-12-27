@@ -7,6 +7,7 @@ import { EventBus } from '../core/events.js';
 import { Model } from '../core/model.js';
 import { CommandBus } from '../core/commands.js';
 import { PluginRegistry, API_VERSION } from '../core/plugins.js';
+import { ENGINES, engineDraw } from '../render/wasm.js';
 
 const PLUGINS = new URL('../../plugins/', import.meta.url);
 
@@ -42,23 +43,22 @@ export async function createHeadless() {
 }
 
 /* The zerolag-ui WebAssembly engine (the preview's), loaded from a file or URL.
- * Returns render(scene) -> { rgba, w, h } or null. */
-export async function loadRenderer(url = new URL('../../wasm/zerolag-ui.wasm', import.meta.url)) {
-	let bytes;
-	if (url.protocol === 'file:') { const { readFile } = await import('node:fs/promises'); bytes = await readFile(url); }
-	else bytes = await (await fetch(url)).arrayBuffer();
-	const { instance } = await WebAssembly.instantiate(bytes, {});
-	const x = instance.exports;
-	x._initialize?.();
-	const enc = new TextEncoder();
-	return (scene) => {
-		const buf = new Uint8Array(x.memory.buffer, x.zs_scene_buf(), x.zs_scene_max() + 1);
-		const { written, read } = enc.encodeInto(scene, buf);
-		if (read < scene.length) return null;
-		if (x.zs_render(written)) return null;
-		const w = x.zs_width(), h = x.zs_height();
-		return { rgba: new Uint8Array(x.memory.buffer, x.zs_pixels(), w * h * 4).slice(), w, h };
+ * Returns render(scene, design, plan) -> { rgba, w, h } or null. The engines with
+ * more languages are loaded when a design needs them. */
+export async function loadRenderer(base = new URL('../../wasm/', import.meta.url)) {
+	const got = [];
+	const load = async (level) => {
+		if (got[level]) return got[level];
+		const url = new URL(ENGINES[level] + '.wasm', base);
+		let bytes;
+		if (url.protocol === 'file:') { const { readFile } = await import('node:fs/promises'); bytes = await readFile(url); }
+		else bytes = await (await fetch(url)).arrayBuffer();
+		const { instance } = await WebAssembly.instantiate(bytes, {});
+		instance.exports._initialize?.();
+		return (got[level] = instance.exports);
 	};
+	await load(0);
+	return async (scene, design, plan) => engineDraw(await load(plan?.level || 0), scene, design, plan);
 }
 
 /* A core for the Command API (editor/js/api/commands.js) in Node. */

@@ -45,6 +45,8 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `getDesign` | none | The whole design as JSON (docs/design-format.md): board, display, theme, screens and widgets. |
 | `listBoards` | none | Boards Studio knows, with screen size, colour format, chip, flash / RAM (KB) and which toolkit they use. Arduino Uno / Nano / Mega use zerolag-ui lite (1-bit OLED, fewer widgets). |
 | `listWidgetTypes` | `toolkit`? | Widget types of the design's toolkit (or of the toolkit given): type, name, group, default size and every setting with its kind, default and allowed values. lite: true means zerolag-ui lite (Uno / Nano / Mega). |
+| `listIcons` | none | Icon names by group, and the design's own icons. |
+| `setFonts` | `app`?, `urdu`?, `oneSize`? | App font (an own font of the design), Urdu style, one size per language. |
 | `listScreens` | none | Screens of the design: id, name and how many widgets. "current" is the screen that new widgets go on. |
 | `listWidgets` | `screen`? | Widgets of one screen in drawing order (the last is on top), with position, size and settings. |
 | `newDesign` | `name`?, `board` | Start a new, empty design for a board (clears undo). Use listBoards for the ids. |

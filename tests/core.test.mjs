@@ -3,6 +3,7 @@
 // (undo / redo). Run: node tests/core.test.mjs  (no packages needed)
 import assert from 'node:assert/strict';
 import { EventBus } from '../editor/js/core/events.js';
+import * as TX from '../editor/js/core/text.js';
 import { Model, createDesign, migrate, validate, normalize, isCName, VERSION } from '../editor/js/core/model.js';
 import * as C from '../editor/js/core/commands.js';
 import * as G from '../editor/js/core/grid.js';
@@ -287,6 +288,33 @@ test('visible rows table for zerolag-ui (option B): circle, flat hexagon, rect',
 	assert.deepEqual([h[0], h[1]], [0, 0], 'flat top: the first rows show nothing');
 	assert.deepEqual([h[2 * 120], h[2 * 120 + 1]], [0, 240]);
 	assert.equal(S.visibleRows({ w: W, h: H, shape: { type: 'nope' } }, shapes), null, 'unknown shape: no table');
+});
+
+test('icons, languages and own fonts (core/text.js)', () => {
+	const X = TX, d = { assets: { fonts: [], icons: [{ id: 'my_logo' }] } };
+	assert.equal(X.expandIcons(':home: Home 12:45:30 :nope:', d), '\uE000 Home 12:45:30 :nope:');
+	assert.equal(X.expandIcons(':my_logo:', d), '\uF000');
+	assert.equal(X.iconChar('settings'), X.iconChar('gear'));
+	assert.deepEqual(X.scriptsOf('Hello 23°C'), []);
+	assert.deepEqual(X.scriptsOf('नमस्ते سلام'), ['deva', 'arab']);
+	assert.deepEqual(X.scriptsOf('日本のポンプ'), ['jpan']);
+	const g = [{ cp: 66, adv: 5, w: 3, h: 2, x: -1, y: 4, bits: X.pack4([255, 0, 128, 0, 255, 17], 3, 2) }, { cp: 65, adv: 4, w: 0, h: 0, x: 0, y: 0, bits: new Uint8Array(0) }];
+	const set = X.packGlyphs(g, 16, 20, 15), back = X.unpackGlyphs(set);
+	assert.deepEqual(back.map((x) => x.cp), [65, 66]);
+	assert.deepEqual([...back[1].bits], [0xf0, 0x80, 0x0f, 0x10]);
+	const good = { fonts: { app: 'f' }, assets: { fonts: [{ id: 'f', sizes: { 16: set } }], icons: [] } };
+	assert.deepEqual(X.assetProblems(good), []);
+	good.assets.fonts[0].sizes[16] = { ...set, count: 40 };
+	assert.match(X.assetProblems(good)[0], /damaged/);
+});
+
+test('migrate a version 3 design: no own fonts or icons', () => {
+	const v3 = JSON.parse(JSON.stringify(createDesign({ name: 'old' })));
+	v3.version = 3; delete v3.fonts; delete v3.assets;
+	const d = normalize(migrate(v3));
+	assert.equal(d.version, VERSION);
+	assert.deepEqual(d.assets, { fonts: [], icons: [] });
+	assert.deepEqual(validate(d), []);
 });
 
 console.log(n + ' tests passed');

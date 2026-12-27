@@ -7,6 +7,7 @@
  * from the same values. No DOM here: it runs in the browser and in Node. */
 
 import { visibleRows } from '../core/shape.js';
+import { resolveProp, fontPlan } from '../core/text.js';
 
 /* The same value text as the preview scene (scene.js val()). */
 export const valText = (v) => (v === true ? '1' : v === false ? '0' : typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v ?? '').replace(/[\x1c-\x1f]/g, ' '));
@@ -59,7 +60,7 @@ export function buildIR(design, reg) {
 			for (const q of def?.props || []) p[q.key] = q.default;
 			Object.assign(p, w.props || {});
 			const S = {};
-			for (const [k, v] of Object.entries(p)) S[k] = valText(v);
+			for (const [k, v] of Object.entries(p)) S[k] = valText(resolveProp(def?.props?.find((q) => q.key === k), v, design, tk.mono));
 			return {
 				id: w.id, type: w.type, known: known.has(w.type), name: def?.name || w.type,
 				x: Math.round(w.x), y: Math.round(w.y), w: Math.round(w.w), h: Math.round(w.h),
@@ -75,7 +76,7 @@ export function buildIR(design, reg) {
 		board: board ? { ...board } : { id: design.board, name: design.board },
 		display: { w: design.display.w, h: design.display.h, color: design.display.color, shape: design.display.shape?.type || 'rect', rows: visibleRows(design.display, reg.shapes) },
 		theme: { key: theme.key, id: theme.id, name: theme.name, ink: theme.ink, top: theme.top },
-		screens, credits,
+		screens, credits, fonts: fontPlan(design, tk), metrics: tk.metrics(design.display.w, design.display.h),
 		design,
 	};
 }

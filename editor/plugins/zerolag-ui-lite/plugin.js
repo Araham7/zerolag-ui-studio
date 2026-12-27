@@ -1,5 +1,5 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* zerolag-ui lite toolkit plugin: the 46 widgets of zerolag-ui lite
+/* zerolag-ui lite toolkit plugin: the 51 widgets of zerolag-ui lite
  * (zll_* makers, from zerolag-ui's docs/lite.md) for 1-bit OLED screens on
  * Arduino Uno, Nano and Mega. "draw" names the shape the canvas renderer
  * uses; "cost" is the flash the widget adds (bytes, from docs/lite.md). */
@@ -9,6 +9,7 @@ const L = (key, label, def) => ({ key, label, kind: 'lines', default: def });
 const N = (key, label, def, min, max) => ({ key, label, kind: 'number', default: def, min, max });
 const B = (key, label, def) => ({ key, label, kind: 'bool', default: def });
 const S = (key, label, def, options) => ({ key, label, kind: 'select', default: def, options });
+const I = (key, label, def, set = 'lite16') => ({ key, label, kind: 'icon', default: def, set });
 const V = (v = 50, lo = 0, hi = 100) => [N('min', 'Min', lo), N('max', 'Max', hi), N('value', 'Value', v)];
 
 const W = (type, name, group, c, w, h, draw, cost, props = []) => ({ type, name, group, c, w, h, draw, cost, props });
@@ -19,8 +20,8 @@ const widgets = [
 	W('button', 'Button', 'Text and basics', 'zll_button', 50, 14, 'button', 546, [T('text', 'Text', 'OK'), S('kind', 'Kind', 'outline', ['outline'])]),
 	W('frame', 'Frame', 'Text and basics', 'zll_frame', 80, 40, 'window', 408, [T('title', 'Title', 'Frame'), B('back', 'Back mark', false)]),
 	W('separator', 'Separator', 'Text and basics', 'zll_separator', 100, 1, 'divider', 164),
-	W('icon', 'Icon', 'Text and basics', 'zll_icon', 16, 16, 'icon', 246, [S('symbol', 'Icon', 'home', ['home', 'settings', 'wifi', 'bell', 'heart', 'star', 'power', 'play'])]),
-	W('icon_big', 'Big icon', 'Text and basics', 'zll_icon_big', 32, 32, 'icon', 800, [S('symbol', 'Icon', 'home', ['home', 'settings', 'wifi', 'bell', 'heart', 'star', 'power', 'play']), N('scale', 'Scale', 2, 2, 4)]),
+	W('icon', 'Icon', 'Text and basics', 'zll_icon', 16, 16, 'icon', 246, [I('symbol', 'Icon', 'home')]),
+	W('icon_big', 'Big icon', 'Text and basics', 'zll_icon_big', 32, 32, 'icon', 800, [I('symbol', 'Icon', 'home'), N('scale', 'Scale', 2, 2, 4)]),
 	W('symbol', 'Symbol', 'Text and basics', 'zll_symbol', 8, 8, 'icon', 160, [S('symbol', 'Symbol', 'star', ['home', 'settings', 'wifi', 'bell', 'heart', 'star', 'power', 'play'])]),
 
 	W('check', 'Check box', 'Choices', 'zll_check', 60, 10, 'checkbox', 1200, [T('text', 'Text', 'Fan'), B('checked', 'Checked', true)]),
@@ -61,6 +62,13 @@ const widgets = [
 	W('spinner', 'Spinner', 'Navigation and status', 'zll_spinner', 12, 12, 'spinner', 412),
 	W('led', 'LED', 'Navigation and status', 'zll_led', 40, 10, 'led', 848, [T('text', 'Text', 'Pump'), S('state', 'State', 'on', ['off', 'on', 'blink'])]),
 
+	W('iconbar', 'Icon bar', 'Navigation and status', 'zll_iconbar', 128, 12, 'iconbar', 848, [{ ...L('icons', 'Icons (8x8, one per line)', 'home\nfan\nlock\ngear'), icons: 'lite8' }, N('selected', 'Selected', 0, 0, 9)]),
+
+	W('tile', 'On / off tile', 'Panels', 'zll_tile', 40, 31, 'tile', 886, [I('icon', 'Icon', 'bulb'), T('text', 'Text', 'Light'), B('checked', 'On', true)]),
+	W('pin', 'PIN entry', 'Panels', 'zll_pin', 58, 19, 'pin', 826, [N('digits', 'Digits', 4, 1, 9)]),
+	W('tank', 'Tank', 'Panels', 'zll_tank', 30, 40, 'tank', 1300, V(60)),
+	W('log', 'Log', 'Panels', 'zll_log', 126, 32, 'log', 512, [L('text', 'Lines', 'Pump on\nLevel 60 %\nDoor open')]),
+
 	W('msgbox', 'Message box', 'Popups', 'zll_msgbox', 110, 44, 'msgbox', 1500, [T('title', 'Title', 'Save?'), T('text', 'Text', 'Keep changes'), L('buttons', 'Buttons', 'No\nYes')]),
 	W('toast', 'Toast', 'Popups', 'zll_toast', 70, 14, 'toast', 462, [T('text', 'Text', 'Saved')]),
 	W('alert', 'Alert', 'Popups', 'zll_alert', 128, 12, 'alert', 560, [T('text', 'Text', 'HIGH TEMP')]),
@@ -86,7 +94,7 @@ export function register(api) {
 		name: 'zerolag-ui lite',
 		edition: 'lite',
 		mono: true,
-		groups: ['Text and basics', 'Choices', 'Values and meters', 'Time', 'Data', 'Navigation and status', 'Popups', 'Input'],
+		groups: ['Text and basics', 'Choices', 'Values and meters', 'Time', 'Data', 'Navigation and status', 'Panels', 'Popups', 'Input'],
 		widgets,
 		themes,
 		defaultTheme: 'oled_white',

@@ -131,7 +131,7 @@ Other examples: `{ "type": "rounded", "radius": 24 }`, `{ "type": "polygon", "si
 
 ## Option B: the shape in exported code
 
-When the display is not a rectangle, the export writes the shape into the code, and zerolag-ui (commit `15d9c18` and later) uses it: it does not draw, and does not send to the panel, the rows and pixels the glass does not show. On a round 240 × 240 panel that is about 22% less work.
+When the display is not a rectangle, the export writes the shape into the code, and zerolag-ui uses it: it does not draw, and does not send to the panel, the rows and pixels the glass does not show. On a round 240 × 240 panel that is about 22% less work.
 
 ```mermaid
 flowchart LR

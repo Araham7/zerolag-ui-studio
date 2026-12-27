@@ -1,4 +1,4 @@
-# Design file format (version 3)
+# Design file format (version 4)
 
 A design is one JSON file (`*.design.json`). Studio saves it with **Save**, opens it with **Open**, and keeps the open design in the browser's local storage while you work. It is plain text, so it works well with git.
 
@@ -18,7 +18,7 @@ flowchart TD
 ```json
 {
   "format": "zerolag-ui-studio",
-  "version": 3,
+  "version": 4,
   "meta": { "name": "Motor panel", "created": "2026-12-27T09:00:00.000Z", "modified": "2026-12-27T09:10:00.000Z", "studio": "0.1.0" },
   "toolkit": "zerolag-ui",
   "board": "esp32-ili9341-240x320",
@@ -26,6 +26,8 @@ flowchart TD
   "theme": "dark",
   "grid": { "show": true, "snap": true, "unit": "px", "spacing": 8, "style": "lines",
             "majorEvery": 4, "color": "#78a0ff", "opacity": 0.16 },
+  "fonts": { "app": "", "urdu": "naskh", "oneSize": false },
+  "assets": { "fonts": [], "icons": [] },
   "variables": [],
   "screens": [
     {
@@ -67,6 +69,18 @@ flowchart TD
 | `widgets[].props` | object | The widget's own settings (text, min, max, value, items...). Missing keys use the widget's default. |
 | `widgets[].hidden`, `disabled` | true / false | Start state of the widget. |
 
+### Fonts, icons, own pictures
+
+| Field | Type | Meaning |
+|---|---|---|
+| `fonts.app` | text | Id of the own font used for the whole app, `""` = zerolag-ui's. |
+| `fonts.urdu` | text | `naskh` or `nastaliq`. |
+| `fonts.oneSize` | true / false | Only one font size per language (less flash). |
+| `assets.fonts[]` | list | Own fonts: `id`, `name`, `license`, and `sizes`: for 12, 14, 16, 20, 28 and 40 px a glyph set `{ px, line_h, base, count, data }`. |
+| `assets.icons[]` | list | Own icons: `id`, `name`, `license`, and `px`: the 16, 24, 32 and 48 px pictures as base64. |
+
+`data` is base64 of `count` code points (32-bit), `count` glyphs of 12 bytes (offset, advance, width, height, x, y) and the 4-bit pixels, two in a byte: zerolag-ui's own `zl_ui_font` layout (`editor/js/core/text.js`). Icon settings hold the icon's name (`"pump"`); texts hold it as `:pump:`.
+
 ### The grid
 
 | Field | Type | Meaning |
@@ -82,7 +96,7 @@ flowchart TD
 
 ### The display shape
 
-The framebuffer is always `w` × `h`; `display.shape` says which of its pixels the panel shows (for example a round watch). Studio dims the rest and warns about widgets outside it. Exported code does not use it yet. Full guide: [display-shapes.md](display-shapes.md).
+The framebuffer is always `w` × `h`; `display.shape` says which of its pixels the panel shows (for example a round watch). Studio dims the rest and warns about widgets outside it. The export writes it into the code. Full guide: [display-shapes.md](display-shapes.md).
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -100,6 +114,7 @@ Lists of items (dropdown, list, roller, tabs, segmented...) are one text with a 
 ## Versions and old files
 
 - Every file has a `version`. When the format changes, the version goes up and Studio gets a migration step in `editor/js/core/model.js` that turns the old file into the new one. So old designs always open.
+- Version `3` → `4` (December 2026): `fonts` and `assets` are added, empty. Nothing else changes.
 - Version `2` → `3` (December 2026): `display` gets `shape: { "type": "rect" }`, so old designs look the same. Nothing else changes.
 - Version `1` → `2` (December 2026): `grid.size` (pixels) becomes `grid.spacing` with `grid.unit: "px"`; the grid gets `style: "lines"`, `majorEvery: 4`, `color: "#78a0ff"`, `opacity: 0.16` (the old look), and `display` gets `dpi: null`. Widgets do not move.
 - Version `0` is the sketch from the first architecture doc (`"format": "zerolag-ui-studio/1"`, screens with `children`). Studio opens it and places the widgets one under the other.

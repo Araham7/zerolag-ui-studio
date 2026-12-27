@@ -1,5 +1,5 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* zerolag-ui toolkit plugin: the 60 widgets of zerolag-ui (names, groups,
+/* zerolag-ui toolkit plugin: the 76 widgets of zerolag-ui (names, groups,
  * create functions and main settings taken from zerolag-ui's docs/widgets.md)
  * and its 20 ready themes (colors from zerolag-ui's theme presets). */
 
@@ -9,6 +9,9 @@ const N = (key, label, def, min, max) => ({ key, label, kind: 'number', default:
 const B = (key, label, def) => ({ key, label, kind: 'bool', default: def });
 const S = (key, label, def, options) => ({ key, label, kind: 'select', default: def, options });
 const C = (key, label, def) => ({ key, label, kind: 'color', default: def });
+const I = (key, label, def) => ({ key, label, kind: 'icon', default: def });
+const F = () => ({ key: 'font', label: 'Own font', kind: 'font', default: '' });
+const SIZE = (def, more = []) => S('size', 'Font', def, ['small', 'normal', 'large', 'title', 'huge', ...more]);
 const RANGE = (v = 50, lo = 0, hi = 100) => [N('min', 'Min', lo), N('max', 'Max', hi), N('value', 'Value', v)];
 
 /* type, name, group, C create function, default w, h, settings */
@@ -17,7 +20,7 @@ const W = (type, name, group, c, w, h, props = [], extra = {}) => ({ type, name,
 const widgets = [
 	/* 1. Basic (15) */
 	W('container', 'Container', 'Basic', 'zl_ui_obj_create', 120, 80, [S('layout', 'Layout', 'none', ['none', 'row', 'column'])]),
-	W('label', 'Label', 'Basic', 'zl_ui_label_create', 100, 24, [T('text', 'Text', 'Label'), S('align', 'Align', 'left', ['left', 'center', 'right']), S('size', 'Font', 'normal', ['small', 'normal', 'large', 'title', 'huge']), S('mode', 'Long text', 'wrap', ['wrap', 'clip', 'dots', 'scroll'])]),
+	W('label', 'Label', 'Basic', 'zl_ui_label_create', 100, 24, [T('text', 'Text', 'Label'), S('align', 'Align', 'left', ['left', 'center', 'right']), S('size', 'Font', 'normal', ['small', 'normal', 'large', 'title', 'huge']), S('mode', 'Long text', 'wrap', ['wrap', 'clip', 'dots', 'scroll']), F()]),
 	W('button', 'Button', 'Basic', 'zl_ui_button_create', 100, 40, [T('text', 'Text', 'Button'), S('kind', 'Kind', 'filled', ['filled', 'outline', 'text', 'danger', 'round'])]),
 	W('checkbox', 'Checkbox', 'Basic', 'zl_ui_checkbox_create', 120, 28, [T('text', 'Text', 'Wi-Fi'), B('checked', 'Checked', true)]),
 	W('radio', 'Radio button', 'Basic', 'zl_ui_radio_create', 110, 28, [T('text', 'Text', 'Low'), B('checked', 'On', false)]),
@@ -28,7 +31,7 @@ const widgets = [
 	W('chip', 'Chip', 'Basic', 'zl_ui_chip_create', 72, 28, [T('text', 'Text', 'Tag'), B('closable', 'Close mark', true)]),
 	W('card', 'Card', 'Basic', 'zl_ui_card_create', 160, 100, [T('title', 'Title', 'Card')]),
 	W('image', 'Image', 'Basic', 'zl_ui_image_create', 64, 64, [T('src', 'Image name', 'img_logo'), S('format', 'Format', 'rgb565', ['argb8888', 'rgb565', 'a8'])]),
-	W('icon', 'Icon', 'Basic', 'zl_ui_icon_create', 28, 28, [S('symbol', 'Symbol', 'home', ['home', 'settings', 'wifi', 'bell', 'heart', 'star', 'power', 'play'])]),
+	W('icon', 'Icon', 'Basic', 'zl_ui_icon_create', 28, 28, [I('symbol', 'Icon', 'home')]),
 	W('avatar', 'Avatar', 'Basic', 'zl_ui_avatar_create', 40, 40, [T('text', 'Initials', 'AA'), C('color', 'Color', '#7c3aed')]),
 	W('line', 'Line', 'Basic', 'zl_ui_line_create', 120, 40, [N('width', 'Line width', 2, 1, 16)]),
 
@@ -90,6 +93,28 @@ const widgets = [
 	W('thermometer', 'Thermometer', 'Gauges and indicators', 'zl_ui_thermometer_create', 36, 120, RANGE(24, -10, 50)),
 	W('compass', 'Compass', 'Gauges and indicators', 'zl_ui_compass_create', 100, 100, [N('heading', 'Heading', 45, 0, 359)]),
 	W('canvas', 'Canvas', 'Gauges and indicators', 'zl_ui_canvas_create', 120, 80),
+
+	/* 9. Readings and notices (4) */
+	W('marquee', 'Marquee', 'Readings and notices', 'zl_ui_marquee_create', 200, 26, [T('text', 'Text', 'Line 2 is running at 72 percent. Next service on Monday.'), SIZE('normal'), N('speed', 'Speed (px/s, -1 = theme)', -1, -1, 500), F()]),
+	W('bignum', 'Big number', 'Readings and notices', 'zl_ui_bignum_create', 140, 44, [N('value', 'Value', 23.5), T('unit', 'Unit', '°C'), SIZE('huge', ['64 px'])]),
+	W('scrollbar', 'Scroll bar', 'Readings and notices', 'zl_ui_scrollbar_create', 12, 120, [B('vertical', 'Vertical', true), N('total', 'Total', 100, 1), N('visible', 'Visible', 30, 1), N('value', 'Position', 20, 0)]),
+	W('alert', 'Alert banner', 'Readings and notices', 'zl_ui_alert_create', 220, 44, [S('kind', 'Kind', 'warning', ['info', 'success', 'warning', 'error']), T('text', 'Text', 'Filter is 90% full.'), B('closable', 'Close button', true), B('blink', 'Blinks', false)]),
+
+	/* 10. App shell (5) */
+	W('appbar', 'App bar', 'App shell', 'zl_ui_appbar_create', 240, 40, [I('icon', 'Left icon', 'menu'), T('title', 'Title', 'Home'), L('actions', 'Buttons on the right (one icon per line)', ':search:\n:more:')], { fullWidth: true }),
+	W('bottomnav', 'Bottom navigation', 'App shell', 'zl_ui_bottomnav_create', 240, 48, [L('items', 'Places (2 to 5)', ':home: Home\n:star: Saved\n:gear: Settings'), N('value', 'Selected', 0, 0, 4), L('badges', 'Badges (0 = none, -1 = dot)', '0\n3\n0')], { fullWidth: true }),
+	W('settings_row', 'Settings row', 'App shell', 'zl_ui_settings_row_create', 220, 48, [I('icon', 'Icon', 'wifi'), T('title', 'Title', 'Wi-Fi'), T('detail', 'Small text', 'ZeroLag-Home'), S('right', 'Right side', 'switch', ['switch', 'value', 'none']), B('checked', 'Switch on', true), T('text', 'Value text', 'Auto')]),
+	W('tile', 'Quick tile', 'App shell', 'zl_ui_tile_create', 110, 56, [I('icon', 'Icon', 'bulb'), T('title', 'Title', 'Light'), T('detail', 'Small text', ''), B('checked', 'On', true)]),
+	W('shade', 'Notification shade', 'App shell', 'zl_ui_shade_create', 240, 320, [B('open', 'Open at start', true), L('tiles', 'Tiles (name|on)', ':wifi: Wi-Fi|on\n:bluetooth: Bluetooth|off'), L('notes', 'Notes (title|text|time)', ':info: Update ready|Version 2.1 can be installed.|9:02\n:warning: Filter 90% full|Change it this week.|11:40')], { fullScreen: true }),
+
+	/* 11. Machine panels (7) */
+	W('pin', 'PIN entry', 'Machine panels', 'zl_ui_pin_create', 200, 220, [N('digits', 'Digits', 4, 1, 12)]),
+	W('swipe', 'Swipe to unlock', 'Machine panels', 'zl_ui_swipe_create', 220, 44, [T('text', 'Text', 'Swipe to unlock')]),
+	W('tank', 'Tank', 'Machine panels', 'zl_ui_tank_create', 100, 120, [...RANGE(640, 0, 1000), T('unit', 'Unit', 'L'), B('limits', 'Warning limits', true), N('low', 'Low limit', 100), N('high', 'High limit', 900)]),
+	W('alarms', 'Alarm list', 'Machine panels', 'zl_ui_alarms_create', 230, 90, [L('items', 'Alarms (info / warning / error|text|time)', 'warning|Tank 2 almost empty|10:42\nerror|Motor too hot|10:47')]),
+	W('log', 'Log view', 'Machine panels', 'zl_ui_log_create', 230, 90, [L('text', 'Lines (dim / ok / warn / error|text)', 'dim|10:41 can0 up, 500 kbit/s\nok|10:41 drive 1 ready\n10:42 speed 1450 rpm\nerror|10:47 motor 96 C, stop'), N('lines', 'Lines kept', 40, 1, 500), N('cols', 'Bytes per line', 60, 8, 200)]),
+	W('scope', 'Scope / strip chart', 'Machine panels', 'zl_ui_scope_create', 230, 120, [S('mode', 'Mode', 'sweep', ['sweep', 'roll']), N('points', 'Samples across', 100, 10, 1000), N('min', 'Min', 0), N('max', 'Max', 100), L('traces', 'Traces (up to 4)', 'Temp\nLoad'), T('note', 'Small text', '10 s/div')]),
+	W('drive', 'Motor drive (CiA 402)', 'Machine panels', 'zl_ui_drive_create', 230, 190, [T('name', 'Name', 'Conveyor'), N('min', 'Min', 0), N('max', 'Max', 3000), N('value', 'Target', 0), T('unit', 'Unit', 'rpm'), N('timeout', 'No data after (ms, 0 = never)', 1000, 0, 60000)]),
 ];
 
 /* id, name, dark, 12 colors as in zerolag-ui's theme presets, radius rule */
@@ -120,13 +145,16 @@ const themes = [
 	P(19, 'mint', 'Mint', 0, [0xecfaf5, 0xffffff, 0xd3f2e7, 0x0ca678, 0xffffff, 0x0f2e25, 0x55806f, 0xb8e5d5, 0x0ca678, 0xe0a21b, 0xe03131, 0x0f2e25]),
 ];
 
+/* these follow the theme's size class: on a bigger screen they start bigger */
+for (const d of widgets) if (['Readings and notices', 'App shell', 'Machine panels'].includes(d.group) && d.type !== 'scrollbar') d.scales = true;
+
 export function register(api) {
 	api.registerToolkit({
 		id: 'zerolag-ui',
 		name: 'zerolag-ui',
 		edition: 'full',
 		mono: false,
-		groups: ['Basic', 'Values', 'Text input', 'Lists and choices', 'Pages and navigation', 'Windows and popups', 'Charts and data', 'Gauges and indicators'],
+		groups: ['Basic', 'Values', 'Text input', 'Lists and choices', 'Pages and navigation', 'Windows and popups', 'Charts and data', 'Gauges and indicators', 'Readings and notices', 'App shell', 'Machine panels'],
 		widgets,
 		themes,
 		defaultTheme: 'dark',

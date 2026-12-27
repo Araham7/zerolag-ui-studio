@@ -9,7 +9,7 @@ import { CommandBus, addWidgets, removeWidgets, updateWidgets, moveInOrder, addS
 import { PluginRegistry, API_VERSION } from './core/plugins.js';
 import { gridStep, snapTo } from './core/grid.js';
 import { CanvasRenderer } from './render/renderer.js';
-import { WasmRenderer, loadEngine } from './render/wasm.js';
+import { WasmRenderer, loadEngine, ENGINES } from './render/wasm.js';
 import { Storage, parse } from './storage.js';
 import { CanvasView } from './ui/canvas.js';
 import { Palette } from './ui/palette.js';
@@ -87,7 +87,9 @@ class App {
 		this.wasmRenderer = null;
 		try {
 			const x = await loadEngine(new URL('../wasm/zerolag-ui.wasm', import.meta.url));
-			this.wasmRenderer = new WasmRenderer(this.jsRenderer, x);
+			this.wasmRenderer = new WasmRenderer(this.jsRenderer, x,
+				(level) => loadEngine(new URL(`../wasm/${ENGINES[level]}.wasm`, import.meta.url)),
+				() => { this.canvas?.render(); this.palette?.thumbs(); });
 		} catch (e) { console.warn('zerolag-ui WebAssembly engine not loaded, using the JS renderer', e); }
 		const want = new URLSearchParams(location.search).get('renderer') || localStorage.getItem('zls.preview') || 'wasm';
 		this.renderer = want === 'js' || !this.wasmRenderer ? this.jsRenderer : this.wasmRenderer;
@@ -163,8 +165,10 @@ class App {
 		const def = this.def(type);
 		if (!def) return;
 		const d = this.model.design, { w: W, h: H } = d.display, g = d.grid.snap ? this.gridStep() : 1;
-		let w = Math.min(def.w, W), h = Math.min(def.h, H);
-		if (def.fullWidth) w = W;
+		const k = def.scales ? this.toolkit().metrics(W, H).scale : 1;
+		let w = Math.min(Math.round(def.w * k), W), h = Math.min(Math.round(def.h * k), H);
+		if (def.fullWidth || def.fullScreen) w = W;
+		if (def.fullScreen) h = H;
 		let c = at || this.canvas.visibleCenter();
 		if (!at) {
 			/* tap-to-add: do not stack new widgets exactly on top of each other */

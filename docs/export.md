@@ -70,7 +70,7 @@ If the picture is mirrored, set `lcd.mirror = 1`. If a GC9A01 or ST7796S module 
 
 A design with a round or other shaped display also gets the table of the rows the glass shows (`ui_visible_rows`), and every main program sets `disp.visible = UI_VISIBLE_ROWS;` before `zl_ui_init()`. For a rectangle it is `NULL`. See [display-shapes.md](display-shapes.md#option-b-the-shape-in-exported-code).
 
-The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`15d9c18`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
+The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`4effd32`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
 
 ## The three ways to save an export
 
@@ -91,15 +91,17 @@ On a phone the dialog shows the files under each other:
 
 | What | Exports | Screens | Result |
 |---|---|---|---|
-| All 60 widgets in each of the 20 themes, RGB565 480 x 320 | 20 | 160 | same pixels |
-| All 60 widgets, XRGB8888 1024 x 600 | 1 | 3 | same pixels |
+| All 76 widgets in each of the 20 themes, RGB565 480 x 320 | 20 | 260 | same pixels |
+| All 76 widgets, XRGB8888 1024 x 600 | 1 | 5 | same pixels |
 | Hidden and disabled widgets | 1 | 1 | same pixels |
 | Hard texts (quotes, backslash, `*/`, UTF-8), changed settings, a widget type the toolkit does not have | 1 | 1 | same pixels |
 | Studio's starter (2 screens), the round watch, the AI-made fan controller | 3 | 6 | same pixels |
 | The watch on a flat-top hexagon (shaped screen, rows table set) | 1 | 1 | same pixels inside the shape; hidden rows never sent |
-| All 46 lite widgets in the 3 OLED colours, 128 x 64 and 128 x 32 | 4 | 69 | same pixels |
+| All 51 lite widgets in the 3 OLED colours, 128 x 64 and 128 x 32 | 4 | 85 | same pixels |
 | Lite: small panel (2 screens), hard texts | 2 | 3 | same pixels |
-| **Total** | **33** | **247 screens, 27.6 million pixels** | **0 pixels differ** |
+| Hindi, Urdu (Naskh, Nastaliq), Bangla, Tamil, Thai, Japanese, Korean... with icons in the texts | 4 | 11 | same pixels |
+| Own font for the app and own icons | 1 | 3 | same pixels |
+| **Total** | **38** | **375 screens, 45.6 million pixels** | **0 pixels differ** |
 
 - The exported files are built with `-Wall -Wextra -Werror`.
 - The pool the native build uses is exactly `UI_POOL_SIZE` from `ui_gen.h`, so the test also shows that Studio's pool size is enough.
@@ -117,29 +119,31 @@ The Export dialog shows how much flash and RAM the design needs, next to the boa
 
 | Design | Real flash | Estimate | | Real RAM | Estimate |
 |---|---|---|---|---|---|
-| All 60 widgets (Cortex-M4F) | 211,829 | 211,381 | -0.2% | 104,000 | 104,000 |
-| Studio's starter (Cortex-M4F) | 185,361 | 178,451 | -3.7% | 14,636 | 14,636 |
-| Hard texts (Cortex-M4F) | 182,341 | 176,307 | -3.3% | 14,612 | 14,612 |
-| All 46 lite widgets (ATmega328P) | 31,526 | 31,296 | -0.7% | 1,331 | 1,301 |
+| All 76 widgets and the icons (Cortex-M4F) | 311,713 | 310,983 | -0.2% | 105,448 | 105,448 |
+| Studio's starter (Cortex-M4F) | 186,717 | 179,782 | -3.7% | 15,996 | 15,996 |
+| Hard texts and an icon (Cortex-M4F) | 247,005 | 240,931 | -2.5% | 15,972 | 15,972 |
+| A page in Hindi, 4 sizes (Cortex-M4F) | 648,064 | 647,433 | -0.1% | 44,376 | 44,381 |
+| Own font and icons (Cortex-M4F) | 297,893 | 301,631 | 1.3% | 24,312 | 24,312 |
+| All 51 lite widgets (128 KB chip) | 34,912 | 34,656 | -0.7% | 1,544 | 1,508 |
 | Lite hard texts (ATmega328P) | 6,208 | 6,205 | 0.0% | 281 | 285 |
 
   (bytes; RAM here without the display buffer and pool, which both builds give the same way)
-- An ESP32 (Xtensa) build is a little different from Cortex-M4F; the board's own drivers and your code come on top. All 46 lite widgets together need about 31 KB, so they fit a Mega, not an Uno (32 KB with the boot loader); the meter turns red when a design is too big.
+- An ESP32 (Xtensa) build is a little different from Cortex-M4F; the board's own drivers and your code come on top. All 51 lite widgets together need about 35 KB, so they fit a Mega, not an Uno (32 KB with the boot loader); the meter turns red when a design is too big.
 
 ### Real builds in CI (whole program: board core, drivers and the UI)
 
-From the first run of `.github/workflows/export.yml` (December 27, 2026), all builds passed:
+The latest sizes are in the summary of each run on GitHub (Actions → Export builds). From the first run, before the 16 newer widgets, of `.github/workflows/export.yml` (December 27, 2026), all builds passed:
 
 | Project | Toolchain | Flash | RAM |
 |---|---|---|---|
 | Pump panel, lite, 2 screens, Arduino Uno | arduino-cli, avr-gcc | 10,794 B (33%) | 560 B (27%) |
 | Hard texts, lite, Arduino Nano | arduino-cli, avr-gcc | 9,182 B (29%) | 524 B (25%) |
-| All 46 lite widgets, Arduino Mega | arduino-cli, avr-gcc | 32,758 B (12%) | 1,572 B (19%) |
+| All lite widgets of the pin before (46), Arduino Mega | arduino-cli, avr-gcc | 32,758 B (12%) | 1,572 B (19%) |
 | Motor panel (Studio's starter), ESP32 Arduino | arduino-cli, esp32 core | 449,865 B (34%) | 44,940 B (13%) |
-| All 60 widgets, ESP32-S3 Arduino | arduino-cli, esp32 core | 497,457 B (37%) | 136,544 B (41%) |
+| All widgets of the pin before (60), ESP32-S3 Arduino | arduino-cli, esp32 core | 497,457 B (37%) | 136,544 B (41%) |
 | Motor panel, ESP-IDF esp32 | ESP-IDF 5.3.1 | 0x617f0 = 399,344 B app | |
-| All 60 widgets, ESP-IDF esp32s3 | ESP-IDF 5.3.1 | 0x717d0 = 464,848 B app | |
-| All 60 widgets, STM32F429 | arm-none-eabi-gcc 13 | 211,468 B | 155,948 B (incl. sample buffers) |
+| All widgets of the pin before (60), ESP-IDF esp32s3 | ESP-IDF 5.3.1 | 0x717d0 = 464,848 B app | |
+| All widgets of the pin before (60), STM32F429 | arm-none-eabi-gcc 13 | 211,468 B | 155,948 B (incl. sample buffers) |
 
 The ESP32 numbers include the Arduino core or ESP-IDF itself (FreeRTOS, start-up, the SPI driver); the UI part is what the estimate shows.
 

@@ -1,5 +1,5 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* full.c: builds a design with the 60 widgets of zerolag-ui (full edition).
+/* full.c: builds a design with the 76 widgets of zerolag-ui (full edition).
  * Every widget is made with the same zerolag-ui call that Studio's code
  * generator writes, then placed at the design's x, y, w, h. Widgets that need
  * data from your app (charts, canvas, image, heatmap) get fixed sample data,
@@ -43,29 +43,29 @@ static const zl_ui_font *font_named(const char *n)
 	return t->normal;
 }
 
-static const zl_ui_font *font_for_h(int h)
+/* ":home: Home" arrives as the icon's character and " Home": cut it in two.
+ * NULL when the line does not start with an icon. */
+static const char *lead_icon(char *line, char out[4], const char **rest)
 {
-	const zl_ui_theme *t = zl_ui_theme_get();
-	const zl_ui_font *f[5] = { t->small, t->normal, t->large, t->title, t->huge };
-	const zl_ui_font *best = f[0];
-	for (int i = 0; i < 5; i++) if (f[i] && f[i]->line_h <= h) best = f[i];
-	return best;
+	const unsigned char *u = (const unsigned char *)line;
+	*rest = line;
+	if (!((u[0] == 0xEE && u[1] < 0x84) || (u[0] == 0xEF && u[1] >= 0x80 && u[1] < 0xA4)) || !u[1] || !u[2]) return NULL;
+	memcpy(out, line, 3); out[3] = 0;
+	*rest = line + 3;
+	while (**rest == ' ') (*rest)++;
+	return out;
 }
 
-static const char *symbol(const char *n)
+/* "a|b|c" -> the parts (in place) */
+static int parts(char *line, char **p, int max)
 {
-	static const struct { const char *n, *s; } T[] = {
-		{ "home", ZL_UI_SYM_HOME }, { "settings", ZL_UI_SYM_SETTINGS }, { "heart", ZL_UI_SYM_HEART },
-		{ "star", ZL_UI_SYM_STAR }, { "play", ZL_UI_SYM_PLAY }, { "music", ZL_UI_SYM_MUSIC },
-		{ "bolt", ZL_UI_SYM_BOLT }, { "sun", ZL_UI_SYM_SUN }, { "cloud", ZL_UI_SYM_CLOUD },
-		{ "warning", ZL_UI_SYM_WARNING }, { "ok", ZL_UI_SYM_OK }, { "close", ZL_UI_SYM_CLOSE },
-		{ "menu", ZL_UI_SYM_MENU }, { "edit", ZL_UI_SYM_EDIT },
-		/* not in zerolag-ui's fonts: the nearest symbol that is */
-		{ "power", ZL_UI_SYM_BOLT }, { "wifi", ZL_UI_SYM_UP }, { "bell", ZL_UI_SYM_WARNING },
-	};
-	for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++) if (!strcmp(T[i].n, n)) return T[i].s;
-	return ZL_UI_SYM_STAR;
+	int n = 0;
+	p[n++] = line;
+	for (; *line; line++) if (*line == '|' && n < max) { *line = 0; p[n++] = line + 1; }
+	return n;
 }
+
+static int dec(const char *p) { int neg = *p == '-', v = 0; if (neg) p++; while (*p >= '0' && *p <= '9') v = v * 10 + (*p++ - '0'); return neg ? -v : v; }
 
 static int pick(const char *v, const char *const *names, int n, int def)
 {
@@ -81,7 +81,8 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 {
 	const char *type = w->type;
 	const zl_ui_theme *th = zl_ui_theme_get();
-	char line[128];
+	char line[1024], ic[4];
+	const char *rest, *icon;
 	zl_ui_obj *o = NULL;
 
 	/* 1. Basic */
@@ -94,7 +95,7 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		o = zl_ui_label_create(scr, S("text", "Label"));
 		static const char *const A[] = { "left", "center", "right" }, *const M[] = { "wrap", "clip", "dots", "scroll" };
 		zl_ui_set_text_align(o, (uint8_t)pick(S("align", "left"), A, 3, 0));
-		zl_ui_set_font(o, font_named(S("size", "normal")));
+		zl_ui_set_font(o, zs_own_font(S("font", ""), font_named(S("size", "normal"))));
 		zl_ui_label_set_mode(o, (uint8_t)pick(S("mode", "wrap"), M, 4, 0));
 	} else if (IS("button")) {
 		o = zl_ui_button_create(scr, S("text", "Button"));
@@ -124,7 +125,7 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		image_dsc.fmt = ZL_UI_IMG_RGB565; image_dsc.data = image_px;
 		o = zl_ui_image_create(scr, &image_dsc);
 	} else if (IS("icon")) {
-		o = zl_ui_icon_create(scr, symbol(S("symbol", "home")), font_for_h(w->h));
+		o = zl_ui_icon_create(scr, S("symbol", ""), zs_icon_font(S("symbol", ""), w->h));
 		zl_ui_set_text_color(o, th->primary);
 		zl_ui_set_text_align(o, ZL_UI_ALIGN_CENTER);
 	} else if (IS("avatar")) {
@@ -164,7 +165,7 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 	else if (IS("list")) {
 		o = zl_ui_list_create(scr);
 		const char *it = S("items", "");
-		for (int i = 0; zs_line(it, i, line, sizeof line) >= 0; i++) zl_ui_list_add(o, NULL, line, NULL);
+		for (int i = 0; zs_line(it, i, line, sizeof line) >= 0; i++) { icon = lead_icon(line, ic, &rest); zl_ui_list_add(o, icon, rest, NULL); }
 	} else if (IS("dropdown")) o = zl_ui_dropdown_create(scr, S("items", "A"), I("selected", 0));
 	else if (IS("roller")) o = zl_ui_roller_create(scr, S("items", "A"), I("selected", 0), I("rows", 3));
 	else if (IS("accordion")) o = zl_ui_accordion_create(scr, S("title", "Details"), I("open", 1));
@@ -186,7 +187,7 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		o = zl_ui_menu_create(scr, S("title", "Menu"));
 		zl_ui_obj *root = zl_ui_menu_root(o);
 		const char *it = S("items", "");
-		for (int i = 0; root && zs_line(it, i, line, sizeof line) >= 0; i++) zl_ui_menu_link(root, NULL, line, NULL);
+		for (int i = 0; root && zs_line(it, i, line, sizeof line) >= 0; i++) { icon = lead_icon(line, ic, &rest); zl_ui_menu_link(root, icon, rest, NULL); }
 	}
 	/* 6. Windows and popups: on the board they open over the screen; in Studio
 	 * they are drawn in their box, so you can place and size them. */
@@ -244,6 +245,109 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 	else if (IS("signal")) o = zl_ui_signal_create(scr, I("bars", 3));
 	else if (IS("thermometer")) o = zl_ui_thermometer_create(scr, I("min", -10), I("max", 50), I("value", 24));
 	else if (IS("compass")) o = zl_ui_compass_create(scr, I("heading", 45));
+	/* 9. Readings and notices */
+	else if (IS("marquee")) {
+		o = zl_ui_marquee_create(scr, S("text", ""));
+		zl_ui_set_font(o, zs_own_font(S("font", ""), font_named(S("size", "normal"))));
+		if (I("speed", -1) >= 0) zl_ui_marquee_set_speed(o, I("speed", -1));
+	} else if (IS("bignum")) {
+		int d, v = zs_fixed(w, "value", 0, &d);
+		o = zl_ui_bignum_create(scr, v, d, S("unit", ""));
+		const char *z = S("size", "huge");
+		zl_ui_set_font(o, !strcmp(z, "64 px") ? &zl_ui_font_num_64 : font_named(z));
+	} else if (IS("scrollbar")) {
+		o = zl_ui_scrollbar_create(scr, I("vertical", 1));
+		zl_ui_scrollbar_set(o, I("total", 100), I("visible", 30), I("value", 20));
+	} else if (IS("alert")) {
+		static const char *const K[] = { "info", "success", "warning", "error" };
+		o = zl_ui_alert_create(scr, (uint8_t)pick(S("kind", "warning"), K, 4, 2), S("text", ""), I("closable", 1));
+		if (I("blink", 0)) zl_ui_alert_set_blink(o, true);
+	}
+	/* 10. App shell */
+	else if (IS("appbar")) {
+		o = zl_ui_appbar_create(scr, *S("icon", "") ? S("icon", "") : NULL, S("title", ""));
+		const char *it = S("actions", "");
+		for (int i = 0; zs_line(it, i, line, sizeof line) >= 0; i++) if (*line) zl_ui_appbar_action(o, line);
+	} else if (IS("bottomnav")) {
+		o = zl_ui_bottomnav_create(scr);
+		const char *it = S("items", "");
+		for (int i = 0; i < 5 && zs_line(it, i, line, sizeof line) >= 0; i++) { icon = lead_icon(line, ic, &rest); zl_ui_bottomnav_add(o, icon, rest); }
+		it = S("badges", "");
+		for (int i = 0; i < 5 && zs_line(it, i, line, sizeof line) >= 0; i++) if (dec(line)) zl_ui_bottomnav_badge(o, i, dec(line));
+		zl_ui_set_value(o, I("value", 0), false);
+	} else if (IS("settings_row")) {
+		o = zl_ui_settings_row_create(scr, *S("icon", "") ? S("icon", "") : NULL, S("title", ""), *S("detail", "") ? S("detail", "") : NULL);
+		const char *r = S("right", "switch");
+		if (!strcmp(r, "switch")) zl_ui_settings_row_switch(o, I("checked", 1));
+		else if (!strcmp(r, "value")) zl_ui_settings_row_value(o, S("text", ""));
+	} else if (IS("tile")) {
+		o = zl_ui_tile_create(scr, *S("icon", "") ? S("icon", "") : NULL, S("title", ""), I("checked", 1));
+		if (*S("detail", "")) zl_ui_tile_set_detail(o, S("detail", ""));
+	} else if (IS("shade")) {
+		char *p[4];
+		o = zl_ui_shade_create();
+		zl_ui_obj *ti = zl_ui_shade_tiles(o);
+		const char *it = S("tiles", "");
+		for (int i = 0; zs_line(it, i, line, sizeof line) >= 0; i++) {
+			if (!*line) continue;
+			int on = parts(line, p, 2) > 1 && !strcmp(p[1], "on");
+			icon = lead_icon(p[0], ic, &rest);
+			zl_ui_obj *q = zl_ui_tile_create(ti, icon, rest, on);
+			zl_ui_set_size(q, ZL_UI_PCT(45), ZL_UI_CONTENT);
+			zl_ui_set_grow(q, 1);
+		}
+		it = S("notes", "");
+		for (int i = 0; zs_line(it, i, line, sizeof line) >= 0; i++) {
+			if (!*line) continue;
+			int n = parts(line, p, 3);
+			icon = lead_icon(p[0], ic, &rest);
+			zl_ui_shade_notify(o, icon, rest, n > 1 && *p[1] ? p[1] : NULL, n > 2 && *p[2] ? p[2] : NULL);
+		}
+		if (I("open", 1)) zl_ui_shade_open(o, true);
+	}
+	/* 11. Machine panels */
+	else if (IS("pin")) o = zl_ui_pin_create(scr, I("digits", 4));
+	else if (IS("swipe")) o = zl_ui_swipe_create(scr, S("text", ""));
+	else if (IS("tank")) {
+		o = zl_ui_tank_create(scr, I("min", 0), I("max", 1000), I("value", 640), S("unit", ""));
+		if (I("limits", 1)) zl_ui_tank_set_limits(o, I("low", 100), I("high", 900));
+	} else if (IS("alarms")) {
+		static const char *const K[] = { "info", "warning", "error" };
+		char *p[3];
+		o = zl_ui_alarms_create(scr);
+		const char *it = S("items", "");
+		for (int i = 0; zs_line(it, i, line, sizeof line) >= 0; i++) {
+			if (!*line || parts(line, p, 3) < 2) continue;
+			zl_ui_alarms_raise(o, i + 1, (uint8_t)pick(p[0], K, 3, 0), p[1], p[1] + strlen(p[1]) + 1 == p[2] ? p[2] : "");
+		}
+	} else if (IS("log")) {
+		static const char *const K[] = { "normal", "dim", "ok", "warn", "error" };
+		o = zl_ui_log_create(scr, I("lines", 40), I("cols", 60));
+		const char *it = S("text", "");
+		for (int i = 0; zs_line(it, i, line, sizeof line) >= 0; i++) {
+			char *p[2];
+			int k = -1;
+			char *bar = strchr(line, '|');
+			if (bar) { *bar = 0; k = pick(line, K, 5, -1); *bar = '|'; }
+			if (k >= 0) parts(line, p, 2);
+			if (*line) zl_ui_log_add(o, (uint8_t)(k < 0 ? 0 : k), k < 0 ? line : p[1]);
+		}
+	} else if (IS("scope")) {
+		int lo = I("min", 0), hi = I("max", 100), pts = I("points", 100), nt = 0;
+		o = zl_ui_scope_create(scr, !strcmp(S("mode", "sweep"), "sweep") ? ZL_UI_SCOPE_SWEEP : ZL_UI_SCOPE_ROLL, pts, lo, hi);
+		const char *it = S("traces", "");
+		for (int i = 0; i < 4 && zs_line(it, i, line, sizeof line) >= 0; i++) if (*line) { zl_ui_scope_add_trace(o, line); nt++; }
+		if (*S("note", "")) zl_ui_scope_note(o, S("note", ""));
+		for (int i = 0; i < pts; i++) {
+			int16_t v[4];
+			for (int t = 0; t < 4; t++) v[t] = (int16_t)(lo + (hi - lo) * (wave[(i / 3 + t * 5) % 16] - t * 8) / 100);
+			if (nt) zl_ui_scope_add(o, v);
+		}
+	} else if (IS("drive")) {
+		o = zl_ui_drive_create(scr, S("name", "Motor"), I("min", 0), I("max", 3000), S("unit", "rpm"));
+		zl_ui_set_value(o, I("value", 0), false);
+		zl_ui_drive_set_timeout(o, (uint32_t)I("timeout", 1000));
+	}
 	else if (IS("canvas")) o = zl_ui_canvas_create(scr, 160, 120, canvas_px);
 	return o;
 }
@@ -252,7 +356,9 @@ void zs_full_build(const zs_scene *s)
 {
 	make_samples();
 	n_made = 0;
+	zs_fonts(s);
 	zl_ui_use_theme((uint8_t)(s->theme >= 0 && s->theme < ZL_UI_THEME_COUNT ? s->theme : ZL_UI_THEME_DARK));
+	zs_app_font(s);
 	zl_ui_obj *scr = zl_ui_screen();
 	zl_ui_set_pad(scr, 0, 0);
 	zl_ui_set_flag(scr, ZL_UI_SCROLLABLE, false);
@@ -261,8 +367,10 @@ void zs_full_build(const zs_scene *s)
 		zl_ui_obj *o = make(w, scr);
 		made[n_made++] = o;
 		if (!o) continue;
-		zl_ui_set_pos(o, (zl_coord)w->x, (zl_coord)w->y);
-		zl_ui_set_size(o, (zl_coord)w->w, (zl_coord)w->h);
+		if (strcmp(w->type, "shade")) {          /* the shade always covers the whole screen */
+			zl_ui_set_pos(o, (zl_coord)w->x, (zl_coord)w->y);
+			zl_ui_set_size(o, (zl_coord)w->w, (zl_coord)w->h);
+		}
 		if (w->flags & 2) zl_ui_set_flag(o, ZL_UI_DISABLED, true);
 		if (w->flags & 1) zl_ui_set_hidden(o, true);
 	}

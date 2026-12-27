@@ -10,6 +10,7 @@
 #define ZS_POOL      (2 * 1024 * 1024)   /* zerolag-ui object pool */
 #define ZS_MAX_W     2048
 #define ZS_MAX_PX    (2048 * 1600)       /* biggest screen the preview draws */
+#define ZS_ASSETS_MAX (4 * 1024 * 1024)       /* own fonts and icons of a design */
 #define ZS_ROWS      40                  /* lines in the draw buffer, as on a board */
 
 /* fmt: 0 RGB565, 2 XRGB8888 (zerolag-ui's ZL_UI_FMT_*) */
@@ -17,4 +18,6 @@ void zs_copy_area(uint8_t *rgba, int W, int fmt, int x0, int y0, int x1, int y1,
 /* one 8-row page of a 1-bit OLED: bit 0 = top row; ink on, black off; top = ink of rows 0-15 (yellow + blue OLED) or 0xFF000000 */
 void zs_copy_page(uint8_t *rgba, int W, int H, int page, int x0, int x1, const uint8_t *px, uint32_t ink, uint32_t top);
 void zs_full_settle(void);
+uint8_t *zs_assets_mem(void);             /* write the block here, then zs_assets_load(bytes); 0 ok */
+int zs_assets_load(int len);
 #endif

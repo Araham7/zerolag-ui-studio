@@ -16,8 +16,8 @@ export const EMITTERS = { 'zerolag-ui': emitFull, 'zerolag-ui-lite': emitLite };
 /* Names the generated code uses itself (ui_init, ui_show_..., ui_val_...). A
  * widget or screen id that would give the same C name is refused with a
  * message that says what to rename. */
-const RESERVED = new Set(['init', 'show', 'go', 'current', 'user_init', 'on_screen', 'place', 'forget', 'cur', 'next', 'go_timer', 'go_cb', 'font_for_h']);
-const RESERVED_START = ['show_', 'on_', 'val_', 'lo_', 'hi_', 'scr_', 'text_', 'data_', 'sample_'];
+const RESERVED = new Set(['init', 'show', 'go', 'current', 'user_init', 'on_screen', 'place', 'forget', 'cur', 'next', 'go_timer', 'go_cb', 'flags']);
+const RESERVED_START = ['show_', 'on_', 'val_', 'lo_', 'hi_', 'scr_', 'text_', 'data_', 'sample_', 'font_', 'icons_'];
 export function nameProblems(design) {
 	const err = [], up = new Map();
 	for (const s of design.screens) {
@@ -29,6 +29,9 @@ export function nameProblems(design) {
 				err.push(`Widget id "${w.id}" gives the C name ui_${w.id}, which the generated code already uses. Rename it (for example "${w.type}_${w.id}").`);
 		}
 	}
+	const ids = new Set(design.screens.flatMap((s) => s.widgets.map((w) => w.id)));
+	for (const s of design.screens) for (const w of s.widgets)
+		if (w.type === 'appbar' && ids.has(w.id + '_action')) err.push(`Widget id "${w.id}_action" gives the same C name as the button hook of the app bar "${w.id}". Rename it.`);
 	return err;
 }
 

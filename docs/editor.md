@@ -84,7 +84,7 @@ Other things:
 - **Screens:** add, copy, rename (Properties with nothing selected), switch with the pills above the canvas, delete from the layers panel. Every change is one undo step.
 - **Layers:** top of the list = drawn last = on top. Hide a widget with the eye, move it with Up / Down or "To front".
 - **Properties:** C name (checked: letters, digits, `_`, unique, not a C keyword), X, Y, W, H, the widget's own settings (text, min, max, value, items, kind, color...), hidden and disabled. Several widgets selected: align left, centers, right, top, middles, bottom.
-- **Board:** 12 boards, one of them round (ESP32 + GC9A01 1.28", 240 x 240, brings a circle shape). Arduino Uno, Nano and Mega switch to zerolag-ui lite (46 widgets, 1-bit OLED look, pixel exact size); Studio says first which widget types the lite edition does not have. "Custom screen" lets you type any size.
+- **Board:** 12 boards, one of them round (ESP32 + GC9A01 1.28", 240 x 240, brings a circle shape). Arduino Uno, Nano and Mega switch to zerolag-ui lite (51 widgets, 1-bit OLED look, pixel exact size); Studio says first which widget types the lite edition does not have. "Custom screen" lets you type any size.
 - **Themes:** the 20 zerolag-ui themes with their real colors, or the 3 OLED colors for lite.
 - **Preview:** the canvas is drawn by the real zerolag-ui in WebAssembly, with the board's own pixels ([wasm-preview.md](wasm-preview.md)). ⋯ menu → Preview switches to the quick JS drawing and back; `editor/?renderer=js` opens with the JS drawing. If the engine can't load, the JS drawing is used.
 - **Grid:** Properties with nothing selected → Grid. It is only a help for placing widgets: it is never drawn into the WebAssembly preview or the exported code, and every change is one undo step.
@@ -131,7 +131,7 @@ Other things:
 | `editor/js/core/grid.js` | grid units, dpi, spacing, snap, and the grid picture (one SVG tile used as a CSS background) |
 | `editor/js/render/wasm.js` | the WebAssembly renderer: real zerolag-ui pixels, falls back to the JS renderer |
 | `editor/js/render/scene.js` | turns a screen into the small scene text that the engine reads |
-| `editor/wasm/zerolag-ui.wasm` | zerolag-ui (full + lite) and the Studio bridge from `engine/` |
+| `editor/wasm/zerolag-ui.wasm` | zerolag-ui (full + lite) and the Studio bridge from `engine/`; `-world` and `-cjk` are the same with more fonts, loaded when a design needs them |
 | `editor/js/render/renderer.js` | renderer interface + the JS canvas renderer (fallback) |
 | `editor/js/render/draw.js` | how each widget is drawn by the JS renderer |
 | `editor/js/ui/canvas.js` | canvas: select, move, resize, box select, pan, pinch zoom |
@@ -182,6 +182,12 @@ What the code looks like and how it is checked: [export.md](export.md).
 ## AI live link
 
 ⋯ → **AI live link…** links this tab to the [MCP server](mcp.md) on your computer: type the port and the 6-digit code the server (or the AI) gives you. Then an AI tool's commands run here, in this tab: you see each change, and **Undo** takes it back. Open the menu item again to unlink. The link only goes to 127.0.0.1, and no API key is asked for.
+
+## Icons, languages and fonts
+
+See [fonts-and-icons.md](fonts-and-icons.md): the icon picker, `:save: Save` in any text, Hindi / Urdu / Bangla and more, Google Fonts, font files, your own SVG icons.
+
+![Widgets for app screens and machines, on a 240 x 320 and a 320 x 480 screen](screens/new-widgets.png)
 
 ## Not yet (next phases)
 

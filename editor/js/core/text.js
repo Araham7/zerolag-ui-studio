@@ -1,0 +1,228 @@
+/* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
+/* Icons, languages and fonts of a design. No DOM here: the preview
+ * (render/scene.js), the code generator (gen/) and Node use the same code, so
+ * the board gets exactly the fonts that Studio shows.
+ *
+ * - An icon has a name ("pump"). Icon settings hold the name; any other text
+ *   can hold it between colons: ":save: Save". Your own icons (from SVG) work
+ *   the same way with their own names.
+ * - Languages need no setting: Studio looks which letters the texts use and
+ *   adds zerolag-ui's fonts for them (fontPlan).
+ * - Your own fonts and icons are pictures at fixed sizes, kept in
+ *   design.assets (docs/fonts-and-icons.md). */
+
+import { ICONS } from './icon-names.js';
+
+export const ICON_CP = new Map(ICONS.map(([n, , cp]) => [n, cp]));
+ICON_CP.set('settings', ICON_CP.get('gear'));          /* the name of older designs */
+export const CP_ICON = new Map(ICONS.map(([n, , cp]) => [cp, n]));
+export const OWN_ICON0 = 0xF000;                       /* code point of the first own icon */
+export const OWN_SIZES = [16, 24, 32, 48];
+export const FONT_SIZES = [12, 14, 16, 20, 28, 40];    /* every size zerolag-ui's themes use */
+
+export const FONTS_DEFAULT = { app: '', urdu: 'naskh', oneSize: false };
+export const ASSETS_DEFAULT = () => ({ fonts: [], icons: [] });
+
+/* name -> the character that draws the icon ('' when there is no such icon) */
+export function iconChar(name, design) {
+	if (!name) return '';
+	const i = (design?.assets?.icons || []).findIndex((x) => x.id === name);
+	if (i >= 0) return String.fromCodePoint(OWN_ICON0 + i);
+	const cp = ICON_CP.get(name);
+	return cp ? String.fromCodePoint(cp) : '';
+}
+
+/* ":save: Save" -> icon character + " Save"; words that are not icon names stay */
+export const expandIcons = (s, design) => (s.includes(':') ? s.replace(/:([a-z][a-z0-9_]*):/g, (m, n) => iconChar(n, design) || m) : s);
+
+/* a setting's value the way zerolag-ui gets it */
+export function resolveProp(def, v, design, mono) {
+	if (mono || !def) return v;
+	if (def.kind === 'icon') return iconChar(String(v ?? ''), design);
+	if (def.kind === 'text' || def.kind === 'lines') return expandIcons(String(v ?? ''), design);
+	return v;
+}
+
+/* ---------------------------------------------------------------- languages */
+
+/* script -> [ranges, sizes zerolag-ui has, name] */
+export const SCRIPTS = {
+	deva: { name: 'Hindi, Marathi, Nepali', px: [14, 16, 20, 28], r: [[0x900, 0x97F], [0xA8E0, 0xA8FF], [0x20B9, 0x20B9]] },
+	beng: { name: 'Bangla, Assamese', px: [14, 16, 20, 28], r: [[0x980, 0x9FF]] },
+	arab: { name: 'Urdu, Arabic, Persian', px: [14, 16, 20, 28], r: [[0x600, 0x6FF], [0x750, 0x77F], [0x8A0, 0x8FF], [0xFB50, 0xFDFF], [0xFE70, 0xFEFC]] },
+	guru: { name: 'Punjabi', px: [16], r: [[0xA00, 0xA7F]] },
+	gujr: { name: 'Gujarati', px: [16], r: [[0xA80, 0xAFF]] },
+	orya: { name: 'Odia', px: [16], r: [[0xB00, 0xB7F]] },
+	taml: { name: 'Tamil', px: [16], r: [[0xB80, 0xBFF]] },
+	telu: { name: 'Telugu', px: [16], r: [[0xC00, 0xC7F]] },
+	knda: { name: 'Kannada', px: [16], r: [[0xC80, 0xCFF]] },
+	mlym: { name: 'Malayalam', px: [16], r: [[0xD00, 0xD7F]] },
+	hebr: { name: 'Hebrew', px: [16], r: [[0x590, 0x5FF]] },
+	thai: { name: 'Thai', px: [16, 20, 28], r: [[0xE00, 0xE7F]] },
+	ethi: { name: 'Amharic', px: [16], r: [[0x1200, 0x139F]] },
+	latn: { name: 'Russian, Greek, Vietnamese, more Latin', px: [14, 16, 20], r: [[0x100, 0x58F], [0x10A0, 0x10FF], [0x1E00, 0x1FFF]] },
+	jpan: { name: 'Japanese', px: [16], r: [[0x3040, 0x30FF]], big: true },
+	kore: { name: 'Korean', px: [16], r: [[0xAC00, 0xD7AF], [0x1100, 0x11FF]], big: true },
+	hans: { name: 'Chinese', px: [16], r: [[0x4E00, 0x9FFF], [0x3000, 0x303F]], big: true },
+};
+
+export function scriptsOf(text) {
+	const got = new Set();
+	for (const ch of text) {
+		const c = ch.codePointAt(0);
+		if (c < 0x100) continue;
+		for (const [k, s] of Object.entries(SCRIPTS)) if (s.r.some(([a, b]) => c >= a && c <= b)) { got.add(k); break; }
+	}
+	/* Chinese characters in a Japanese design come from the Japanese font */
+	if (got.has('hans') && got.has('jpan')) got.delete('hans');
+	return Object.keys(SCRIPTS).filter((k) => got.has(k));
+}
+
+/* ------------------------------------------------------------- what to add
+ * -> { add: ['icons_16', 'deva_14', ...], scripts, thai, level, fonts, icons }
+ * add: zerolag-ui fonts in the order both the preview and the code add them
+ * level: 0 = the normal preview engine, 1 = with script fonts, 2 = with CJK too
+ * fonts: own fonts in use (ids), icons: sizes of the own icon font in use */
+export function fontPlan(design, tk, screen) {
+	const none = { add: [], scripts: [], thai: false, level: 0, app: '', fonts: [], icons: [] };
+	if (tk.mono) return none;
+	const defs = new Map(tk.widgets.map((d) => [d.type, d]));
+	const screens = [...(design.screens || [])];
+	if (screen && !screens.includes(screen)) screens.push(screen);
+	let text = '', big = 0;
+	const own = new Set();
+	for (const s of screens) for (const w of s.widgets) {
+		const def = defs.get(w.type);
+		for (const p of def?.props || []) {
+			const v = w.props?.[p.key] ?? p.default;
+			if (p.kind === 'font') { if (v) own.add(v); continue; }
+			if (p.kind !== 'text' && p.kind !== 'lines' && p.kind !== 'icon') continue;
+			const t = resolveProp(p, v, design);
+			text += t;
+			if (w.type === 'icon' && t && t.codePointAt(0) >= OWN_ICON0) big = Math.max(big, w.h);
+		}
+	}
+	const f = { ...FONTS_DEFAULT, ...(design.fonts || {}) };
+	const have = new Set((design.assets?.fonts || []).map((x) => x.id));
+	const app = have.has(f.app) ? f.app : '';
+	if (app) own.add(app);
+	const scripts = scriptsOf(text), add = [];
+	const m = tk.metrics(design.display.w, design.display.h).font;
+	const want = f.oneSize ? [m.normal] : [m.small, m.normal, m.large, m.title, m.huge];
+	if (/[\uE000-\uE0FF]/.test(text)) add.push('icons_16', 'icons_24');
+	for (const k of scripts) {
+		if (k === 'arab' && f.urdu === 'nastaliq') { add.push('nast_20'); continue; }
+		const px = SCRIPTS[k].px, use = new Set(want.map((v) => px.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a))));
+		for (const p of px) if (use.has(p)) add.push(k + '_' + p);
+	}
+	const icons = /[\uF000-\uF8FF]/.test(text) ? OWN_SIZES.filter((p) => p <= 24 || p <= big) : [];
+	return { add, scripts, thai: scripts.includes('thai'), level: scripts.some((k) => SCRIPTS[k].big) ? 2 : scripts.length ? 1 : 0,
+		app, fonts: [...own].filter((id) => have.has(id)), icons };
+}
+
+/* -------------------------------------------------- own fonts and icons
+ * A glyph set: { px, line_h, base, count, data }; data = base64 of
+ * cp[count] (u32), then { ofs u32, adv, w, h u8, x, y i8, 3 bytes 0 }[count]
+ * (12 bytes each, zerolag-ui's zl_ui_glyph), then the 4-bit pixels. */
+export const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s); };
+export const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+/* 8-bit alpha (w x h) -> 4-bit pixels, two in a byte, rows of (w + 1) / 2 bytes */
+export function pack4(alpha, w, h) {
+	const row = (w + 1) >> 1, o = new Uint8Array(row * h);
+	for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[y * row + (x >> 1)] |= Math.floor((alpha[y * w + x] + 8) / 17) << (x & 1 ? 0 : 4);
+	return o;
+}
+
+/* glyphs: [{ cp, adv, w, h, x, y, bits: Uint8Array }] in any order */
+export function packGlyphs(glyphs, px, line_h, base) {
+	const g = [...glyphs].sort((a, b) => a.cp - b.cp), n = g.length;
+	const bytes = g.reduce((a, x) => a + x.bits.length, 0), u = new Uint8Array(n * 16 + bytes), dv = new DataView(u.buffer);
+	let ofs = 0;
+	g.forEach((x, i) => {
+		dv.setUint32(i * 4, x.cp, true);
+		const q = n * 4 + i * 12;
+		dv.setUint32(q, ofs, true);
+		u[q + 4] = x.adv; u[q + 5] = x.w; u[q + 6] = x.h; dv.setInt8(q + 7, x.x); dv.setInt8(q + 8, x.y);
+		u.set(x.bits, n * 16 + ofs);
+		ofs += x.bits.length;
+	});
+	return { px, line_h, base, count: n, data: b64(u) };
+}
+
+export function unpackGlyphs(set) {
+	const u = unb64(set.data), dv = new DataView(u.buffer), n = set.count, out = [];
+	for (let i = 0; i < n; i++) {
+		const q = n * 4 + i * 12, w = u[q + 5], h = u[q + 6], o = n * 16 + dv.getUint32(q, true);
+		out.push({ cp: dv.getUint32(i * 4, true), adv: u[q + 4], w, h, x: dv.getInt8(q + 7), y: dv.getInt8(q + 8), bits: u.slice(o, o + ((w + 1) >> 1) * h) });
+	}
+	return out;
+}
+
+/* the design's own icons as one glyph set per size (the code point is the icon's place in the list) */
+export function ownIconSet(design, px) {
+	const glyphs = [];
+	(design.assets?.icons || []).forEach((ic, i) => {
+		const g = ic.px?.[px];
+		if (g) glyphs.push({ cp: OWN_ICON0 + i, adv: px, w: px, h: px, x: 0, y: 0, bits: unb64(g) });
+	});
+	return packGlyphs(glyphs, px, px, Math.round(px * 0.875));
+}
+
+/* every own font and icon set in use: [{ name, own: 'font' | 'icons', set }] */
+export function ownSets(design, plan) {
+	const out = [];
+	for (const id of plan.fonts) {
+		const f = design.assets.fonts.find((x) => x.id === id);
+		for (const px of FONT_SIZES) if (f.sizes[px]) out.push({ name: id, px, set: f.sizes[px] });
+	}
+	for (const px of plan.icons) out.push({ name: '', px, set: ownIconSet(design, px) });
+	return out;
+}
+
+/* the same as one block of bytes for the preview engine (engine/assets.c) */
+export function assetBlob(design, plan) {
+	const sets = ownSets(design, plan);
+	if (!sets.length) return null;
+	const parts = sets.map((s) => ({ s, u: unb64(s.set.data) }));
+	const size = 8 + parts.reduce((a, p) => a + 56 + ((p.u.length + 3) & ~3), 0);
+	const out = new Uint8Array(size), dv = new DataView(out.buffer), enc = new TextEncoder();
+	dv.setUint32(0, 0x3141535a, true); dv.setUint32(4, parts.length, true);
+	let o = 8;
+	for (const { s, u } of parts) {
+		[u.length, s.set.count, s.px, s.set.line_h, s.set.base, s.name ? 0 : 1].forEach((v, i) => dv.setUint32(o + i * 4, v, true));
+		out.set(enc.encode(s.name).slice(0, 31), o + 24);
+		out.set(u, o + 56);
+		o += 56 + ((u.length + 3) & ~3);
+	}
+	return out;
+}
+
+/* problems of design.fonts / design.assets (for validate()) */
+export function assetProblems(d) {
+	const err = [], ids = new Set();
+	const ok = (id) => typeof id === 'string' && /^[a-z][a-z0-9_]{0,30}$/.test(id);
+	const bytes = (s) => (typeof s === 'string' && /^[A-Za-z0-9+/]*={0,2}$/.test(s) ? Math.floor(s.length * 3 / 4) - (s.match(/=+$/)?.[0].length || 0) : -1);
+	for (const f of d.assets?.fonts || []) {
+		if (!ok(f.id) || ids.has(f.id)) { err.push(`Font id "${f.id}" is not usable.`); continue; }
+		ids.add(f.id);
+		for (const [px, s] of Object.entries(f.sizes || {})) {
+			const n = bytes(s?.data);
+			let bad = !FONT_SIZES.includes(Number(px)) || Number(px) !== s?.px || !(s.count > 0 && s.count < 4096) || !(s.line_h > 0 && s.line_h < 256) || !(s.base >= 0 && s.base < 256) || n < s.count * 16;
+			if (!bad) {
+				const u = unb64(s.data), dv = new DataView(u.buffer);
+				for (let i = 0; i < s.count && !bad; i++) {
+					const q = s.count * 4 + i * 12;
+					bad = dv.getUint32(q, true) + ((u[q + 5] + 1) >> 1) * u[q + 6] > u.length - s.count * 16;
+				}
+			}
+			if (bad) err.push(`Font "${f.id}" ${px} px is damaged.`);
+		}
+	}
+	for (const i of d.assets?.icons || []) {
+		if (!ok(i.id) || ids.has('i:' + i.id)) { err.push(`Icon id "${i.id}" is not usable.`); continue; }
+		ids.add('i:' + i.id);
+		for (const [px, s] of Object.entries(i.px || {})) if (!OWN_SIZES.includes(Number(px)) || bytes(s) !== ((Number(px) + 1) >> 1) * px) err.push(`Icon "${i.id}" ${px} px is damaged.`);
+	}
+	return err;
+}

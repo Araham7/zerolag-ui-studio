@@ -4,11 +4,11 @@
 // that are hard for C (quotes, backslashes, UTF-8, comment ends).
 
 const base = (toolkit, board, w, h, color, theme, screens, name) => ({
-	format: 'zerolag-ui-studio', version: 3,
+	format: 'zerolag-ui-studio', version: 4,
 	meta: { name, created: '2026-12-27T00:00:00.000Z', modified: '2026-12-27T00:00:00.000Z', studio: '0.1.0' },
 	toolkit, board, display: { w, h, color, dpi: null, shape: { type: 'rect' } }, theme,
 	grid: { show: true, snap: true, unit: 'px', spacing: 8, style: 'lines', majorEvery: 4, color: '#78a0ff', opacity: 0.16 },
-	variables: [], screens,
+	fonts: { app: '', urdu: 'naskh', oneSize: false }, assets: { fonts: [], icons: [] }, variables: [], screens,
 });
 
 /* widgets placed row after row at their default size; a new screen when full */
@@ -16,6 +16,7 @@ function pack(tk, W, H, pad, tag) {
 	const screens = [];
 	let ws = [], x = pad, y = pad, rowH = 0;
 	for (const d of tk.widgets) {
+		if (d.fullScreen) { if (ws.length) screens.push(ws); screens.push([{ id: d.type + '_1', type: d.type, x: 0, y: 0, w: W, h: H, props: {}, hidden: false, disabled: false }]); ws = []; x = pad; y = pad; rowH = 0; continue; }
 		const w = Math.min(d.w, W - 2 * pad), h = Math.min(d.h, H - 2 * pad);
 		if (x + w > W - pad) { x = pad; y += rowH + pad; rowH = 0; }
 		if (y + h > H - pad) { screens.push(ws); ws = []; x = pad; y = pad; rowH = 0; }
@@ -27,6 +28,7 @@ function pack(tk, W, H, pad, tag) {
 }
 
 import { readFileSync } from 'node:fs';
+import { ownAssets, TEXTS } from './assets.mjs';
 import { migrate, normalize } from '../../editor/js/core/model.js';
 
 export function examples(reg) {
@@ -69,9 +71,19 @@ export function examples(reg) {
 	out.push({ name: 'full-hex-watch', design: hex });
 	/* the design an AI made through the MCP server (tools/mcp/examples/ai-fan.mjs) */
 	out.push({ name: 'full-ai-fan', design: normalize(migrate(JSON.parse(readFileSync(new URL('../../editor/examples/ai-fan.design.json', import.meta.url), 'utf8')))) });
+	/* languages, icons in texts, own font for the app and own icons */
+	const X = (id, type, x, y, w, h, props = {}) => ({ id, type, x, y, w, h, props, hidden: false, disabled: false });
+	const page = (k, i) => ({ id: 'l_' + k, name: k, widgets: [X('h' + i, 'label', 4, 4, 232, 60, { text: TEXTS[k], size: 'large' }), X('m' + i, 'marquee', 4, 70, 232, 26, { text: TEXTS[k] + ' ' + TEXTS[k] }),
+		X('b' + i, 'button', 4, 100, 180, 40, { text: ':save: ' + TEXTS[k].slice(0, 12) }), X('li' + i, 'list', 4, 146, 232, 120, { items: `:home: ${TEXTS[k].slice(0, 9)}\nPlain :fan:` })] });
+	const langs = (keys, name, fonts = {}) => { const d = base('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'light', keys.map(page), name); Object.assign(d.fonts, fonts); return { name: 'full-' + name, design: d }; };
+	out.push(langs(['deva', 'arab', 'beng', 'mix'], 'languages'), langs(['nast', 'thai', 'taml', 'latn'], 'languages2', { urdu: 'nastaliq', oneSize: true }), langs(['jpan', 'kore'], 'cjk'), langs(['deva'], 'hindi'));
+	const own = base('zerolag-ui', 'custom', 480, 320, 'rgb565', 'forest', pack(full, 480, 320, 6, 'o').slice(0, 2), 'Own font and icons');
+	own.assets = ownAssets(); own.fonts.app = 'blocks';
+	own.screens.push({ id: 'icons', name: 'Icons', widgets: [X('logo', 'icon', 4, 4, 60, 60, { symbol: 'my_logo' }), X('start', 'button', 80, 4, 200, 44, { text: ':my_logo: Go "fast" :save:' }), X('nav', 'bottomnav', 0, 270, 480, 50, { items: ':my_logo: One\n:pump: Two' }), X('bar', 'appbar', 0, 80, 480, 44, { actions: ':my_logo:\n:gear:' })] });
+	out.push({ name: 'full-own', design: own });
 	for (const th of lite.themes) out.push({ name: 'lite-' + th.key, design: base('zerolag-ui-lite', 'uno-ssd1306-128x64', 128, 64, 'mono', th.key, pack(lite, 128, 64, 1, 'p'), 'Lite ' + th.name) });
 	out.push({ name: 'lite-128x32', design: base('zerolag-ui-lite', 'nano-ssd1306-128x32', 128, 32, 'mono', 'oled_white', pack(lite, 128, 32, 1, 'q'), 'Lite 128x32') });
-	/* a small 2-screen panel that fits an Arduino Uno (all 46 lite widgets need a Mega) */
+	/* a small 2-screen panel that fits an Arduino Uno (all 51 lite widgets need a Mega) */
 	const LW = (id, type, x, y, w, h, props = {}) => ({ id, type, x, y, w, h, props, hidden: false, disabled: false });
 	out.push({ name: 'lite-panel', design: base('zerolag-ui-lite', 'uno-ssd1306-128x64', 128, 64, 'mono', 'oled_white', [
 		{ id: 'home', name: 'Home', widgets: [LW('bar_top', 'statusbar', 0, 0, 128, 10, { title: 'Pump', time: '08:30' }), LW('temp', 'bignum', 0, 14, 60, 24, { value: 23.5 }),

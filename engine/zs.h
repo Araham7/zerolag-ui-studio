@@ -4,7 +4,8 @@
  * code, so the preview has the same pixels as the board.
  *
  * Scene text: records split by 0x1E, fields of a record split by 0x1F.
- *   first record  : F|L, width, height, format (0 rgb565, 2 xrgb8888), theme id   (F = full edition)
+ *   first record  : F|L, width, height, format (0 rgb565, 2 xrgb8888), theme id, fonts to add ("icons_16,deva_14"),
+ *                   own font for the whole app or ""                              (F = full edition)
  *                   L, width, height, ink #rrggbb, top ink #rrggbb or ""          (L = lite edition)
  *   each widget   : type, x, y, w, h, flags (1 hidden, 2 disabled), key, value, key, value...
  * The scene is parsed in place (separators become 0), so strings stay valid
@@ -12,6 +13,7 @@
 #ifndef ZS_H
 #define ZS_H
 #include <stdint.h>
+#include "zl_ui.h"
 
 #define ZS_MAX_WIDGETS 256
 #define ZS_MAX_PROPS   24
@@ -25,6 +27,7 @@ typedef struct {
 typedef struct {
 	char edition;                      /* 'F' full, 'L' lite */
 	int w, h, fmt, theme;
+	const char *fonts, *app;           /* full: see fonts.c */
 	uint32_t ink, top;                 /* lite: OLED colors; top = 0xFF000000 when none */
 	int n;
 	zs_widget wd[ZS_MAX_WIDGETS];
@@ -38,6 +41,12 @@ int  zs_fixed(const zs_widget *w, const char *key, int def, int *dec);   /* "23.
 uint32_t zs_c(const zs_widget *w, const char *key, uint32_t def);        /* "#rrggbb" */
 int  zs_line(const char *s, int idx, char *out, int n);                  /* idx-th line of s, -1 if none */
 int  zs_lines(const char *s);
+
+/* fonts.c */
+void zs_fonts(const zs_scene *s);                  /* before the theme is set */
+void zs_app_font(const zs_scene *s);               /* after it */
+const zl_ui_font *zs_own_font(const char *id, const zl_ui_font *f);
+const zl_ui_font *zs_icon_font(const char *icon, int h);
 
 /* full.c: build on zerolag-ui's active screen (after zl_ui_init). */
 void zs_full_build(const zs_scene *s);

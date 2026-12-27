@@ -34,8 +34,8 @@ await bad('newDesign', { board: 'nope' }, /No board "nope"\. Boards: /);
 await T('newDesign', { name: 'Fan', board: 'esp32-ili9341-240x320' });
 assert.equal(design().display.w, 240);
 const types = await T('listWidgetTypes', {});
-assert.equal(types.widgets.length, 60);
-assert.equal((await T('listWidgetTypes', { toolkit: 'zerolag-ui-lite' })).widgets.length, 46);
+assert.equal(types.widgets.length, 76);
+assert.equal((await T('listWidgetTypes', { toolkit: 'zerolag-ui-lite' })).widgets.length, 51);
 
 /* schema errors say what to fix */
 await bad('addWidget', { type: 'slider', x: 1 }, /arguments\.y is missing/);
@@ -46,6 +46,21 @@ await bad('addWidget', { type: 'slider', x: 1, y: 2, props: { value: 'x' } }, /s
 await bad('addWidget', { type: 'slider', x: 1, y: 2, props: { colour: 1 } }, /has no setting "colour"\. Its settings: min, max, value/);
 await bad('addWidget', { type: 'button', x: 1, y: 2, props: { kind: 'big' } }, /must be one of: filled, outline/);
 await bad('nope', {}, /No command "nope"/);
+
+/* icons by name, languages with no setting */
+const icons = await T('listIcons', {});
+assert.ok(icons.groups.industry.includes('pump') && icons.own.length === 0);
+await bad('addWidget', { type: 'icon', x: 0, y: 0, props: { symbol: 'pmup' } }, /No icon "pmup"\. Use listIcons/);
+await bad('setFonts', { app: 'poppins' }, /No own font "poppins"/);
+const hi = await call('addWidget', { type: 'button', x: 8, y: 8, w: 160, props: { text: ':save: सहेजें' } });
+const fonts = await T('setFonts', { oneSize: true });
+assert.deepEqual(fonts.languages, ['Hindi, Marathi, Nepali']);
+const gen = (await call('exportCode', { target: 'c' })).files['ui_gen.c'];
+assert.match(gen, /zl_ui_font_add\(&zl_ui_font_deva_14\);/);
+assert.match(gen, /ZL_UI_ICON_SAVE " /);
+assert.ok((await call('renderPreview', {})).image.length > 500, 'the engine with Hindi draws it');
+await call('undo', {});
+await call('deleteWidget', { ids: [hi.id] });
 
 const a = await T('addWidget', { type: 'arc', x: 56, y: 60, props: { value: 30 } });
 assert.equal(a.id, 'arc_1');

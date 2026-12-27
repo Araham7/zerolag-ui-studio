@@ -10,6 +10,11 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScene } from '../editor/js/render/scene.js';
+import { engineDraw } from '../editor/js/render/wasm.js';
+import { loadRenderer } from '../editor/js/api/headless.js';
+import { fontPlan, assetBlob, SCRIPTS } from '../editor/js/core/text.js';
+import { ICONS, LITE8, LITE16 } from '../editor/js/core/icon-names.js';
+import { ownAssets, TEXTS } from './export/assets.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const out = process.argv[2];
@@ -21,25 +26,20 @@ for (const id of ['zerolag-ui', 'zerolag-ui-lite']) {
 	m.register({ registerToolkit: (t) => { toolkits[t.id] = t; } });
 }
 
-const { instance } = await WebAssembly.instantiate(readFileSync(join(root, 'editor/wasm/zerolag-ui.wasm')), {});
-const x = instance.exports;
-x._initialize?.();
-const enc = new TextEncoder();
-
-function wasmDraw(scene) {
-	const buf = new Uint8Array(x.memory.buffer, x.zs_scene_buf(), x.zs_scene_max() + 1);
-	const { written } = enc.encodeInto(scene, buf);
-	const r = x.zs_render(written);
-	assert.equal(r, 0, 'zs_render returned ' + r);
-	return new Uint8Array(x.memory.buffer, x.zs_pixels(), x.zs_width() * x.zs_height() * 4).slice();
+const render = await loadRenderer();
+async function wasmDraw(scene, design, plan) {
+	const r = await render(scene, design, plan);
+	assert.ok(r, 'the engine drew the scene');
+	return r.rgba;
 }
 
 const tmp = join(tmpdir(), 'zls-wasm-test');
 mkdirSync(tmp, { recursive: true });
-function nativeDraw(scene, name) {
+function nativeDraw(scene, name, blob) {
 	const f = join(tmp, name + '.scene'), o = join(tmp, name + '.rgba');
 	writeFileSync(f, scene);
-	execFileSync(join(root, 'build/compare'), [f, o]);
+	if (blob) writeFileSync(f + '.assets', blob);
+	execFileSync(join(root, 'build/compare'), blob ? [f, o, '-', f + '.assets'] : [f, o]);
 	return new Uint8Array(readFileSync(o));
 }
 
@@ -54,6 +54,7 @@ function pack(tk, W, H, pad) {
 	const screens = [];
 	let ws = [], x = pad, y = pad, rowH = 0;
 	for (const d of tk.widgets) {
+		if (d.fullScreen) { if (ws.length) screens.push(ws); screens.push([{ id: d.type + '_1', type: d.type, x: 0, y: 0, w: W, h: H, props: {} }]); ws = []; x = pad; y = pad; rowH = 0; continue; }
 		const w = Math.min(d.w, W - 2 * pad), h = Math.min(d.h, H - 2 * pad);
 		if (x + w > W - pad) { x = pad; y += rowH + pad; rowH = 0; }
 		if (y + h > H - pad) { screens.push(ws); ws = []; x = pad; y = pad; rowH = 0; }
@@ -64,10 +65,12 @@ function pack(tk, W, H, pad) {
 	return screens;
 }
 
+const screens0 = () => pack(toolkits['zerolag-ui'], 480, 320, 6)[0];
 let n = 0, px = 0;
-function check(name, design, widgets, tk, theme) {
-	const scene = buildScene(design, { widgets }, tk, theme);
-	const a = wasmDraw(scene), b = nativeDraw(scene, name);
+async function check(name, design, widgets, tk, theme) {
+	const scr = { widgets }, scene = buildScene(design, scr, tk, theme), plan = fontPlan(design, tk, scr);
+	const blob = plan.fonts.length || plan.icons.length ? assetBlob(design, plan) : null;
+	const a = await wasmDraw(scene, design, plan), b = nativeDraw(scene, name, blob);
 	assert.equal(a.length, b.length, name + ': size');
 	let diff = 0;
 	for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) diff++;
@@ -83,15 +86,15 @@ const full = toolkits['zerolag-ui'];
 	const used = new Set(screens.flat().map((w) => w.type));
 	assert.equal(used.size, full.widgets.length, 'all full widgets placed');
 	for (const th of full.themes) {
-		screens.forEach((ws, i) => check(`full-${th.key}-${i}`, { display: { w: W, h: H, color: 'rgb565' } }, ws, full, th));
+		for (const [i, ws] of screens.entries()) await check(`full-${th.key}-${i}`, { display: { w: W, h: H, color: 'rgb565' } }, ws, full, th);
 	}
 	/* XRGB8888 (Raspberry Pi / Linux size), dark theme */
 	const big = pack(full, 1024, 600, 10);
-	big.forEach((ws, i) => check(`full-xrgb-${i}`, { display: { w: 1024, h: 600, color: 'xrgb8888' } }, ws, full, full.themes[1]));
+	for (const [i, ws] of big.entries()) await check(`full-xrgb-${i}`, { display: { w: 1024, h: 600, color: 'xrgb8888' } }, ws, full, full.themes[1]);
 	/* hidden and disabled */
 	const ws = screens[0].map((w, i) => ({ ...w, hidden: i % 3 === 1, disabled: i % 3 === 2 }));
-	check('full-hidden-disabled', { display: { w: W, h: H, color: 'rgb565' } }, ws, full, full.themes[1]);
-	console.log('ok full edition: 60 widgets, 20 themes, RGB565 + XRGB8888');
+	await check('full-hidden-disabled', { display: { w: W, h: H, color: 'rgb565' } }, ws, full, full.themes[1]);
+	console.log('ok full edition: 76 widgets, 20 themes, RGB565 + XRGB8888');
 }
 
 /* lite: every widget on 128x64 OLED screens, 3 OLED colors, also 128x32 */
@@ -99,15 +102,38 @@ const lite = toolkits['zerolag-ui-lite'];
 {
 	const screens = pack(lite, 128, 64, 1);
 	assert.equal(new Set(screens.flat().map((w) => w.type)).size, lite.widgets.length, 'all lite widgets placed');
-	for (const th of lite.themes) screens.forEach((ws, i) => check(`lite-${th.key}-${i}`, { display: { w: 128, h: 64, color: 'mono' } }, ws, lite, th));
-	pack(lite, 128, 32, 1).forEach((ws, i) => check(`lite-128x32-${i}`, { display: { w: 128, h: 32, color: 'mono' } }, ws, lite, lite.themes[0]));
-	console.log('ok lite edition: 46 widgets, 3 OLED colors, 128x64 + 128x32');
+	for (const th of lite.themes) for (const [i, ws] of screens.entries()) await check(`lite-${th.key}-${i}`, { display: { w: 128, h: 64, color: 'mono' } }, ws, lite, th);
+	for (const [i, ws] of pack(lite, 128, 32, 1).entries()) await check(`lite-128x32-${i}`, { display: { w: 128, h: 32, color: 'mono' } }, ws, lite, lite.themes[0]);
+	console.log('ok lite edition: 51 widgets, 3 OLED colors, 128x64 + 128x32');
+}
+
+/* icons, languages, own fonts and icons */
+{
+	const D = (more = {}) => ({ display: { w: 480, h: 320, color: 'rgb565' }, ...more });
+	const ic = ICONS.map(([n], i) => ({ id: 'i' + i, type: 'icon', x: (i % 16) * 30, y: Math.floor(i / 16) * 24, w: 28, h: i % 2 ? 24 : 20, props: { symbol: n } }));
+	await check('icons', D(), ic, full, full.themes[1]);
+	for (const [k, t] of Object.entries(TEXTS)) {
+		const ws = ['small', 'normal', 'large', 'title', 'huge'].map((size, i) => ({ id: 't' + i, type: 'label', x: 6, y: 4 + i * 62, w: 468, h: 60, props: { text: t + ' 12 :home: ok', size } }));
+		const plan = fontPlan(D(), full, { widgets: ws });
+		if (SCRIPTS[k]) assert.ok(plan.scripts.includes(k), k + ' is found in its text');
+		await check('lang-' + k, D(k === 'nast' ? { fonts: { urdu: 'nastaliq' } } : {}), ws, full, full.themes[k.length % 2]);
+	}
+	const own = D({ assets: ownAssets(), fonts: { app: 'blocks' } });
+	await check('own-font', own, screens0(), full, full.themes[1]);
+	await check('own-icons', own, [{ id: 'a', type: 'icon', x: 4, y: 4, w: 60, h: 60, props: { symbol: 'my_logo' } }, { id: 'b', type: 'button', x: 80, y: 4, w: 160, h: 44, props: { text: ':my_logo: Go :save:' } }], full, full.themes[0]);
+	const l16 = LITE16.map((n, i) => ({ id: 'l' + i, type: 'icon', x: (i % 8) * 16, y: (Math.floor(i / 8) % 4) * 16, w: 16, h: 16, props: { symbol: n } }));
+	for (let i = 0; i < l16.length; i += 32) await check('lite-icons-' + i, { display: { w: 128, h: 64, color: 'mono' } }, l16.slice(i, i + 32), lite, lite.themes[0]);
+	await check('lite-icons8', { display: { w: 128, h: 64, color: 'mono' } }, [0, 1, 2, 3, 4].map((r) => ({ id: 'b' + r, type: 'iconbar', x: 0, y: r * 12, w: 128, h: 12, props: { icons: LITE8.slice(r * 10, r * 10 + 10).join('\n'), selected: r } })), lite, lite.themes[0]);
+	console.log(`ok ${ICONS.length} icons, ${LITE16.length} + ${LITE8.length} lite icons, ${Object.keys(TEXTS).length} languages in 5 sizes, own fonts and icons`);
 }
 
 /* hit test: the toolkit finds the widget under a point */
 {
 	const ws = [{ id: 'b', type: 'button', x: 20, y: 30, w: 100, h: 40, props: {} }, { id: 's', type: 'slider', x: 20, y: 100, w: 160, h: 24, props: {} }];
-	wasmDraw(buildScene({ display: { w: 240, h: 320, color: 'rgb565' } }, { widgets: ws }, full, full.themes[1]));
+	const { instance } = await WebAssembly.instantiate(readFileSync(join(root, 'editor/wasm/zerolag-ui.wasm')), {});
+	const x = instance.exports, d = { display: { w: 240, h: 320, color: 'rgb565' } };
+	x._initialize?.();
+	assert.ok(engineDraw(x, buildScene(d, { widgets: ws }, full, full.themes[1])));
 	assert.equal(x.zs_hit(50, 50), 0); assert.equal(x.zs_hit(60, 110), 1); assert.equal(x.zs_hit(5, 5), -1);
 	console.log('ok hit test');
 }

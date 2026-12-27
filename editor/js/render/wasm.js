@@ -6,6 +6,7 @@
  * when the .wasm file cannot be loaded or a screen is too big. */
 
 import { buildScene } from './scene.js';
+import { fontPlan, assetBlob } from '../core/text.js';
 import { Pen, drawUnknown } from './draw.js';
 
 export async function loadEngine(url) {
@@ -18,8 +19,36 @@ export async function loadEngine(url) {
 	return x;
 }
 
+/* Gives the engine the design's own fonts and icons. Only sends them again
+ * when they changed. x: engine exports. */
+export function sendAssets(x, design, plan) {
+	const key = plan.fonts.join() + '|' + plan.icons.join();
+	if (x === sendAssets.x && design.assets === sendAssets.a && key === sendAssets.k) return true;
+	const blob = plan.fonts.length || plan.icons.length ? assetBlob(design, plan) : null;
+	if (blob && blob.length > x.zs_assets_max()) return false;
+	if (blob) new Uint8Array(x.memory.buffer, x.zs_assets_buf(), blob.length).set(blob);
+	const ok = x.zs_assets(blob ? blob.length : 0) === 0;
+	sendAssets.x = x; sendAssets.a = design.assets; sendAssets.k = ok ? key : null;
+	return ok;
+}
+
+/* one picture with engine x: { rgba, w, h } or null (Command API, tests) */
+export function engineDraw(x, scene, design, plan) {
+	if (design && plan && !sendAssets(x, design, plan)) return null;
+	const buf = new Uint8Array(x.memory.buffer, x.zs_scene_buf(), x.zs_scene_max() + 1);
+	const { written, read } = new TextEncoder().encodeInto(scene, buf);
+	if (read < scene.length || x.zs_render(written)) return null;
+	const w = x.zs_width(), h = x.zs_height();
+	return { rgba: new Uint8Array(x.memory.buffer, x.zs_pixels(), w * h * 4).slice(), w, h };
+}
+
+export const ENGINES = ['zerolag-ui', 'zerolag-ui-world', 'zerolag-ui-cjk'];
+
 export class WasmRenderer {
-	constructor(fallback, engine) {
+	/* more(level): loads a bigger engine (1 = with script fonts, 2 = with CJK too);
+	 * ready(): called when it is there and the screen must be drawn again */
+	constructor(fallback, engine, more, ready) {
+		this.level = 0; this.more = more; this.ready = ready; this.loading = 0;
 		this.js = fallback;
 		this.x = engine;
 		this.id = 'wasm';
@@ -42,8 +71,11 @@ export class WasmRenderer {
 		if (W > x.zs_max_w() || W * H > x.zs_max_px()) return null;
 		const tk = this.toolkit(design), th = this.theme(design);
 		if (tk.mono && (W > 128 || H > 64)) return null;
+		const plan = fontPlan(design, tk, screen);
+		if (plan.level > this.level) this.grow(plan.level);
 		const scene = buildScene(design, screen, tk, th);
-		if (scene === this.last && this.off) return this.off;
+		if (scene === this.last && this.off && design.assets === this.lastAssets) return this.off;
+		sendAssets(x, design, plan);
 		const max = x.zs_scene_max();
 		const buf = new Uint8Array(x.memory.buffer, x.zs_scene_buf(), max + 1);
 		const { written, read } = this.enc.encodeInto(scene, buf);
@@ -59,7 +91,20 @@ export class WasmRenderer {
 		const px = new Uint8ClampedArray(x.memory.buffer, x.zs_pixels(), W * H * 4);
 		this.octx.putImageData(new ImageData(px, W, H), 0, 0);
 		this.last = scene;
+		this.lastAssets = design.assets;
 		return this.off;
+	}
+
+	/* a design in Hindi, Urdu, Chinese... needs the engine that has those fonts */
+	async grow(level) {
+		if (!this.more || this.loading >= level) return;
+		this.loading = level;
+		try {
+			const x = await this.more(level);
+			if (level < this.level) return;
+			this.x = x; this.level = level; this.last = '';
+			this.ready?.();
+		} catch (e) { console.warn('engine with more languages not loaded', e); }
 	}
 
 	draw(ctx, design, screen) {

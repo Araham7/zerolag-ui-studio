@@ -24,7 +24,11 @@ export class Storage {
 		const d = this.app.model.design;
 		if (!d) return;
 		try { localStorage.setItem(KEY, JSON.stringify(d)); }
-		catch (e) { console.warn('autosave failed', e); }
+		catch (e) {
+			console.warn('autosave failed', e);
+			if (!this.warned) this.app.toast('This design is too big for the browser\'s autosave. Use Save to keep it as a file.', true);
+			this.warned = true;
+		}
 	}
 
 	restore() {

@@ -13,7 +13,7 @@ const out = process.argv[2] || 'build/exports';
 rmSync(out, { recursive: true, force: true });
 const studio = await createHeadless();
 const ex = Object.fromEntries(examples(studio.reg).map((e) => [e.name, e.design]));
-/* the same 60-widget design on the ESP32-S3 board and on the Discovery board */
+/* the same 76-widget design on the ESP32-S3 board and on the Discovery board */
 const onBoard = (d, board) => { const b = studio.reg.boards.get(board); return { ...JSON.parse(JSON.stringify(d)), board, display: { w: b.w, h: b.h, color: b.color, dpi: null } }; };
 const jobs = [
 	['plain-c', 'motor', ex['full-motor']], ['plain-c', 'lite', ex['lite-panel']], ['plain-c', 'hex', ex['full-hex-watch']],
@@ -22,6 +22,7 @@ const jobs = [
 	['arduino-lite', 'mega', onBoard(ex['lite-oled_white'], 'mega-sh1106-128x64')], ['arduino-lite', 'mega-tricky', ex['lite-tricky']],
 	['esp-idf', 'esp32', ex['full-motor']], ['arduino', 'round', ex['full-round-watch']], ['esp-idf', 'ai-fan', ex['full-ai-fan']], ['esp-idf', 'esp32s3', onBoard(ex['full-dark'], 'esp32s3-st7796-320x480')],
 	['stm32', 'motor', onBoard(ex['full-motor'], 'stm32f429-disco-240x320')], ['stm32', 'all', onBoard(ex['full-dark'], 'stm32f429-disco-240x320')],
+	['arduino', 'hindi', ex['full-hindi']], ['esp-idf', 'own', onBoard(ex['full-own'], 'esp32-ili9341-240x320')], ['stm32', 'languages', onBoard(ex['full-languages2'], 'stm32f429-disco-240x320')],
 	['linux-fb', 'motor', ex['full-motor']], ['linux-fb', 'xrgb', ex['full-xrgb']],
 ];
 const list = [];

@@ -1,6 +1,6 @@
 // © 2026 Araham Abeddin. Licensed under the Apache License 2.0.
 // Checks EXPORTED code against the preview. For example designs that use every
-// widget (full: all 60 widgets in all 20 themes; lite: all 46 widgets in the 3
+// widget (full: all 76 widgets in all 20 themes; lite: all 51 widgets in the 3
 // OLED colors, 128x64 and 128x32), Studio's generator writes ui_gen.c /
 // ui_gen.h / ui_user.c, the PC's C compiler builds them with zerolag-ui's own
 // simulator ports, and every screen must have the same pixels as the
@@ -13,9 +13,10 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScene } from '../editor/js/render/scene.js';
-import { createHeadless } from '../editor/js/api/headless.js';
+import { createHeadless, loadRenderer } from '../editor/js/api/headless.js';
 import { generate } from '../editor/js/gen/generate.js';
 import { examples } from './export/examples.mjs';
+import { fontPlan } from '../editor/js/core/text.js';
 import { visibleRows } from '../editor/js/core/shape.js';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -26,16 +27,7 @@ const tmp = join(tmpdir(), 'zls-export-test');
 mkdirSync(tmp, { recursive: true });
 
 const studio = await createHeadless();
-const { instance } = await WebAssembly.instantiate(readFileSync(join(root, 'editor/wasm/zerolag-ui.wasm')), {});
-const x = instance.exports;
-x._initialize?.();
-const enc = new TextEncoder();
-function wasmDraw(scene) {
-	const buf = new Uint8Array(x.memory.buffer, x.zs_scene_buf(), x.zs_scene_max() + 1);
-	const { written } = enc.encodeInto(scene, buf);
-	assert.equal(x.zs_render(written), 0);
-	return new Uint8Array(x.memory.buffer, x.zs_pixels(), x.zs_width() * x.zs_height() * 4).slice();
-}
+const render = await loadRenderer();
 
 /* zerolag-ui (full + sim port) and lite (+ sim) built once as static libraries */
 const W = ['-std=c99', '-O1', '-w'];
@@ -47,7 +39,7 @@ function lib(name, srcs, inc) {
 	return a;
 }
 const ls = (d, re) => execFileSync('sh', ['-c', `ls ${d}`]).toString().trim().split('\n').filter((f) => re.test(f)).map((f) => join(d, f));
-const fullSrc = [...ls(join(ZL, 'src'), /^zl_ui_(core|draw|mem|shape|text|theme|unidata)\.c$|^w_.*\.c$/), ...ls(join(ZL, 'src/fonts'), /^font_.*\.c$/), join(ZL, 'ports/sim/zl_ui_sim.c')];
+const fullSrc = [...ls(join(ZL, 'src'), /^zl_ui_(core|draw|mem|shape|text|theme|thai|thai_words|unidata)\.c$|^w_.*\.c$/), ...ls(join(ZL, 'src/fonts'), /\.c$/), join(ZL, 'ports/sim/zl_ui_sim.c')];
 const liteSrc = [...ls(join(ZL, 'lite/src'), /\.c$/), join(ZL, 'lite/sim/zll_sim.c')];
 const fullInc = ['-I' + join(ZL, 'src'), '-I' + join(ZL, 'ports/sim')];
 const liteInc = ['-I' + join(ZL, 'lite/src'), '-I' + join(ZL, 'lite/sim')];
@@ -81,8 +73,10 @@ for (const ex of examples(studio.reg)) {
 	const log = execFileSync(bin, args).toString();
 	const m = /pool_max_used (\d+)/.exec(log);
 	if (m) pool[ex.name] = Number(m[1]);
-	ex.design.screens.forEach((s, i) => {
-		const a = wasmDraw(buildScene(ex.design, s, tk, theme));
+	for (const [i, s] of ex.design.screens.entries()) {
+		const pic = await render(buildScene(ex.design, s, tk, theme), ex.design, fontPlan(ex.design, tk, s));
+		assert.ok(pic, ex.name + ': the preview drew it');
+		const a = pic.rgba;
 		const b = new Uint8Array(readFileSync(join(d, `shot.${i}.rgba`)));
 		assert.equal(a.length, b.length, ex.name + ': size');
 		/* a shaped screen: compare the pixels the glass shows; rows it hides must never be sent */
@@ -100,11 +94,11 @@ for (const ex of examples(studio.reg)) {
 		if (out && diff) writeFileSync(join(out, `${ex.name}-${i}.diff.txt`), String(diff));
 		assert.equal(diff, 0, `${ex.name} screen ${s.id}: ${diff} pixels differ between the exported code and the preview`);
 		screens++; pixels += a.length / 4;
-	});
+	}
 }
 /* events: taps, drags and keys reach the ui_on_... hooks (tests/export/events_*.c is the ui_user.c) */
 {
-	const mk = (toolkit, board, w, h, color, theme, s1, s2) => ({ format: 'zerolag-ui-studio', version: 3, meta: { name: 'Events' }, toolkit, board,
+	const mk = (toolkit, board, w, h, color, theme, s1, s2) => ({ format: 'zerolag-ui-studio', version: 4, meta: { name: 'Events' }, toolkit, board,
 		display: { w, h, color, dpi: null }, theme, grid: {}, variables: [], screens: [{ id: 'main', name: 'Main', widgets: s1 }, { id: 'second', name: 'Second', widgets: s2 }] });
 	const W = (id, type, x, y, w, h, props = {}) => ({ id, type, x, y, w, h, props });
 	const full = mk('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'dark',

@@ -9,6 +9,7 @@ import { makeZip } from '../gen/zip.js';
 import { LiveLink } from '../api/live.js';
 import { browserDeflate } from '../api/png.js';
 import { buildScene } from '../render/scene.js';
+import { engineDraw } from '../render/wasm.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const kb = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 10240 ? Math.round(b / 1024) + ' KB' : (b / 1024).toFixed(1) + ' KB');
@@ -122,13 +123,10 @@ export function studioCore(app) {
 		get model() { return app.model; }, get cmds() { return app.cmds; }, get reg() { return app.reg; }, get bus() { return app.bus; },
 		get state() { return app.state; },
 		load: (d) => app.load(d),
-		render: x ? (scene) => {
-			const buf = new Uint8Array(x.memory.buffer, x.zs_scene_buf(), x.zs_scene_max() + 1);
-			const { written, read } = new TextEncoder().encodeInto(scene, buf);
-			if (read < scene.length || x.zs_render(written)) return null;
-			const w = x.zs_width(), h = x.zs_height();
-			/* the canvas keeps its own copy of the picture, so drawing here does not disturb it */
-			return { rgba: new Uint8Array(x.memory.buffer, x.zs_pixels(), w * h * 4).slice(), w, h };
+		/* the canvas keeps its own copy of the picture, so drawing here does not disturb it */
+		render: x ? async (scene, design, plan) => {
+			if (plan.level > app.wasmRenderer.level) await app.wasmRenderer.grow(plan.level);
+			return engineDraw(app.wasmRenderer.x, scene, design, plan);
 		} : null,
 		deflate: browserDeflate,
 		scene: buildScene,

@@ -4,6 +4,7 @@
  * size themselves; Studio sets only where they sit (x, y). */
 #include "zs.h"
 #include "zl_lite.h"
+#include "icons_lite.h"
 #include <string.h>
 
 static zll_screen scr;
@@ -12,18 +13,21 @@ static int n_made;
 static uint8_t vals[ZS_MAX_WIDGETS][64];       /* chart / spark values */
 static char texts[ZS_MAX_WIDGETS][96];         /* texts lite keeps a pointer to */
 
+static const uint8_t *icons[ZS_MAX_WIDGETS][10]; /* icon bar */
+static char logs[ZS_MAX_WIDGETS][21 * 8];
+
 static const uint8_t wave[16] = { 40, 52, 61, 57, 45, 38, 44, 60, 72, 69, 58, 50, 55, 67, 80, 74 };
 
 static const uint8_t *icon16(const char *n)
 {
-	if (!strcmp(n, "settings")) return zll_i16_gear;
-	if (!strcmp(n, "wifi")) return zll_i16_wifi;
-	if (!strcmp(n, "bell")) return zll_i16_bell;
-	if (!strcmp(n, "heart")) return zll_i16_heart;
-	if (!strcmp(n, "star")) return zll_i16_star;
-	if (!strcmp(n, "power")) return zll_i16_power;
-	if (!strcmp(n, "play")) return zll_i16_play;
+	if (!strcmp(n, "settings")) n = "gear";      /* the name of older designs */
+	for (unsigned i = 0; i < sizeof lite_icon16 / sizeof lite_icon16[0]; i++) if (!strcmp(lite_icon16[i].n, n)) return lite_icon16[i].p;
 	return zll_i16_home;
+}
+static const uint8_t *icon8(const char *n)
+{
+	for (unsigned i = 0; i < sizeof lite_icon8 / sizeof lite_icon8[0]; i++) if (!strcmp(lite_icon8[i].n, n)) return lite_icon8[i].p;
+	return zll_i8_home;
 }
 
 static uint8_t sym(const char *n)
@@ -93,6 +97,7 @@ static void make(const zs_widget *w, int i)
 	else if (IS("frame")) zll_frame(o, x, y, ww, hh, S("title", ""), 0);
 	else if (IS("separator")) { zll_separator(o, y); o->x = x; o->w = ww; }
 	else if (IS("icon")) zll_icon(o, x, y, icon16(S("symbol", "home")), 16, 16);
+	else if (IS("icon8")) zll_icon(o, x, y, icon8(S("symbol", "home")), 8, 8);      /* Studio's icon picker only */
 	else if (IS("icon_big")) zll_icon_big(o, x, y, icon16(S("symbol", "home")), 16, 16, u8(I("scale", 2)));
 	else if (IS("symbol")) zll_symbol(o, x, y, sym(S("symbol", "home")));
 	else if (IS("check")) zll_check(o, x, y, S("text", ""), 0, I("checked", 1), NULL);
@@ -169,6 +174,27 @@ static void make(const zs_widget *w, int i)
 	else if (IS("toast")) zll_toast(o, S("text", ""), 0, 2000);
 	else if (IS("alert")) zll_alert(o, y, S("text", ""), 0);
 	else if (IS("textinput")) { strncpy(t, S("text", ""), 32); zll_textinput(o, x, y, ww, t, 32, NULL); }
+	else if (IS("tile")) zll_tile(o, x, y, ww, icon16(S("icon", "bulb")), S("text", ""), 0, I("checked", 1), NULL);
+	else if (IS("iconbar")) {
+		const uint8_t **ic = icons[i];
+		char ln[24];
+		int n = 0;
+		while (n < 10 && zs_line(S("icons", ""), n, ln, sizeof ln) >= 0) { ic[n] = icon8(ln); n++; }
+		zll_iconbar(o, y, ic, u8(n), NULL);
+		o->val = (int16_t)I("selected", 0);
+	}
+	else if (IS("pin")) { int n = I("digits", 4); zll_pin(o, x, y, t, u8(n < 1 ? 1 : n > 9 ? 9 : n), NULL); }
+	else if (IS("tank")) zll_tank(o, x, y, ww, hh, (int16_t)I("min", 0), (int16_t)I("max", 100), (int16_t)I("value", 60));
+	else if (IS("log")) {
+		int c = ww / 6, r = hh / 8;
+		char ln[32];
+		if (c < 1) c = 1;
+		if (c > 21) c = 21;
+		if (r < 1) r = 1;
+		if (r > 8) r = 8;
+		zll_log(o, x, y, logs[i], u8(r), u8(c));
+		for (int k = 0; zs_line(S("text", ""), k, ln, sizeof ln) >= 0; k++) zll_log_add(o, ln, 0);
+	}
 	else if (IS("keypad")) { keypad_keys(t, sizeof texts[0], S("map", "")); zll_keypad(o, x, y, ww, hh, t, 0, NULL); }
 	else return;
 	o->x = x; o->y = y;                          /* popups too: placed where the design puts them */

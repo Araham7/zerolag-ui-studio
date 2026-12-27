@@ -5,19 +5,21 @@
  * (engine/lite.c). Texts go to flash (PSTR + ZLL_PGM) on AVR boards, so they
  * cost no RAM. Lite widgets size themselves; Studio sets where they sit. */
 
+import { LITE8, LITE16 } from '../core/icon-names.js';
 import { cInt, cFixed, valText } from './ir.js';
 import { cstr, ccom, genHeader } from './c.js';
 
 const enc = new TextEncoder();
 const u8 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
 const i16 = (v) => ((v | 0) << 16) >> 16;
-const ICON16 = { settings: 'zll_i16_gear', wifi: 'zll_i16_wifi', bell: 'zll_i16_bell', heart: 'zll_i16_heart', star: 'zll_i16_star', power: 'zll_i16_power', play: 'zll_i16_play' };
+const i16pic = (n) => 'zll_i16_' + (n === 'settings' ? 'gear' : LITE16.includes(n) ? n : 'home');
+const i8pic = (n) => 'zll_i8_' + (LITE8.includes(n) ? n : 'home');
 const SYM8 = { home: 'ZLL_SYM_HOME', settings: 'ZLL_SYM_GEAR', wifi: 'ZLL_SYM_WIFI', bell: 'ZLL_SYM_BELL', heart: 'ZLL_SYM_HEART', play: 'ZLL_SYM_PLAY',
 	/* not in lite's 8x8 symbols: the nearest one that is (as in the preview) */
 	star: 'ZLL_SYM_OK', power: 'ZLL_SYM_BOLT' };
 const WAVE = [40, 52, 61, 57, 45, 38, 44, 60, 72, 69, 58, 50, 55, 67, 80, 74];
 
-export const LITE_EVENTS = new Set(['button', 'check', 'toggle', 'radio', 'list', 'roller', 'tabs', 'spinbox', 'slider', 'knob', 'calendar', 'msgbox', 'textinput', 'keypad']);
+export const LITE_EVENTS = new Set(['button', 'check', 'toggle', 'radio', 'list', 'roller', 'tabs', 'spinbox', 'slider', 'knob', 'calendar', 'msgbox', 'textinput', 'keypad', 'tile', 'iconbar', 'pin']);
 
 /* engine/parse.c zs_line(): line idx, at most n-1 bytes */
 function lineBytes(s, idx, n) {
@@ -91,8 +93,8 @@ function widget(w, data) {
 	case 'button': add(`zll_button(${o}, ${x}, ${y}, ${ww}, ${T(S('text', 'OK'))}, UI_PGM, ${cb});`); break;
 	case 'frame': add(`zll_frame(${o}, ${x}, ${y}, ${ww}, ${hh}, ${T(S('title', ''))}, UI_PGM);`); break;
 	case 'separator': add(`zll_separator(${o}, ${y});`, ); add(`ui_${w.id}.x = ${x}; ui_${w.id}.w = ${ww};`); break;
-	case 'icon': add(`zll_icon(${o}, ${x}, ${y}, ${ICON16[S('symbol', 'home')] || 'zll_i16_home'}, 16, 16);`); break;
-	case 'icon_big': add(`zll_icon_big(${o}, ${x}, ${y}, ${ICON16[S('symbol', 'home')] || 'zll_i16_home'}, 16, 16, ${u8(I('scale', 2))});`); break;
+	case 'icon': add(`zll_icon(${o}, ${x}, ${y}, ${i16pic(S('symbol', 'home'))}, 16, 16);`); break;
+	case 'icon_big': add(`zll_icon_big(${o}, ${x}, ${y}, ${i16pic(S('symbol', 'home'))}, 16, 16, ${u8(I('scale', 2))});`); break;
 	case 'symbol': add(`zll_symbol(${o}, ${x}, ${y}, ${SYM8[S('symbol', 'home')] || 'ZLL_SYM_HOME'});`); break;
 	case 'check': case 'toggle': case 'radio': {
 		const on = I('checked', w.type === 'radio' ? 0 : 1) ? 'true' : 'false';
@@ -169,6 +171,28 @@ function widget(w, data) {
 		add(`zll_textinput(${o}, ${x}, ${y}, ${ww}, ui_text_${w.id}, 32, ${cb});`);
 		break;
 	}
+	case 'tile': add(`zll_tile(${o}, ${x}, ${y}, ${ww}, ${i16pic(S('icon', 'bulb'))}, ${T(S('text', ''))}, UI_PGM, ${I('checked', 1) ? 'true' : 'false'}, ${cb});`); break;
+	case 'iconbar': {
+		const ic = valText(S('icons', '')).split('\n').slice(0, 10).map((n) => i8pic(n.slice(0, 23)));
+		data.push(`static const uint8_t *const ui_data_${w.id}[] = { ${ic.join(', ')} };`);
+		add(`zll_iconbar(${o}, ${y}, ui_data_${w.id}, ${ic.length}, ${cb});`);
+		add(`ui_${w.id}.val = ${i16(I('selected', 0))};`);
+		break;
+	}
+	case 'pin': {
+		const n = Math.max(1, Math.min(9, I('digits', 4)));
+		data.push(`char ui_data_${w.id}[${n + 1}];   /* the digits the user typed */`);
+		add(`zll_pin(${o}, ${x}, ${y}, ui_data_${w.id}, ${n}, ${cb});`);
+		break;
+	}
+	case 'tank': add(`zll_tank(${o}, ${x}, ${y}, ${ww}, ${hh}, ${i16(I('min', 0))}, ${i16(I('max', 100))}, ${i16(I('value', 60))});`); break;
+	case 'log': {
+		const c = Math.max(1, Math.min(21, Math.trunc(ww / 6))), r = Math.max(1, Math.min(8, Math.trunc(hh / 8)));
+		data.push(`static char ui_data_${w.id}[${c * r}];`);
+		add(`zll_log(${o}, ${x}, ${y}, ui_data_${w.id}, ${r}, ${c});`);
+		for (let i = 0, b; (b = lineBytes(S('text', ''), i, 32)); i++) add(`zll_log_add(${o}, ${T(Uint8Array.from(b))}, UI_PGM);`);
+		break;
+	}
 	case 'keypad': add(`zll_keypad(${o}, ${x}, ${y}, ${ww}, ${hh}, ${T(keypadKeys(S('map', '')))}, UI_PGM, ${cb});`); break;
 	default: return null;
 	}
@@ -201,7 +225,8 @@ export function emitLite(ir) {
 		'enum {', ...ir.screens.map((s) => `\t${SID(s)},   /* ${s.name.replace(/\*\//g, '* /')} */`), '\tUI_SCREEN_COUNT', '};', '',
 		...ir.screens.map((s) => `extern zll_screen ui_scr_${s.id};`), '',
 		'/* widgets: read a value with ui_<name>.val, change it with zll_set_value(&ui_<name>, v) */',
-		...known.map((w) => `extern zll_obj ui_${w.id};`), '',
+		...known.map((w) => `extern zll_obj ui_${w.id};`),
+		...known.filter((w) => w.type === 'pin').map((w) => `extern char ui_data_${w.id}[];   /* the digits typed; zll_set_value(&ui_${w.id}, 0) empties it */`), '',
 		'void ui_init(void);          /* after zll_init(): builds every screen and shows the first */',
 		'void ui_show(int screen);    /* safe from callbacks */',
 		'int  ui_current(void);',
@@ -230,7 +255,7 @@ export function emitLite(ir) {
 		'#include "ui_gen.h"', '', 'void ui_user_init(void)', '{', '\t/* runs once after the first screen is shown */', '}', ''];
 	for (const w of events) {
 		const hint = w.type === 'button' && ir.screens.length > 1 ? `/* go to another screen: ui_show_${ir.screens[1].id}(); */` : `/* ui_${w.id}.val has the value */`;
-		u.push(`void ui_on_${w.id}(zll_obj *o, uint8_t ev)`, '{', '\t(void)o;', `\tif (ev == ${['button', 'msgbox', 'calendar', 'list', 'keypad'].includes(w.type) ? 'ZLL_EV_CLICK' : 'ZLL_EV_CHANGE'}) {`, `\t\t${hint}`, '\t}', '}', '');
+		u.push(`void ui_on_${w.id}(zll_obj *o, uint8_t ev)`, '{', '\t(void)o;', `\tif (ev == ${['button', 'msgbox', 'calendar', 'list', 'keypad', 'pin'].includes(w.type) ? 'ZLL_EV_CLICK' : 'ZLL_EV_CHANGE'}) {`, `\t\t${hint}`, '\t}', '}', '');
 	}
 	return { 'ui_gen.h': h, 'ui_gen.c': c, 'ui_user.c': u.join('\n') };
 }

@@ -4,9 +4,10 @@
  * up to the current version, so old designs always open. */
 
 import { GRID_DEFAULTS, normalizeGrid } from './grid.js';
+import { SHAPE_DEFAULT, normalizeShape, shapeProblems } from './shape.js';
 
 export const FORMAT = 'zerolag-ui-studio';
-export const VERSION = 2;
+export const VERSION = 3;
 export const STUDIO_VERSION = '0.1.0';
 
 const C_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
@@ -60,7 +61,7 @@ export class Model {
 	}
 }
 
-export function createDesign({ name = 'My UI', board, toolkit = 'zerolag-ui', screen = { w: 240, h: 320, color: 'rgb565' }, theme = 'dark' } = {}) {
+export function createDesign({ name = 'My UI', board, toolkit = 'zerolag-ui', screen = { w: 240, h: 320, color: 'rgb565' }, theme = 'dark', shape } = {}) {
 	const now = new Date().toISOString();
 	return {
 		format: FORMAT,
@@ -68,7 +69,7 @@ export function createDesign({ name = 'My UI', board, toolkit = 'zerolag-ui', sc
 		meta: { name, created: now, modified: now, studio: STUDIO_VERSION },
 		toolkit,
 		board: board || 'custom',
-		display: { dpi: null, ...screen },
+		display: { dpi: null, ...screen, shape: normalizeShape(shape || screen.shape || SHAPE_DEFAULT) },
 		theme,
 		grid: { ...GRID_DEFAULTS },
 		variables: [],
@@ -112,6 +113,14 @@ const migrations = {
 		d.version = 2;
 		return d;
 	},
+	/* 2 -> 3: the display gets a shape (see docs/display-shapes.md). Old
+	 * designs are rectangles, so they look the same. */
+	2(old) {
+		const d = JSON.parse(JSON.stringify(old));
+		d.display = { ...(d.display || {}), shape: { ...SHAPE_DEFAULT } };
+		d.version = 3;
+		return d;
+	},
 };
 
 function versionOf(obj) {
@@ -137,6 +146,7 @@ export function validate(d) {
 	if (d.version !== VERSION) err.push('version must be ' + VERSION + '.');
 	if (!d.display || !(d.display.w > 0) || !(d.display.h > 0)) err.push('display.w and display.h must be positive numbers.');
 	if (d.display && d.display.dpi != null && !(d.display.dpi > 0)) err.push('display.dpi must be a positive number or null.');
+	if (d.display && d.display.shape !== undefined) err.push(...shapeProblems(d.display.shape));
 	if (!Array.isArray(d.screens) || !d.screens.length) err.push('screens must be a list with at least one screen.');
 	const ids = new Set();
 	for (const s of d.screens || []) {
@@ -161,6 +171,7 @@ export function normalize(d) {
 	d.meta = { name: 'My UI', studio: STUDIO_VERSION, ...(d.meta || {}) };
 	d.grid = normalizeGrid(d.grid);
 	if (d.display && d.display.dpi === undefined) d.display.dpi = null;
+	if (d.display) d.display.shape = normalizeShape(d.display.shape);
 	d.variables = d.variables || [];
 	d.toolkit = d.toolkit || 'zerolag-ui';
 	for (const s of d.screens) {

@@ -10,7 +10,7 @@ import { PluginRegistry, API_VERSION } from './core/plugins.js';
 import { gridStep, snapTo } from './core/grid.js';
 import { CanvasRenderer } from './render/renderer.js';
 import { WasmRenderer, loadEngine } from './render/wasm.js';
-import { Storage } from './storage.js';
+import { Storage, parse } from './storage.js';
 import { CanvasView } from './ui/canvas.js';
 import { Palette } from './ui/palette.js';
 import { Layers } from './ui/layers.js';
@@ -68,6 +68,13 @@ class App {
 		let d = null;
 		const params = new URLSearchParams(location.search);
 		if (!params.has('fresh')) d = this.storage.restore();
+		/* ?example=<id> opens a design from editor/examples/ (only names
+		 * listed in examples/index.json, never another address) */
+		const ex = params.get('example');
+		if (ex) {
+			try { d = await this.openExample(ex); }
+			catch (e) { this.toast('Example not opened: ' + e.message, true); }
+		}
 		this.load(d || starter(this));
 		if (this.reg.failed.length) this.toast('Plugin not loaded: ' + this.reg.failed.map((f) => f.folder).join(', '), true);
 	}
@@ -98,6 +105,14 @@ class App {
 	previewLabel() {
 		const el = $('m-preview');
 		if (el) el.textContent = this.renderer === this.wasmRenderer ? 'Preview: board pixels (WebAssembly)' : 'Preview: quick JS drawing';
+	}
+
+	async openExample(id) {
+		const base = new URL('../examples/', import.meta.url);
+		const list = await (await fetch(new URL('index.json', base))).json();
+		const item = list.examples.find((x) => x.id === id);
+		if (!item) throw new Error('no example "' + id + '"');
+		return parse(await (await fetch(new URL(item.file, base))).text());
 	}
 
 	/* --------------------------------------------------------- state */
@@ -262,7 +277,9 @@ class App {
 		const after = {
 			board: id,
 			toolkit: tk ? tk.id : d.toolkit,
-			display: b.custom ? clone(d.display) : { w: b.w, h: b.h, color: b.color, dpi: null },
+			/* a board brings its own display shape (round panel...); Custom
+			 * screen keeps the shape you made */
+			display: b.custom ? clone(d.display) : { w: b.w, h: b.h, color: b.color, dpi: null, shape: clone(b.shape || { type: 'rect' }) },
 			theme: tk && tk.id !== d.toolkit ? tk.defaultTheme : d.theme,
 		};
 		if (after.toolkit !== d.toolkit) {
@@ -278,6 +295,7 @@ class App {
 		this.run(updateDesign(before, after, 'Board'));
 		this.canvas.render();
 		if (big.length) this.toast(big.length + ' widgets are outside the new screen. Move them in.');
+		else if (this.canvas.outside?.size) this.toast(this.canvas.outside.size + ' widgets are outside the display shape (red box). Move them in.');
 	}
 
 	syncPickers() {
@@ -299,7 +317,7 @@ class App {
 		[['cancel', 'Cancel'], ['ok', 'Create', 'primary']]);
 		if (r?.button !== 'ok') return;
 		const b = this.reg.boards.get(r.data.board), tk = this.reg.toolkits.get(b.toolkit);
-		const nd = createDesign({ name: r.data.name || 'My UI', board: b.id, toolkit: tk.id, screen: { w: b.w, h: b.h, color: b.color }, theme: tk.defaultTheme });
+		const nd = createDesign({ name: r.data.name || 'My UI', board: b.id, toolkit: tk.id, screen: { w: b.w, h: b.h, color: b.color }, theme: tk.defaultTheme, shape: b.shape });
 		if (tk.mono) nd.grid.spacing = 2; /* 128 x 64 pixels: a fine grid */
 		this.load(nd);
 		this.toast('New design: ' + (r.data.name || 'My UI'));
@@ -506,6 +524,11 @@ class App {
 			if (mod && k === '-') { e.preventDefault(); return this.canvas.setZoom(this.canvas.zoom / 1.25); }
 			if (mod && k === '0') { e.preventDefault(); this.canvas.fit = true; return this.canvas.render(); }
 			if (mod) return;
+			if (this.canvas.shapeEdit) {
+				/* drawing a custom display shape: Backspace takes the last point away */
+				if (k === 'delete' || k === 'backspace') { e.preventDefault(); return this.canvas.removePoint(); }
+				if (k === 'escape' || k === 'enter') return this.canvas.setShapeEdit(false);
+			}
 			if (k === 'delete' || k === 'backspace') { e.preventDefault(); return this.deleteSelected(); }
 			if (k === 'escape') return this.select([]);
 			if (k === 'g') return this.toggleGrid('show');

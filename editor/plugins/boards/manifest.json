@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "apiVersion": 1,
   "entry": "plugin.js",
-  "description": "Boards and screens: ESP32, RP2040, STM32, Raspberry Pi, Linux, ZeroLag OS phone, Arduino Uno / Nano / Mega.",
+  "description": "Boards and screens: ESP32 (also a 1.28\" GC9A01 round display), RP2040, STM32, Raspberry Pi, Linux, ZeroLag OS phone, Arduino Uno / Nano / Mega.",
   "license": "Apache-2.0",
   "credit": "zerolag-ui Studio, © 2026 Araham Abeddin",
   "homepage": "https://github.com/Araham7/zerolag-ui-studio",

@@ -79,6 +79,7 @@ Every plugin is a folder with a `manifest.json` and one JS module. The kinds:
 | `exporter` | turns the IR into a project for one build system | (phase 3) Arduino, ESP-IDF, STM32, PlatformIO, Linux, ZeroLag OS |
 | `tool` | an extra panel | (later) theme editor, image and font converter |
 | `importer` | reads another file format into a design | (later) |
+| `display-shape` | a display shape: turns its settings into an outline polygon; Studio dims what is outside it and warns about widgets outside (editor only for now, see [display-shapes.md](display-shapes.md)) | rectangle, rounded rectangle, circle, ellipse, regular polygon, custom (points or SVG) |
 | `grid-style` | an editor grid look: draws one SVG tile, repeated by the browser (editor only, never in the preview or exported code) | lines, dots, crosses, major + minor lines |
 
 Example `manifest.json` (this is the real one of the built-in zerolag-ui plugin):
@@ -174,7 +175,7 @@ flowchart TD
     P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7
 ```
 
-Full feature list: drag and drop, snap and grid, layers, many screens and transitions between them, the 20 zerolag-ui themes, variables and no-code events, image and font conversion to C arrays, text in many languages, live flash / RAM meter, autosave, zip export.
+Full feature list: drag and drop, snap and grid, any display shape (round, polygon, custom, SVG) with a circular layout helper, layers, many screens and transitions between them, the 20 zerolag-ui themes, variables and no-code events, image and font conversion to C arrays, text in many languages, live flash / RAM meter, autosave, zip export.
 
 ## How zerolag-ui is included
 

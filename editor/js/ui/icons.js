@@ -2,6 +2,10 @@
 /* Toolbar icons, drawn for Studio (24 x 24, stroke only). */
 
 const P = {
+	shape: '<circle cx="12" cy="12" r="8"/><path d="M3 3h18v18H3z" stroke-dasharray="2 2.5"/>',
+	multi: '<rect x="3" y="7" width="10" height="10" rx="1.5"/><rect x="11" y="3" width="10" height="10" rx="1.5"/><path d="m14 8 2 2 3-3.5"/>',
+	ring: '<circle cx="12" cy="12" r="8" stroke-dasharray="1.5 3"/><circle cx="12" cy="4" r="1.6"/><circle cx="19" cy="15" r="1.6"/><circle cx="5" cy="15" r="1.6"/>',
+	point: '<path d="M4 18 9 6l7 4 4 9z"/><circle cx="9" cy="6" r="1.8"/><circle cx="16" cy="10" r="1.8"/>',
 	new: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>',
 	open: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H7.5a2 2 0 0 0-1.9 1.4L3 19z"/><path d="M3 19l2.6-7.6A2 2 0 0 1 7.5 10H21l-2.6 7.6a2 2 0 0 1-1.9 1.4z"/>',
 	save: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',

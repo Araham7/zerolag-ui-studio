@@ -1,11 +1,15 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
 /* The canvas: shows the screen through the renderer and handles select,
  * move, resize, rubber-band select, pan and pinch zoom with one set of
- * pointer events, so mouse, touch and pen all work the same. */
+ * pointer events, so mouse, touch and pen all work the same. It also draws
+ * the display shape mask (the part a round or polygon panel does not show
+ * is dimmed), marks widgets outside the shape in red, and lets you tap the
+ * points of a custom shape. */
 
 import { icon } from './icons.js';
-import { updateWidgets } from '../core/commands.js';
+import { updateWidgets, updateDesign } from '../core/commands.js';
 import { gridBackground, snapTo } from '../core/grid.js';
+import { outlineOf, outsideWidgets, isRect, svgPath, toFraction, fromFraction } from '../core/shape.js';
 
 const $ = (id) => document.getElementById(id);
 const DIRS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -19,6 +23,9 @@ export class CanvasView {
 		this.cv = $('screen');
 		this.ctx = this.cv.getContext('2d');
 		this.ov = $('overlay');
+		this.mask = $('shape-mask');
+		this.shapeEdit = false; /* tapping the points of a custom shape */
+		this.multi = false; /* touch: each tap adds to the selection */
 		this.bar = $('stage-bar');
 		this.zoom = 1;
 		this.fit = true;
@@ -57,6 +64,7 @@ export class CanvasView {
 			<span class="sep"></span>
 			<button class="mini" id="tg-grid" title="Show grid (G)">${icon('grid')}</button>
 			<button class="mini" id="tg-snap" title="Snap to grid (S). Hold Alt while dragging for free move.">${icon('snap')}</button>
+			<button class="mini" id="tg-multi" title="Select several: each tap adds or removes a widget (like Shift + click)">${icon('multi')}</button>
 			<span class="info" id="stage-info"></span>`;
 		$('zoom-in').onclick = () => this.setZoom(this.zoom * 1.25);
 		$('zoom-out').onclick = () => this.setZoom(this.zoom / 1.25);
@@ -64,6 +72,7 @@ export class CanvasView {
 		$('tg-grid').onclick = () => this.app.toggleGrid('show');
 		$('tg-snap').onclick = () => this.app.toggleGrid('snap');
 		$('add-screen').onclick = () => this.app.addScreen();
+		$('tg-multi').onclick = () => { this.multi = !this.multi; this.updateBar(); this.app.toast(this.multi ? 'Select several: tap widgets to add or remove them' : 'Select one at a time'); };
 	}
 
 	updateBar() {
@@ -80,15 +89,17 @@ export class CanvasView {
 		$('zoomv').textContent = Math.round(this.zoom * 100) + '%';
 		$('tg-grid').setAttribute('aria-pressed', !!d.grid.show);
 		$('tg-snap').setAttribute('aria-pressed', !!d.grid.snap);
-		const b = this.app.board();
-		$('stage-info').textContent = d.display.w + ' × ' + d.display.h + (b ? ' · ' + b.name : '') + ' · ' + this.s.widgets.length + ' widgets';
+		$('tg-multi').setAttribute('aria-pressed', this.multi);
+		const b = this.app.board(), sh = isRect(d.display) ? null : this.app.reg.shapes.get(d.display.shape.type);
+		$('stage-info').textContent = d.display.w + ' × ' + d.display.h + (sh ? ' ' + sh.name.split(' (')[0].toLowerCase() : '') + (b ? ' · ' + b.name : '') + ' · ' + this.s.widgets.length + ' widgets';
 	}
 
 	/* ------------------------------------------------------------ zoom */
 
 	fitZoom() {
 		const { w, h } = this.d.display;
-		const pad = (innerWidth < 768 || innerHeight <= 520 ? 36 : 56) + 28;
+		/* while a custom shape is drawn, leave room for its bar under the screen */
+		const pad = (innerWidth < 768 || innerHeight <= 520 ? 36 : 56) + 28 + (this.shapeEdit ? 84 : 0);
 		const aw = Math.max(60, this.vp.clientWidth - pad), ah = Math.max(60, this.vp.clientHeight - pad);
 		let z = Math.min(aw / w, ah / h);
 		z = Math.min(z, this.app.toolkit().mono ? 6 : 3);
@@ -106,6 +117,7 @@ export class CanvasView {
 	render() {
 		const d = this.d;
 		if (!d) return;
+		if (this.shapeEdit && d.display.shape?.type !== 'custom') { this.shapeEdit = false; this.app.bus.emit('shape:edit', false); }
 		if (this.fit) this.zoom = this.fitZoom();
 		const { w: W, h: H } = d.display, z = this.zoom, mono = this.app.toolkit().mono;
 		this.frame.style.width = W * z + 'px';
@@ -122,8 +134,39 @@ export class CanvasView {
 		this.ctx.setTransform(k, 0, 0, k, 0, 0);
 		this.app.renderer.draw(this.ctx, d, this.s);
 		this.drawGrid();
+		this.drawMask();
 		this.drawSel();
 		this.updateBar();
+	}
+
+	/* The display shape on top of the preview (both renderers): the part
+	 * the panel does not show is dimmed, the edge is a dashed line, and
+	 * widgets that go outside get a red box (dashed = partly outside,
+	 * solid = fully outside). While a custom shape is drawn, its points
+	 * show as handles. Nothing of this goes into the preview pixels. */
+	drawMask() {
+		const d = this.d, z = this.zoom, W = d.display.w * z, H = d.display.h * z, m = this.mask;
+		m.setAttribute('width', W); m.setAttribute('height', H);
+		m.setAttribute('viewBox', `0 0 ${W} ${H}`);
+		const custom = d.display.shape?.type === 'custom';
+		if (isRect(d.display) && !this.shapeEdit) { m.innerHTML = ''; this.outside = new Map(); return; }
+		const pts = outlineOf(d.display, this.app.reg.shapes), shown = pts.length >= 3 && !(custom && (d.display.shape.points || []).length < 3);
+		this.outside = shown ? outsideWidgets(d.display, this.s, this.app.reg.shapes) : new Map();
+		let html = '';
+		if (shown) {
+			const path = svgPath(pts, z);
+			html += `<path class="dim" fill-rule="evenodd" d="M0 0H${W}V${H}H0Z${path}"/><path class="edge" d="${path}"/>`;
+		}
+		for (const w of this.s.widgets) {
+			const c = this.outside.get(w.id);
+			if (c) html += `<rect class="out ${c}" x="${w.x * z}" y="${w.y * z}" width="${w.w * z}" height="${w.h * z}"/>`;
+		}
+		if (this.shapeEdit && custom) {
+			const P = (d.display.shape.points || []).map((f) => fromFraction(f, d.display.w, d.display.h));
+			if (P.length) html += `<polyline class="pts-line" points="${P.map(([x, y]) => x * z + ',' + y * z).join(' ')}${P.length > 2 ? ' ' + P[0][0] * z + ',' + P[0][1] * z : ''}"/>`;
+			P.forEach(([x, y], i) => { html += `<circle class="pt${i === 0 ? ' first' : ''}${this.drag?.mode === 'point' && this.drag.i === i ? ' on' : ''}" cx="${x * z}" cy="${y * z}" r="${matchMedia('(pointer: coarse)').matches ? 8 : 5.5}"/>`; });
+		}
+		m.innerHTML = html;
 	}
 
 	/* The grid is a CSS background on the overlay (an SVG tile from the
@@ -151,7 +194,7 @@ export class CanvasView {
 		const lastSel = this.s.widgets.filter((w) => sel.includes(w.id)).pop()?.id;
 		let html = '';
 		for (const w of this.s.widgets) {
-			if (!sel.includes(w.id)) continue;
+			if (this.shapeEdit || !sel.includes(w.id)) continue;
 			const tagBelow = w.y * z < 22;
 			html += `<div class="sel${one ? '' : ' multi'}" style="left:${w.x * z}px;top:${w.y * z}px;width:${w.w * z}px;height:${w.h * z}px">`;
 			if (one) {
@@ -169,7 +212,13 @@ export class CanvasView {
 			}
 			html += '</div>';
 		}
-		if (!this.s.widgets.length) {
+		if (this.shapeEdit) {
+			const n = (this.d.display.shape.points || []).length;
+			html += `<div class="shape-bar" role="toolbar" aria-label="Custom display shape"><span>${n} point${n === 1 ? '' : 's'}${n < 3 ? ' · tap at least 3' : ''} · tap to add · drag to move · double-tap to remove</span>
+				<button type="button" class="btn" data-sb="undo"${n ? '' : ' disabled'}>Remove last</button>
+				<button type="button" class="btn" data-sb="clear"${n ? '' : ' disabled'}>Clear</button>
+				<button type="button" class="btn primary" data-sb="done">Done</button></div>`;
+		} else if (!this.s.widgets.length) {
 			const coarse = matchMedia('(pointer: coarse)').matches;
 			html += `<div class="empty-hint">${coarse ? 'Tap Widgets below, then tap a widget to add it' : 'Drag a widget here from the list'}</div>`;
 		}
@@ -225,6 +274,11 @@ export class CanvasView {
 		ov.addEventListener('pointerup', (e) => this.up(e));
 		ov.addEventListener('pointercancel', (e) => this.up(e, true));
 		ov.addEventListener('dblclick', (e) => {
+			if (this.shapeEdit) {
+				const i = this.pointAt(this.toDesign(e.clientX, e.clientY));
+				if (i >= 0) this.removePoint(i);
+				return;
+			}
 			const id = this.hit(this.toDesign(e.clientX, e.clientY));
 			if (id) { this.app.select([id]); this.app.bus.emit('props:focus', 'text'); }
 		});
@@ -257,6 +311,12 @@ export class CanvasView {
 				return;
 			}
 		}
+		if (e.target.closest('.shape-bar')) {
+			const b = e.target.closest('[data-sb]');
+			if (b && !b.disabled) { e.preventDefault(); e.stopPropagation(); this.shapeAction(b.dataset.sb); }
+			return;
+		}
+		if (this.shapeEdit) { this.downPoint(e); return; }
 		if (e.target.closest('.del')) {
 			e.preventDefault(); e.stopPropagation();
 			this.app.deleteSelected();
@@ -276,7 +336,7 @@ export class CanvasView {
 		const id = this.hit(p);
 		if (id) {
 			let sel = app.state.sel;
-			if (e.shiftKey || e.ctrlKey || e.metaKey) {
+			if (e.shiftKey || e.ctrlKey || e.metaKey || this.multi) {
 				sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];
 				app.select(sel);
 				if (!sel.includes(id)) return;
@@ -309,6 +369,16 @@ export class CanvasView {
 			if (this.touches.size < 2) return;
 			const [a, b] = [...this.touches.values()];
 			this.setZoom(dr.z0 * Math.hypot(a.x - b.x, a.y - b.y) / (dr.d0 || 1));
+			return;
+		}
+
+		if (dr.mode === 'point') {
+			const sh = this.d.display.shape, f = this.pointFrom(p, e);
+			if (!dr.moved && Math.hypot(p.x - dr.p0.x, p.y - dr.p0.y) * this.zoom < 3) return;
+			dr.moved = true;
+			sh.points[dr.i] = f;
+			this.drawMask();
+			this.tip(e, 'x ' + Math.round(f[0] * W) + '  y ' + Math.round(f[1] * H));
 			return;
 		}
 
@@ -358,6 +428,7 @@ export class CanvasView {
 			this.tip(e, w.w + ' × ' + w.h);
 		}
 		this.app.renderer.draw(this.ctx, this.d, this.s);
+		this.drawMask();
 		this.drawSel();
 		this.app.bus.emit('widget:live', dr.mode);
 	}
@@ -369,6 +440,13 @@ export class CanvasView {
 		if (dr.mode === 'pinch') { if (this.touches.size < 2) this.drag = null; return; }
 		this.drag = null;
 		this.tip(e, '');
+		if (dr.mode === 'point') {
+			if (!dr.moved) return this.drawMask();
+			const after = JSON.parse(JSON.stringify(this.d.display.shape));
+			if (cancel) { this.d.display.shape = dr.before; return this.render(); }
+			this.app.cmds.push(updateDesign({ 'display.shape': dr.before }, { 'display.shape': after }, 'Move shape point'));
+			return;
+		}
 		if (dr.mode === 'pan') { if (!dr.moved) this.app.select([]); return; }
 		if (dr.mode === 'marquee') { this.drawSel(); this.app.select(this.app.state.sel); return; }
 		if (!dr.moved) return;
@@ -396,9 +474,91 @@ export class CanvasView {
 	cancelDrag() {
 		const dr = this.drag;
 		if (!dr) return;
+		if (dr.mode === 'point') this.d.display.shape = dr.before;
 		if (dr.mode === 'move') for (const [id, o] of dr.orig) Object.assign(this.app.widget(id), o);
 		if (dr.mode === 'resize') Object.assign(this.app.widget(dr.id), dr.o);
 		this.drag = null;
 		this.render();
+	}
+
+	/* ------------------------------------------- custom display shape
+	 * Points are fractions of the screen (see docs/display-shapes.md).
+	 * Each add, move or remove is one undo step. */
+
+	setShapeEdit(on) {
+		const sh = this.d?.display.shape;
+		on = !!on && sh?.type === 'custom';
+		if (on === this.shapeEdit) return;
+		this.shapeEdit = on;
+		if (on) this.app.select([]);
+		this.app.bus.emit('shape:edit', on);
+		this.fit = true;
+		if (!on && (sh?.points || []).length < 3 && sh?.type === 'custom') this.app.toast('A custom shape needs at least 3 points; until then the whole screen counts', true);
+		this.render();
+	}
+
+	shapeAction(a) {
+		if (a === 'done') return this.setShapeEdit(false);
+		if (a === 'undo') return this.removePoint();
+		if (a === 'clear') return this.setPoints([], 'Clear shape points');
+	}
+
+	setPoints(points, label) {
+		const before = JSON.parse(JSON.stringify(this.d.display.shape));
+		const after = { ...before, points };
+		this.app.run(updateDesign({ 'display.shape': before }, { 'display.shape': after }, label));
+	}
+
+	removePoint(i) {
+		const pts = [...(this.d.display.shape.points || [])];
+		if (!pts.length) return;
+		pts.splice(i ?? pts.length - 1, 1);
+		this.setPoints(pts, 'Remove shape point');
+	}
+
+	/* the snapped point under p as a fraction, kept on the screen */
+	pointFrom(p, e) {
+		const { w: W, h: H } = this.d.display;
+		const x = Math.max(0, Math.min(W, this.snap(p.x, e))), y = Math.max(0, Math.min(H, this.snap(p.y, e)));
+		return toFraction(x, y, W, H);
+	}
+
+	/* index of the point handle under p, or -1 */
+	pointAt(p) {
+		const { w: W, h: H } = this.d.display, r = (matchMedia('(pointer: coarse)').matches ? 16 : 9) / this.zoom;
+		const pts = (this.d.display.shape.points || []).map((f) => fromFraction(f, W, H));
+		let best = -1, bd = r;
+		pts.forEach(([x, y], i) => { const dd = Math.hypot(x - p.x, y - p.y); if (dd <= bd) { bd = dd; best = i; } });
+		return best;
+	}
+
+	downPoint(e) {
+		const p = this.toDesign(e.clientX, e.clientY), sh = this.d.display.shape;
+		const { w: W, h: H } = this.d.display;
+		this.ov.setPointerCapture(e.pointerId);
+		e.preventDefault();
+		const i = this.pointAt(p);
+		if (i >= 0) {
+			this.drag = { mode: 'point', i, p0: p, before: JSON.parse(JSON.stringify(sh)), moved: false };
+			this.drawMask();
+			return;
+		}
+		/* a tap near an edge puts the new point into that edge, anywhere
+		 * else it is added after the last point */
+		const pts = (sh.points || []).map((f) => fromFraction(f, W, H));
+		let at = pts.length;
+		if (pts.length >= 3) {
+			let bd = (matchMedia('(pointer: coarse)').matches ? 14 : 8) / this.zoom;
+			for (let k = 0; k < pts.length; k++) {
+				const [ax, ay] = pts[k], [bx, by] = pts[(k + 1) % pts.length];
+				const L = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+				const t = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / L));
+				const dd = Math.hypot(ax + t * (bx - ax) - p.x, ay + t * (by - ay) - p.y);
+				if (dd < bd) { bd = dd; at = k + 1; }
+			}
+		}
+		const next = [...(sh.points || [])];
+		next.splice(at, 0, this.pointFrom(p, e));
+		this.setPoints(next, 'Add shape point');
 	}
 }

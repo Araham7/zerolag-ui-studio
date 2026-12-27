@@ -1,0 +1,13 @@
+{
+  "id": "display-shapes",
+  "name": "Built-in display shapes",
+  "kind": "display-shape",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "entry": "plugin.js",
+  "description": "Display shapes: rectangle, rounded rectangle, circle, ellipse, regular polygon (3 to 12 sides) and custom (points you tap, or an SVG file). The framebuffer stays a rectangle; the shape marks which pixels the panel shows.",
+  "license": "Apache-2.0",
+  "credit": "zerolag-ui Studio, © 2026 Araham Abeddin",
+  "homepage": "https://github.com/Araham7/zerolag-ui-studio",
+  "copyright": "© 2026 Araham Abeddin. Licensed under the Apache License 2.0."
+}

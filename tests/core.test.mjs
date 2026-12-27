@@ -7,6 +7,9 @@ import { Model, createDesign, migrate, validate, normalize, isCName, VERSION } f
 import * as C from '../editor/js/core/commands.js';
 import * as G from '../editor/js/core/grid.js';
 import { register as registerGridStyles } from '../editor/plugins/grid-styles/plugin.js';
+import * as S from '../editor/js/core/shape.js';
+import { register as registerShapes } from '../editor/plugins/display-shapes/plugin.js';
+import { register as registerBoards } from '../editor/plugins/boards/plugin.js';
 
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok', n, name); };
@@ -173,6 +176,99 @@ test('grid styles plugin: every style makes a tile in the grid colour', () => {
 	/* zoomed far out: lines 1 px apart on screen are thinned out to >= 5 px */
 	assert.equal(G.gridBackground(g, 1, 1, styles.get('lines')).size, '8px 8px');
 	assert.doesNotMatch(G.gridBackground(g, 1, 0.5, styles.get('major-minor')).svg, /<rect x="0.5/);
+});
+
+/* ------------------------------------------------------ display shapes */
+const shapes = new Map();
+registerShapes({ registerShape: (s) => shapes.set(s.id, { params: [], ...s }) });
+const disp = (shape, w = 240, h = 240) => ({ w, h, shape });
+
+test('display shapes plugin: every type makes a closed outline', () => {
+	assert.deepEqual([...shapes.keys()], ['rect', 'rounded', 'circle', 'ellipse', 'polygon', 'custom']);
+	for (const id of ['rect', 'rounded', 'circle', 'ellipse', 'polygon']) {
+		const pts = S.outlineOf(disp({ type: id }), shapes);
+		assert.ok(pts.length >= 3, id);
+		for (const [x, y] of pts) assert.ok(x >= -1e-9 && x <= 240 + 1e-9 && y >= -1e-9 && y <= 240 + 1e-9, id + ' stays on the screen');
+	}
+	assert.equal(S.outlineOf(disp({ type: 'polygon', sides: 5 }), shapes).length, 5);
+	assert.equal(S.outlineOf(disp({ type: 'polygon', sides: 99 }), shapes).length, 12, 'at most 12 sides');
+	/* rotation 0 = a corner straight up */
+	const [top] = S.outlineOf(disp({ type: 'polygon', sides: 6, rotation: 0 }), shapes);
+	assert.ok(Math.abs(top[0] - 120) < 1e-9 && Math.abs(top[1]) < 1e-9);
+	/* unknown type or a custom shape with 2 points = the whole rectangle */
+	assert.equal(S.outlineOf(disp({ type: 'star' }), shapes).length, 4);
+	assert.equal(S.outlineOf(disp({ type: 'custom', points: [[0, 0], [1, 1]] }), shapes).length, 4);
+});
+
+test('inside / outside a round display', () => {
+	const pts = S.outlineOf(disp({ type: 'circle' }), shapes);
+	assert.equal(S.classify(pts, { x: 100, y: 100, w: 40, h: 40 }), 'in');
+	assert.equal(S.classify(pts, { x: 0, y: 0, w: 30, h: 30 }), 'out', 'top-left corner of a round panel is hidden');
+	assert.equal(S.classify(pts, { x: 0, y: 100, w: 60, h: 40 }), 'partial');
+	assert.equal(S.classify(pts, { x: 0, y: 0, w: 240, h: 240 }), 'partial', 'a box around the whole circle');
+	/* a concave custom shape (an L): the notch is outside */
+	const L = S.outlineOf(disp({ type: 'custom', points: [[0, 0], [0.5, 0], [0.5, 0.5], [1, 0.5], [1, 1], [0, 1]] }), shapes);
+	assert.equal(S.classify(L, { x: 10, y: 10, w: 20, h: 20 }), 'in');
+	assert.equal(S.classify(L, { x: 180, y: 20, w: 20, h: 20 }), 'out');
+	assert.equal(S.classify(L, { x: 100, y: 100, w: 60, h: 60 }), 'partial');
+	const d = createDesign({ screen: { w: 240, h: 240, color: 'rgb565' }, shape: { type: 'circle' } });
+	d.screens[0].widgets = [btn('a'), { ...btn('b'), x: 110, y: 110 }];
+	assert.deepEqual([...S.outsideWidgets(d.display, d.screens[0], shapes)], [['a', 'out']]);
+	assert.equal(S.outsideWidgets(createDesign().display, d.screens[0], shapes).size, 0, 'a rectangle warns about nothing');
+});
+
+test('circular layout: 4 widgets on a full ring, 3 on an arc', () => {
+	const ws = ['a', 'b', 'c', 'd'].map((id) => ({ id, w: 20, h: 20 }));
+	const ring = S.arrangeOnCircle(ws, { cx: 120, cy: 120, r: 100 });
+	assert.deepEqual(ring.map((p) => [p.x, p.y]), [[110, 10], [210, 110], [110, 210], [10, 110]], '12, 3, 6 and 9 o\'clock');
+	const arc = S.arrangeOnCircle(ws.slice(0, 3), { cx: 120, cy: 120, r: 100, start: -90, span: 180 });
+	assert.deepEqual(arc.map((p) => [p.x, p.y]), [[10, 110], [110, 10], [210, 110]], 'first and last on the ends of the arc');
+	assert.deepEqual(S.arrangeOnCircle([], { cx: 0, cy: 0, r: 1 }), []);
+});
+
+test('custom points: fractions, fit and simplify', () => {
+	assert.deepEqual(S.toFraction(60, 120, 240, 240), [0.25, 0.5]);
+	assert.deepEqual(S.fromFraction([0.25, 0.5], 480, 480), [120, 240]);
+	/* a 10 x 10 square fitted into 240 x 120 keeps its aspect and is centred */
+	const f = S.fitPoints([[0, 0], [10, 0], [10, 10], [0, 10]], 240, 120);
+	assert.deepEqual(f, [[0.25, 0], [0.75, 0], [0.75, 1], [0.25, 1]]);
+	assert.equal(S.simplify([[0, 0], [0, 0.1], [5, 0], [5, 5], [0, 0.2]], 0.5).length, 3);
+	assert.equal(S.simplify(Array.from({ length: 2000 }, (_, i) => [i, i % 7]), 0.5, 100).length, 100);
+	assert.deepEqual(S.shapeProblems({ type: 'custom', points: [[0, 0], [5, 0]] }).length, 1);
+	assert.deepEqual(S.shapeProblems({ type: 'circle' }), []);
+	/* a 360-point circle of radius 100 needs far fewer points within 0.5 px */
+	const ring = Array.from({ length: 360 }, (_, i) => [100 * Math.cos(i * Math.PI / 180), 100 * Math.sin(i * Math.PI / 180)]);
+	const few = S.simplifyClosed(ring, 0.5, 128);
+	assert.ok(few.length > 12 && few.length < 80, 'got ' + few.length);
+	assert.ok(S.simplifyClosed(ring, 0.01, 20).length <= 20, 'max is kept');
+	/* corners of a square with many points on each side: 4 points left */
+	const sq = [];
+	for (let i = 0; i < 10; i++) sq.push([i, 0]); for (let i = 0; i < 10; i++) sq.push([10, i]);
+	for (let i = 10; i > 0; i--) sq.push([i, 10]); for (let i = 10; i > 0; i--) sq.push([0, i]);
+	assert.equal(S.simplifyClosed(sq, 0.1).length, 4);
+});
+
+test('migrate a version 2 design: the display becomes a rectangle shape', () => {
+	const v2 = JSON.parse(JSON.stringify(createDesign()));
+	v2.version = 2; delete v2.display.shape;
+	const d = normalize(migrate(v2));
+	assert.equal(d.version, VERSION);
+	assert.deepEqual(d.display.shape, { type: 'rect' });
+	assert.deepEqual(validate(d), []);
+	assert.ok(!('shape' in v2.display), 'the old object is not changed');
+});
+
+test('round board preset brings a circle shape; shape change undoes', () => {
+	const boards = new Map();
+	registerBoards({ registerBoard: (b) => boards.set(b.id, b) });
+	const b = boards.get('esp32-gc9a01-240x240-round');
+	assert.ok(b && b.w === 240 && b.h === 240 && b.shape.type === 'circle');
+	const { m, cb } = fresh();
+	const before = m.design.display.shape;
+	cb.run(C.updateDesign({ 'display.shape': before }, { 'display.shape': { type: 'polygon', sides: 8, rotation: 22.5 } }, 'Display shape'));
+	assert.equal(m.design.display.shape.sides, 8);
+	cb.undo(); assert.deepEqual(m.design.display.shape, { type: 'rect' });
+	cb.redo(); assert.equal(m.design.display.shape.type, 'polygon');
 });
 
 console.log(n + ' tests passed');

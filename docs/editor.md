@@ -61,7 +61,7 @@ flowchart LR
 |---|---|---|
 | Add a widget | drag it from the list onto the screen, or click it (it goes in the middle) | tap it (it goes in the middle and the sheet closes), or press it a moment and drag |
 | Select | click | tap |
-| Select more | Shift or Ctrl + click, or drag a box on an empty spot | one at a time for now (selecting several by touch comes later) |
+| Select more | Shift or Ctrl + click, or drag a box on an empty spot | turn on **Select several** in the bar above the screen, then tap each widget |
 | Move | drag; arrow keys move 1 px, Shift + arrow one grid step (rounded to whole pixels) | drag |
 | Resize | drag one of the 8 handles | drag a handle (bigger on touch screens) |
 | Free move (no snap) | hold Alt while dragging | turn snap off in the bar |
@@ -72,6 +72,9 @@ flowchart LR
 | Zoom | Ctrl + / Ctrl -, Ctrl + wheel, Ctrl 0 = fit | pinch with two fingers; the fit button |
 | Pan | scroll | drag on an empty spot |
 | Grid / snap | G / S, or the two buttons in the bar | the two buttons in the bar |
+| Display shape | Properties with nothing selected → Display shape | Properties tab with nothing selected → Display shape |
+| Custom shape points | Edit points, then click to add, drag to move, double-click to remove; Backspace = remove last, Enter / Esc = done | Edit points, then tap, drag, double-tap; the bar under the screen has Remove last, Clear, Done |
+| Arrange on a circle | select 2 or more → Properties → Arrange on a circle | Select several, tap the widgets → Properties tab → Arrange on a circle |
 | Grid unit, spacing, style, colour | Properties with nothing selected → Grid | Properties tab with nothing selected → Grid |
 | Edit text | double-click a widget, or type in Properties | Properties tab |
 | Save / open | Ctrl S / Ctrl O | ⋯ menu |
@@ -81,7 +84,7 @@ Other things:
 - **Screens:** add, copy, rename (Properties with nothing selected), switch with the pills above the canvas, delete from the layers panel. Every change is one undo step.
 - **Layers:** top of the list = drawn last = on top. Hide a widget with the eye, move it with Up / Down or "To front".
 - **Properties:** C name (checked: letters, digits, `_`, unique, not a C keyword), X, Y, W, H, the widget's own settings (text, min, max, value, items, kind, color...), hidden and disabled. Several widgets selected: align left, centers, right, top, middles, bottom.
-- **Board:** 11 boards. Arduino Uno, Nano and Mega switch to zerolag-ui lite (46 widgets, 1-bit OLED look, pixel exact size); Studio says first which widget types the lite edition does not have. "Custom screen" lets you type any size.
+- **Board:** 12 boards, one of them round (ESP32 + GC9A01 1.28", 240 x 240, brings a circle shape). Arduino Uno, Nano and Mega switch to zerolag-ui lite (46 widgets, 1-bit OLED look, pixel exact size); Studio says first which widget types the lite edition does not have. "Custom screen" lets you type any size.
 - **Themes:** the 20 zerolag-ui themes with their real colors, or the 3 OLED colors for lite.
 - **Preview:** the canvas is drawn by the real zerolag-ui in WebAssembly, with the board's own pixels ([wasm-preview.md](wasm-preview.md)). ⋯ menu → Preview switches to the quick JS drawing and back; `editor/?renderer=js` opens with the JS drawing. If the engine can't load, the JS drawing is used.
 - **Grid:** Properties with nothing selected → Grid. It is only a help for placing widgets: it is never drawn into the WebAssembly preview or the exported code, and every change is one undo step.
@@ -99,6 +102,15 @@ Other things:
 
   Grid settings on a phone: <br><img src="screens/grid-phone-properties.png" width="200">
 
+- **Display shape:** Properties with nothing selected → Display shape: rectangle, rounded rectangle (corner radius), circle, ellipse, regular polygon (sides 3 to 12, rotation), or custom (tap points with **Edit points**, or **Import SVG** by pasting the code or choosing a file). The part the panel does not show is dimmed on the canvas; a widget partly outside gets a dashed red box, fully outside a solid one, a ⚠ in layers and a warning in Properties. Every change is one undo step. Full guide: [display-shapes.md](display-shapes.md).
+
+  | Round watch | Custom shape from an SVG | Drawing points (phone) |
+  |---|---|---|
+  | <img src="screens/shape-laptop-circle-watch.png" width="260"> | <img src="screens/shape-laptop-svg-warning.png" width="260"> | <img src="screens/shape-phone-custom-edit.png" width="130"> |
+
+- **Arrange on a circle:** with two or more widgets selected, Properties has centre, radius, start angle (0 = 12 o'clock, clockwise) and span (360 = full ring, less = arc). One undo step. See [display-shapes.md](display-shapes.md#circular-layout-helper).
+- **Select several (touch):** the button next to Snap in the bar above the screen; while it is on, each tap on a widget (on the canvas or in layers) adds or removes it.
+- **Examples:** `editor/?example=round-watch` opens the round watch example from `editor/examples/`.
 - **Editor theme:** light, dark or the same as the device (⋯ menu).
 - **Autosave:** the design is saved in the browser while you work and comes back when you open Studio again. Open `editor/?fresh` to start with the example design instead.
 - **About:** shows each plugin with its license and credit.
@@ -114,6 +126,8 @@ Other things:
 | `editor/js/core/commands.js` | command bus (undo / redo) and the commands |
 | `editor/js/core/events.js` | event bus |
 | `editor/js/core/plugins.js` | plugin loader |
+| `editor/js/core/shape.js` | display shapes: outline, inside test, widget check, circular layout, SVG point fitting and simplifying |
+| `editor/js/ui/svg-import.js` | SVG import for a custom display shape (geometry only, nothing in the file is run) |
 | `editor/js/core/grid.js` | grid units, dpi, spacing, snap, and the grid picture (one SVG tile used as a CSS background) |
 | `editor/js/render/wasm.js` | the WebAssembly renderer: real zerolag-ui pixels, falls back to the JS renderer |
 | `editor/js/render/scene.js` | turns a screen into the small scene text that the engine reads |
@@ -123,7 +137,8 @@ Other things:
 | `editor/js/ui/canvas.js` | canvas: select, move, resize, box select, pan, pinch zoom |
 | `editor/js/ui/palette.js`, `layers.js`, `props.js` | the three panels |
 | `editor/js/storage.js` | save, open, autosave |
-| `editor/plugins/` | built-in plugins: `zerolag-ui`, `zerolag-ui-lite`, `boards`, `grid-styles` (each with `manifest.json`) |
+| `editor/plugins/` | built-in plugins: `zerolag-ui`, `zerolag-ui-lite`, `boards`, `grid-styles`, `display-shapes` (each with `manifest.json`) |
+| `editor/examples/` | example designs, listed in `index.json`, opened with `?example=<id>` |
 | `tests/core.test.mjs` | tests for the model and undo / redo (`node tests/core.test.mjs`) |
 | `tests/wasm.test.mjs` | WebAssembly engine vs zerolag-ui's own simulator, pixel for pixel |
 | `tools/devices.html` | shows the editor at phone, tablet, laptop and PC size in one window |
@@ -146,6 +161,10 @@ export function register(api) {
 ```
 
 Add `major: true` to get `o.major` (lines per major line) and `o.minor` (false when minor lines would be too close). The built-in styles are in `editor/plugins/grid-styles/plugin.js`.
+
+## Add a display shape type
+
+See [display-shapes.md](display-shapes.md#add-a-shape-type): a plugin calls `registerShape({ id, name, params, outline })`, and `outline` returns the shape as a polygon in screen pixels.
 
 ## Not yet (next phases)
 

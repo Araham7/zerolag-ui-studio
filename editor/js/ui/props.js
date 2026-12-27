@@ -8,6 +8,8 @@ import { icon } from './icons.js';
 import { updateWidgets, updateScreen, updateDesign } from '../core/commands.js';
 import { isCName } from '../core/model.js';
 import { UNITS, GRID_DEFAULTS, clampSpacing, convertSpacing, dpiOf, gridStep } from '../core/grid.js';
+import { outlineOf, classify, isRect, withDefaults, simplifyClosed, toFraction, shapeCenter, arrangeOnCircle } from '../core/shape.js';
+import { svgToPoints } from './svg-import.js';
 
 /* spacing in pixels before the 1 px floor */
 const toPxRaw = (g, d, b) => (g.unit === 'px' ? g.spacing : g.spacing * dpiOf(d, b) / (g.unit === 'mm' ? 25.4 : 1));
@@ -17,7 +19,7 @@ export class Props {
 	constructor(app) {
 		this.app = app;
 		this.el = document.getElementById('props');
-		for (const ev of ['design:loaded', 'design:changed', 'screen:changed', 'selection:changed']) app.bus.on(ev, () => this.render());
+		for (const ev of ['design:loaded', 'design:changed', 'screen:changed', 'selection:changed', 'shape:edit']) app.bus.on(ev, () => this.render());
 		/* during a drag only the numbers change: update them, do not rebuild */
 		app.bus.on('widget:live', () => this.liveNumbers());
 		app.bus.on('props:focus', (key) => {
@@ -44,6 +46,19 @@ export class Props {
 			const f = this.el.querySelector(`[data-key="${k}"]`);
 			if (f && document.activeElement !== f) f.value = sel[0][k];
 		}
+		const box = this.el.querySelector('#shape-warn');
+		if (box) box.outerHTML = this.shapeWarning(sel[0]);
+	}
+
+	/* red note when a widget goes outside a round / polygon display */
+	shapeWarning(w) {
+		const d = this.app.model.design;
+		if (isRect(d.display) || w.hidden) return '<div id="shape-warn" hidden></div>';
+		const pts = outlineOf(d.display, this.app.reg.shapes);
+		const c = pts.length >= 3 && !(d.display.shape.type === 'custom' && (d.display.shape.points || []).length < 3) ? classify(pts, w) : 'in';
+		if (c === 'in') return '<div id="shape-warn" hidden></div>';
+		const name = (this.app.reg.shapes.get(d.display.shape.type)?.name || 'shaped').split(' (')[0].toLowerCase();
+		return `<div class="shape-warn" id="shape-warn">⚠ ${c === 'out' ? 'This widget is fully outside' : 'Part of this widget is outside'} the ${esc(name)} display. ${c === 'out' ? 'It will not show on the board.' : 'The cut part will not show on the board.'} Move it in or make it smaller.</div>`;
 	}
 
 	/* ------------------------------------------------------- one widget */
@@ -55,6 +70,7 @@ export class Props {
 		if (!def) html += `<p class="hint">This widget type is not in ${esc(app.toolkit().name)}. Pick another board or delete it.</p>`;
 		html += `<div class="f"><span>C name</span><input type="text" data-key="id" value="${esc(w.id)}" spellcheck="false" autocomplete="off"></div><div class="err" id="id-err" hidden></div>`;
 		html += '<div class="xywh">' + ['x', 'y', 'w', 'h'].map((k) => `<label>${k.toUpperCase()}<input type="number" inputmode="numeric" data-key="${k}" value="${w[k]}"></label>`).join('') + '</div>';
+		html += this.shapeWarning(w);
 		if (def?.props?.length) {
 			html += '<h3>Settings</h3>';
 			for (const p of def.props) html += this.field(p, val(p));
@@ -167,7 +183,9 @@ export class Props {
 				<button class="btn" data-act="dup">${icon('copy')} Duplicate</button>
 				<button class="btn danger" data-act="del">${icon('trash')} Delete</button>
 			</div>
-			<p class="hint">Shift + click (or Ctrl + click) adds or removes a widget. Drag on an empty spot to select with a box.</p>`;
+			${this.circleForm(list)}
+			<p class="hint">Shift + click (or Ctrl + click) adds or removes a widget. Drag on an empty spot to select with a box. On a touch screen, turn on "Select several" in the bar above the screen.</p>`;
+		this.bindCircle(list);
 		for (const b of this.el.querySelectorAll('[data-al]')) b.onclick = () => app.align(b.dataset.al);
 		this.el.querySelector('[data-act="dup"]').onclick = () => app.duplicate();
 		this.el.querySelector('[data-act="del"]').onclick = () => app.deleteSelected();
@@ -263,10 +281,12 @@ export class Props {
 				<label>Height (px)<input type="number" data-d="display.h" value="${d.display.h}" min="8" max="4096"${custom ? '' : ' readonly'}></label>
 			</div>
 			${custom ? '' : '<p class="hint">Pick "Custom screen" to type your own size.</p>'}
+			${this.shapeForm()}
 			<div class="f"><span>Theme</span><select data-d="theme">${tk.themes.map((t) => `<option value="${t.key}"${t.key === d.theme ? ' selected' : ''}>${t.id}: ${esc(t.name)}</option>`).join('')}</select></div>
 			${this.gridForm()}
 			<p class="hint">Select a widget on the screen to edit it.</p>`;
 		this.bindGrid();
+		this.bindShape();
 
 		for (const f of this.el.querySelectorAll('[data-d]')) {
 			const key = f.dataset.d;
@@ -303,5 +323,131 @@ export class Props {
 				if (v && v !== s.name) app.run(updateScreen(s.id, { name: s.name }, { name: v }, 'Rename screen'));
 			};
 		}
+	}
+
+	/* -------------------------------------------------- display shape
+	 * The framebuffer stays W x H; the shape says which pixels the panel
+	 * shows (docs/display-shapes.md). Saved in display.shape. */
+
+	shapeForm() {
+		const app = this.app, d = app.model.design, sh = d.display.shape || { type: 'rect' };
+		const types = [...app.reg.shapes.values()], def = app.reg.shapes.get(sh.type);
+		const s = withDefaults(sh, def), editing = app.canvas.shapeEdit, n = (sh.points || []).length;
+		const opt = (t) => `<option value="${t.id}"${t.id === sh.type ? ' selected' : ''}>${esc(t.name)}</option>`;
+		let html = `<h3>Display shape</h3>
+			<div class="f"><span>Shape</span><select data-sh="type">${(types.length ? types : [{ id: 'rect', name: 'Rectangle' }]).map(opt).join('')}</select></div>`;
+		for (const p of def?.params || []) {
+			html += `<div class="f"><span>${esc(p.label)}</span><div class="unit-in"><input type="number" data-shp="${p.key}" value="${s[p.key]}" min="${p.min}" max="${p.max}" step="${p.step}"><em>${esc(p.unit || '')}</em></div></div>`;
+		}
+		if (def?.custom) {
+			html += `<p class="hint">${n} point${n === 1 ? '' : 's'}${n < 3 ? ': tap at least 3 on the screen' : ''}. Points are kept as parts of the screen size, so the shape stays the same when the size changes.</p>
+				<div class="row-btns">
+					<button class="btn${editing ? ' primary' : ''}" type="button" data-act="sh-edit">${icon('point')} ${editing ? 'Done' : 'Edit points'}</button>
+					<button class="btn" type="button" data-act="sh-svg">${icon('open')} Import SVG</button>
+					<button class="btn" type="button" data-act="sh-clear"${n ? '' : ' disabled'}>Clear</button>
+				</div>`;
+		}
+		if (sh.type !== 'rect') {
+			const outs = app.canvas.outside?.size || 0;
+			html += `<p class="hint">The framebuffer is still ${d.display.w} × ${d.display.h} pixels; the dimmed part is what the panel does not show. Exported code is the same as for a rectangle for now.</p>`;
+			if (outs) html += `<div class="shape-warn">⚠ ${outs} widget${outs === 1 ? ' is' : 's are'} outside the shape on this screen (red box).</div>`;
+		}
+		return html;
+	}
+
+	bindShape() {
+		const app = this.app, d = app.model.design, sh = d.display.shape || { type: 'rect' };
+		const put = (after, label) => {
+			if (JSON.stringify(sh) === JSON.stringify(after)) return;
+			app.run(updateDesign({ 'display.shape': sh }, { 'display.shape': after }, label));
+			const n = app.canvas.outside?.size || 0;
+			if (n) app.toast(n + ' widget' + (n === 1 ? ' is' : 's are') + ' outside the new shape (red box)');
+		};
+		const type = this.el.querySelector('[data-sh="type"]');
+		if (type) type.onchange = () => {
+			const def = app.reg.shapes.get(type.value);
+			const after = withDefaults({ type: type.value }, def);
+			if (def?.custom) {
+				/* start from the outline you see now, so you can change it */
+				const { w: W, h: H } = d.display;
+				const pts = isRect(d.display) ? [] : simplifyClosed(outlineOf(d.display, app.reg.shapes), Math.max(W, H) / 120, 48);
+				after.points = pts.map(([x, y]) => toFraction(x, y, W, H));
+			}
+			put(after, 'Display shape');
+			if (def?.custom && !after.points.length) { app.canvas.setShapeEdit(true); app.sheetOpen?.('props', false); }
+		};
+		for (const f of this.el.querySelectorAll('[data-shp]')) {
+			const k = f.dataset.shp, def = app.reg.shapes.get(sh.type), p = def?.params.find((x) => x.key === k);
+			f.onchange = () => {
+				let v = Number(f.value);
+				if (!Number.isFinite(v)) v = p.default;
+				v = Math.max(p.min, Math.min(p.max, p.step >= 1 ? Math.round(v) : v));
+				put({ ...withDefaults(sh, def), [k]: v }, 'Shape ' + p.label.toLowerCase());
+			};
+		}
+		const btn = (a) => this.el.querySelector(`[data-act="${a}"]`);
+		if (btn('sh-edit')) btn('sh-edit').onclick = () => { app.canvas.setShapeEdit(!app.canvas.shapeEdit); if (app.canvas.shapeEdit) app.sheetOpen?.('props', false); };
+		if (btn('sh-clear')) btn('sh-clear').onclick = () => app.canvas.setPoints([], 'Clear shape points');
+		if (btn('sh-svg')) btn('sh-svg').onclick = () => this.importSvg(put);
+	}
+
+	/* SVG import: paste the SVG code (handy on a phone) or pick a file. */
+	async importSvg(put) {
+		const app = this.app, d = app.model.design;
+		const use = (text, from) => {
+			try {
+				if (text.length > 2e6) throw new Error('The SVG is bigger than 2 MB.');
+				const points = svgToPoints(text, d.display.w, d.display.h);
+				put({ type: 'custom', points, source: 'svg' }, 'Import SVG shape');
+				app.toast('Shape from ' + from + ': ' + points.length + ' points');
+			} catch (e) { app.toast('Could not use the SVG: ' + e.message, true); }
+		};
+		const r = await app.dialog('Display shape from SVG', `
+			<p class="hint">Studio takes the first path, polygon, circle, ellipse or rect and fits it into the ${d.display.w} × ${d.display.h} screen (aspect kept, centred).</p>
+			<div class="f stack"><span>Paste SVG code</span><textarea name="svg" rows="6" spellcheck="false" placeholder="&lt;svg ...&gt;&lt;path d=&quot;...&quot;/&gt;&lt;/svg&gt;"></textarea></div>`,
+		[['cancel', 'Cancel'], ['file', 'Choose file'], ['ok', 'Use pasted SVG', 'primary']]);
+		if (r?.button === 'ok') { if (r.data.svg?.trim()) use(r.data.svg, 'pasted SVG'); return; }
+		if (r?.button !== 'file') return;
+		const f = document.createElement('input');
+		f.type = 'file'; f.accept = '.svg,image/svg+xml';
+		f.onchange = async () => { if (f.files[0]) use(await f.files[0].text(), f.files[0].name); };
+		f.click();
+	}
+
+	/* ---------------------------------------- circular layout helper
+	 * Puts the selected widgets on a circle or an arc, centre on the
+	 * line, like the numbers of a watch dial. One undo step. */
+
+	circleForm(list) {
+		const d = this.app.model.design, c = shapeCenter(d.display);
+		const big = Math.max(...list.map((w) => Math.max(w.w, w.h)));
+		const r = Math.max(4, Math.round(c.r - big / 2 - 4));
+		const o = this.circle || (this.circle = {});
+		const v = { cx: o.cx ?? Math.round(c.cx), cy: o.cy ?? Math.round(c.cy), r: o.r ?? r, start: o.start ?? 0, span: o.span ?? 360 };
+		this.circleVals = v;
+		const f = (k, label, min, max, unit) => `<label>${label}<input type="number" data-ci="${k}" value="${v[k]}" min="${min}" max="${max}" step="1"></label>`;
+		return `<h3>Arrange on a circle</h3>
+			<div class="xywh">${f('cx', 'Centre X', -4096, 8192)}${f('cy', 'Centre Y', -4096, 8192)}${f('r', 'Radius', 0, 4096)}</div>
+			<div class="xywh" style="grid-template-columns:1fr 1fr">${f('start', 'Start angle °', -360, 360)}${f('span', 'Span °', -360, 360)}</div>
+			<div class="row-btns">
+				<button class="btn primary" type="button" data-act="circle">${icon('ring')} Arrange ${list.length}</button>
+				<button class="btn" type="button" data-act="circle-fit">Fit to screen</button>
+			</div>
+			<p class="hint">0° is the top (12 o'clock), angles go clockwise. Span 360 = a full ring, less = an arc from the start angle; a minus span goes the other way. Widgets go in the order you selected them.</p>`;
+	}
+
+	bindCircle(list) {
+		const app = this.app;
+		for (const f of this.el.querySelectorAll('[data-ci]')) {
+			f.onchange = () => { const n = Math.round(Number(f.value)); if (Number.isFinite(n)) { this.circle[f.dataset.ci] = n; this.circleVals[f.dataset.ci] = n; } };
+		}
+		this.el.querySelector('[data-act="circle-fit"]').onclick = () => { this.circle = {}; this.render(); };
+		this.el.querySelector('[data-act="circle"]').onclick = () => {
+			const order = app.state.sel.map((id) => list.find((w) => w.id === id)).filter(Boolean);
+			const pos = arrangeOnCircle(order, this.circleVals);
+			const changes = pos.map((p) => { const w = app.widget(p.id); return { id: p.id, before: { x: w.x, y: w.y }, after: { x: p.x, y: p.y } }; })
+				.filter((c) => c.before.x !== c.after.x || c.before.y !== c.after.y);
+			if (changes.length) app.run(updateWidgets(app.state.screen, changes, 'Arrange on circle'));
+		};
 	}
 }

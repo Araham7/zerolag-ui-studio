@@ -8,7 +8,7 @@
 
 Put widgets on a screen, set their properties, switch boards and themes, and see them drawn by **the real zerolag-ui C code in WebAssembly**, so the preview has the board's own pixels. Code export (C, Arduino, ESP-IDF, STM32) is the next phase.
 
-> **Status: phase 1 (the editor) and phase 2 (WebAssembly preview) work.** Drag and drop, move, resize, snap, properties, layers, screens, undo / redo, one-tap delete button, save / open, autosave, 11 boards, 20 themes, zerolag-ui (60 widgets) and zerolag-ui lite (46 widgets), all drawn by zerolag-ui itself and checked pixel for pixel against zerolag-ui's own simulator. Code export is the next phase. Roadmap below.
+> **Status: phase 1 (the editor) and phase 2 (WebAssembly preview) work.** Drag and drop, move, resize, snap, properties, layers, screens, undo / redo, one-tap delete button, save / open, autosave, any display shape (round, polygon, custom, SVG), 12 boards, 20 themes, zerolag-ui (60 widgets) and zerolag-ui lite (46 widgets), all drawn by zerolag-ui itself and checked pixel for pixel against zerolag-ui's own simulator. Code export is the next phase. Roadmap below.
 
 **Open it:** https://araham7.github.io/zerolag-ui-studio/ (once GitHub Pages is on, see [Hosting](#hosting)).
 
@@ -17,13 +17,15 @@ Put widgets on a screen, set their properties, switch boards and themes, and see
   <img src="docs/screens/wasm-pc-1920x992.png" alt="Studio on a PC" width="640"><br>
   <img src="docs/screens/tablet-820x1180.png" alt="Studio on a tablet" height="360">
   <img src="docs/screens/phone-390x844-widgets.png" alt="Studio on a phone" height="360">
+  <br><img src="docs/screens/shape-laptop-circle-watch.png" alt="Round watch display" width="320">
+  <img src="docs/screens/shape-laptop-svg-warning.png" alt="Custom display shape from an SVG, with warnings" width="320">
   <br><img src="docs/screens/grid-laptop-crosses.png" alt="Grid: crosses in amber" width="320">
   <img src="docs/screens/grid-laptop-major-minor.png" alt="Grid: major + minor lines in mm" width="320">
 </p>
 
 ## What you can do now
 
-1. Pick a board: ESP32, ESP32-S3, RP2040, STM32F429, Raspberry Pi, Linux framebuffer, ZeroLag OS phone, Arduino Uno / Nano / Mega, or any custom size. Uno, Nano and Mega switch to zerolag-ui lite and show the 1-bit OLED look.
+1. Pick a board: ESP32, ESP32-S3, ESP32 + GC9A01 round, RP2040, STM32F429, Raspberry Pi, Linux framebuffer, ZeroLag OS phone, Arduino Uno / Nano / Mega, or any custom size. Uno, Nano and Mega switch to zerolag-ui lite and show the 1-bit OLED look.
 2. Drag widgets from the list onto the screen (or tap one to add it on a phone): all 60 zerolag-ui widgets, or the 46 of zerolag-ui lite.
 3. Move and resize them with snap to grid, select several with a box, align them, change the order in the layers list.
 4. Set each widget's C name, position, size and its own settings (text, min / max / value, items, kind, color...).
@@ -32,6 +34,8 @@ Put widgets on a screen, set their properties, switch boards and themes, and see
 7. See the screen exactly as the board draws it: the canvas is drawn by zerolag-ui compiled to WebAssembly (full edition, and lite for Uno / Nano / Mega). Details: [docs/wasm-preview.md](docs/wasm-preview.md).
 8. Set the background grid your way: unit (px, mm or inch, using the board's real pixel density), spacing, style (lines, dots, crosses, major + minor lines), colour and opacity. Snap follows the grid. The grid is only for the editor: it is never drawn into the preview or the code. Details: [docs/editor.md](docs/editor.md#what-you-can-do).
 9. Delete the selected widget with one tap on the red 🗑 button next to it (also Delete / Backspace, or Delete in Properties). Undo brings it back.
+10. Design for any display shape: rectangle, rounded rectangle, circle, ellipse, regular polygon (3 to 12 sides, any rotation), or your own shape (tap the points, or paste / import an SVG). The part the panel does not show is dimmed, and widgets outside the shape get a red box and a warning. Details: [docs/display-shapes.md](docs/display-shapes.md). Try the round watch example: https://araham7.github.io/zerolag-ui-studio/editor/?example=round-watch
+11. Put widgets on a circle or an arc in one step (watch dial, round menu) with **Arrange on a circle**. On a touch screen, **Select several** in the bar above the screen lets you tap more than one widget.
 
 Full guide with all keys and touch gestures: [docs/editor.md](docs/editor.md).
 
@@ -50,18 +54,20 @@ flowchart LR
         T2["zerolag-ui lite<br/>46 widgets, OLED"]
         B["Boards"]
         GS["Grid styles<br/>lines, dots, crosses,<br/>major + minor"]
+        DS["Display shapes<br/>rect, rounded, circle,<br/>ellipse, polygon, custom"]
         X["Exporters (phase 3)"]
     end
     U["You: drag, tap, type"] --> UI["Editor panels<br/>widgets, canvas,<br/>layers, properties"]
     UI --> C --> M --> E --> UI
     E --> R["Renderer<br/>zerolag-ui in WebAssembly<br/>(JS drawing as fallback)"]
     R --> W["engine/ bridge (C)<br/>+ zerolag-ui submodule"]
-    L --> T1 & T2 & B & GS & X
+    L --> T1 & T2 & B & GS & DS & X
     GS --> UI
+    DS --> UI
     M --> S["Autosave + .design.json"]
 ```
 
-Studio is a small core with everything else as plugins, so a new widget, board, export target or another UI library (for example LVGL, with its MIT credit) is added without changing the core. Details: [docs/architecture.md](docs/architecture.md). WebAssembly preview: [docs/wasm-preview.md](docs/wasm-preview.md). Design file format: [docs/design-format.md](docs/design-format.md). Icon: [docs/icon.md](docs/icon.md).
+Studio is a small core with everything else as plugins, so a new widget, board, export target or another UI library (for example LVGL, with its MIT credit) is added without changing the core. Details: [docs/architecture.md](docs/architecture.md). WebAssembly preview: [docs/wasm-preview.md](docs/wasm-preview.md). Design file format: [docs/design-format.md](docs/design-format.md). Display shapes: [docs/display-shapes.md](docs/display-shapes.md). Icon: [docs/icon.md](docs/icon.md).
 
 It is Studio's own web app first (GitHub Pages, every device). The core and editor are plain JS modules, so a thin VS Code extension can wrap them later.
 
@@ -73,14 +79,15 @@ editor/           the web app: index.html, css/, js/ (no framework, no library)
   js/core/        design model, command bus, event bus, plugin loader
   js/render/      renderer interface, WebAssembly renderer (wasm.js, scene.js), JS fallback
   js/ui/          canvas, widget list, layers, properties
-  plugins/        built-in plugins: zerolag-ui, zerolag-ui-lite, boards
+  plugins/        built-in plugins: zerolag-ui, zerolag-ui-lite, boards, grid-styles, display-shapes
+  examples/       example designs (editor/?example=round-watch)
   wasm/           zerolag-ui.wasm: zerolag-ui + lite + the Studio bridge (built by engine/build.sh)
 engine/           the C bridge between a design and zerolag-ui, build script, native checker
 third_party/      zerolag-ui as a git submodule, pinned to one commit
 tests/            core tests + WebAssembly vs zerolag-ui simulator, pixel for pixel
-tools/            devices.html: the editor at phone, tablet, laptop, PC size
+tools/            devices.html: the editor at phone, tablet, laptop, PC size (&example=round-watch works too)
 assets/icon/      app icon: SVG master, PNG sizes, favicon.ico
-docs/             architecture, editor guide, design format, icon, screenshots
+docs/             architecture, editor guide, design format, display shapes, icon, screenshots
 .github/workflows pages.yml: checks + deploy to GitHub Pages
 ```
 

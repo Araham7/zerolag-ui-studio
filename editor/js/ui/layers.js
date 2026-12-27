@@ -36,11 +36,12 @@ export class Layers {
 			const known = !!app.def(w.type);
 			const li = document.createElement('li');
 			li.className = (sel.includes(w.id) ? 'on' : '') + (w.hidden ? ' off' : '');
-			li.innerHTML = `<span class="name">${esc(w.id)}</span><span class="type">${known ? esc(app.def(w.type).name) : '<span class="warn" title="Not in ' + esc(app.toolkit().name) + '">! ' + esc(w.type) + '</span>'}</span>
+			const out = app.canvas.outside?.get(w.id);
+			li.innerHTML = `<span class="name">${esc(w.id)}${out ? `<span class="out-tag" title="${out === 'out' ? 'Outside' : 'Partly outside'} the display shape">⚠</span>` : ''}</span><span class="type">${known ? esc(app.def(w.type).name) : '<span class="warn" title="Not in ' + esc(app.toolkit().name) + '">! ' + esc(w.type) + '</span>'}</span>
 				<button class="mini" title="${w.hidden ? 'Show' : 'Hide'}">${icon(w.hidden ? 'eyeoff' : 'eye')}</button>`;
 			li.onclick = (e) => {
 				if (e.target.closest('button')) return;
-				if (e.shiftKey || e.ctrlKey || e.metaKey) app.select(sel.includes(w.id) ? sel.filter((x) => x !== w.id) : [...sel, w.id]);
+				if (e.shiftKey || e.ctrlKey || e.metaKey || app.canvas.multi) app.select(sel.includes(w.id) ? sel.filter((x) => x !== w.id) : [...sel, w.id]);
 				else app.select([w.id]);
 			};
 			li.querySelector('button').onclick = () => app.run(updateWidgets(s.id, [{ id: w.id, before: { hidden: w.hidden }, after: { hidden: !w.hidden } }], w.hidden ? 'Show' : 'Hide'));

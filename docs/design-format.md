@@ -1,11 +1,12 @@
-# Design file format (version 2)
+# Design file format (version 3)
 
 A design is one JSON file (`*.design.json`). Studio saves it with **Save**, opens it with **Open**, and keeps the open design in the browser's local storage while you work. It is plain text, so it works well with git.
 
 ```mermaid
 flowchart TD
     D["design.json"] --> M["meta<br/>name, dates, Studio version"]
-    D --> T["toolkit + board + display + theme"]
+    D --> T["toolkit + board + theme"]
+    D --> DP["display<br/>w, h, color, dpi,<br/>shape (rect, rounded, circle,<br/>ellipse, polygon, custom)"]
     D --> G["grid (editor only)<br/>unit, spacing, style,<br/>major lines, colour, opacity,<br/>snap, show"]
     D --> V["variables<br/>(phase 4)"]
     D --> S["screens[]"]
@@ -17,11 +18,11 @@ flowchart TD
 ```json
 {
   "format": "zerolag-ui-studio",
-  "version": 2,
+  "version": 3,
   "meta": { "name": "Motor panel", "created": "2026-12-27T09:00:00.000Z", "modified": "2026-12-27T09:10:00.000Z", "studio": "0.1.0" },
   "toolkit": "zerolag-ui",
   "board": "esp32-ili9341-240x320",
-  "display": { "w": 240, "h": 320, "color": "rgb565", "dpi": null },
+  "display": { "w": 240, "h": 320, "color": "rgb565", "dpi": null, "shape": { "type": "rect" } },
   "theme": "dark",
   "grid": { "show": true, "snap": true, "unit": "px", "spacing": 8, "style": "lines",
             "majorEvery": 4, "color": "#78a0ff", "opacity": 0.16 },
@@ -46,13 +47,13 @@ flowchart TD
 | Field | Type | Meaning |
 |---|---|---|
 | `format` | text | Always `"zerolag-ui-studio"`. Studio refuses other files. |
-| `version` | number | Format version. Now `2`. |
+| `version` | number | Format version. Now `3`. |
 | `meta.name` | text | Name of the design (shown in the top bar). |
 | `meta.created`, `meta.modified` | text | ISO dates. `modified` changes with every edit. |
 | `meta.studio` | text | Studio version that last saved the file. |
 | `toolkit` | text | Toolkit plugin id: `zerolag-ui` or `zerolag-ui-lite`. |
 | `board` | text | Board plugin id, for example `esp32-ili9341-240x320`, `uno-ssd1306-128x64`, or `custom`. |
-| `display` | object | Screen size in pixels (`w`, `h`), color format (`rgb565`, `xrgb8888`, `mono`) and `dpi`: pixels per inch of the panel, used only for a grid in mm or inches. `null` = the board's own value (Custom screen: 160). |
+| `display` | object | Screen size in pixels (`w`, `h`), color format (`rgb565`, `xrgb8888`, `mono`), `dpi`: pixels per inch of the panel, used only for a grid in mm or inches (`null` = the board's own value, Custom screen: 160), and `shape` (see below). |
 | `theme` | text | Theme key of the toolkit, for example `dark` (= `ZL_UI_THEME_DARK`) or `oled_white` for lite. |
 | `grid` | object | Editor settings only (see below). Never drawn into the preview framebuffer or the exported code. |
 | `variables` | list | Reserved for phase 4 (variables and no-code events). Empty for now. |
@@ -79,11 +80,27 @@ flowchart TD
 | `grid.color` | text | Colour as `#rrggbb`. |
 | `grid.opacity` | number | 0 to 1. Dots and crosses are drawn twice as strong and major lines 2.5 times, so they show as clearly. |
 
+### The display shape
+
+The framebuffer is always `w` × `h`; `display.shape` says which of its pixels the panel shows (for example a round watch). Studio dims the rest and warns about widgets outside it. Exported code does not use it yet. Full guide: [display-shapes.md](display-shapes.md).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `shape.type` | text | Shape plugin id: `rect`, `rounded`, `circle`, `ellipse`, `polygon` or `custom`. An unknown id counts as `rect`. |
+| `shape.radius` | number | `rounded`: corner radius in pixels (default 24; cut to half the shorter side). |
+| `shape.sides` | number | `polygon`: 3 to 12 (default 6). |
+| `shape.rotation` | number | `polygon`: degrees, 0 = a corner straight up (default 0). |
+| `shape.points` | list | `custom`: `[x, y]` pairs as fractions of the screen, 0 to 1 (`[0.5, 0]` = middle of the top edge), at least 3. |
+| `shape.source` | text | `custom`: `"svg"` when the points came from an SVG import (for information only). |
+
+`circle` is the biggest circle that fits in the middle, `ellipse` touches all four sides. Examples: `{ "type": "circle" }`, `{ "type": "rounded", "radius": 40 }`, `{ "type": "polygon", "sides": 8, "rotation": 22.5 }`, `{ "type": "custom", "points": [[0.5, 0], [1, 1], [0, 1]] }`.
+
 Lists of items (dropdown, list, roller, tabs, segmented...) are one text with a new line between items, the same way zerolag-ui takes them (`"Red\nGreen\nBlue"`). In a button grid an empty line starts a new row.
 
 ## Versions and old files
 
 - Every file has a `version`. When the format changes, the version goes up and Studio gets a migration step in `editor/js/core/model.js` that turns the old file into the new one. So old designs always open.
+- Version `2` → `3` (December 2026): `display` gets `shape: { "type": "rect" }`, so old designs look the same. Nothing else changes.
 - Version `1` → `2` (December 2026): `grid.size` (pixels) becomes `grid.spacing` with `grid.unit: "px"`; the grid gets `style: "lines"`, `majorEvery: 4`, `color: "#78a0ff"`, `opacity: 0.16` (the old look), and `display` gets `dpi: null`. Widgets do not move.
 - Version `0` is the sketch from the first architecture doc (`"format": "zerolag-ui-studio/1"`, screens with `children`). Studio opens it and places the widgets one under the other.
 - A file from a newer Studio (higher version) is refused with a message to update Studio, so nothing gets lost.

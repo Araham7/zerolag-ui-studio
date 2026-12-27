@@ -327,6 +327,28 @@ body > .panel { display: none; } /* until the layout puts it in a dock */
 /* the grid picture is set by canvas.js (drawGrid) from a grid style plugin */
 .overlay.grid { background-repeat: repeat; background-position: 0 0; }
 
+/* display shape (canvas.js drawMask): dimmed outside, dashed edge, red boxes
+ * for widgets outside the shape, handles of a custom shape's points */
+.shape-mask { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.shape-mask .dim { fill: rgba(5, 7, 11, .84); } /* the colour of the device frame: the hidden part looks like bezel */
+.device.mono .shape-mask .dim { fill: rgba(11, 26, 46, .86); }
+.shape-mask .edge { fill: none; stroke: #ffffff; stroke-opacity: .7; stroke-width: 1.2; stroke-dasharray: 5 4; }
+.shape-mask .out { fill: rgba(232, 17, 35, .1); stroke: #ff4d57; stroke-width: 1.6; }
+.shape-mask .out.partial { stroke-dasharray: 4 3; }
+.shape-mask .pts-line { fill: rgba(80, 140, 255, .12); stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 6 4; }
+.shape-mask .pt { fill: #fff; stroke: var(--accent); stroke-width: 2; }
+.shape-mask .pt.first { fill: var(--accent); stroke: #fff; }
+.shape-mask .pt.on { fill: #ffd24d; }
+.out-tag { color: #ff4d57; font-weight: 700; margin-left: 4px; }
+.shape-bar {
+	position: absolute; left: 50%; top: calc(100% + 18px); transform: translateX(-50%);
+	display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
+	width: max-content; max-width: min(92vw, 560px); padding: 8px 10px; border-radius: 10px;
+	background: var(--pane); color: var(--text); box-shadow: var(--shadow); font-size: 12.5px; z-index: 5;
+}
+.shape-bar span { flex: 1 1 100%; text-align: center; color: var(--muted); }
+.shape-warn { color: #ff6b73; background: rgba(232, 17, 35, .1); border: 1px solid rgba(232, 17, 35, .35); border-radius: 8px; padding: 7px 9px; font-size: 12.5px; margin: 8px 0; }
+
 .sel { position: absolute; outline: 1.5px solid var(--accent); pointer-events: none; }
 .sel.multi { outline-style: dashed; }
 .sel .tag {

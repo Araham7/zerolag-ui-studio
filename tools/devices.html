@@ -2,7 +2,8 @@
 <!-- © 2026 Araham Abeddin. Licensed under the Apache License 2.0. -->
 <!-- Shows the editor in a frame of one device size, to check the layout on
      phone, tablet, laptop and PC from one browser window.
-     devices.html?d=phone | tablet | laptop | pc | phone-land   or  ?w=390&h=844 -->
+     devices.html?d=phone | tablet | laptop | pc | phone-land   or  ?w=390&h=844
+     (add &fresh for a fresh start, &example=round-watch to open an example) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -30,7 +31,11 @@
 	const [w, h] = sizes[q.get('d')] || [Number(q.get('w')) || 390, Number(q.get('h')) || 844];
 	const f = document.getElementById('f'), box = document.getElementById('box');
 	f.width = w; f.height = h;
-	f.src = '../editor/index.html' + (q.has('fresh') ? '?fresh' : '');
+	/* ?fresh and ?example=<id> are passed on to the editor */
+	const pass = new URLSearchParams();
+	if (q.has('fresh')) pass.set('fresh', '');
+	if (/^[a-z0-9-]+$/.test(q.get('example') || '')) pass.set('example', q.get('example'));
+	f.src = '../editor/index.html' + (pass.toString() ? '?' + pass.toString().replace('fresh=', 'fresh') : '');
 	const fit = () => {
 		const s = Math.min(1, (innerWidth - 20) / w, (innerHeight - 44) / h);
 		box.style.transform = 'scale(' + s + ')';

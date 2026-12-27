@@ -17,6 +17,8 @@ Put widgets on a screen, set their properties, switch boards and themes, and see
   <img src="docs/screens/wasm-pc-1920x992.png" alt="Studio on a PC" width="640"><br>
   <img src="docs/screens/tablet-820x1180.png" alt="Studio on a tablet" height="360">
   <img src="docs/screens/phone-390x844-widgets.png" alt="Studio on a phone" height="360">
+  <br><img src="docs/screens/grid-laptop-crosses.png" alt="Grid: crosses in amber" width="320">
+  <img src="docs/screens/grid-laptop-major-minor.png" alt="Grid: major + minor lines in mm" width="320">
 </p>
 
 ## What you can do now

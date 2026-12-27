@@ -92,6 +92,13 @@ Other things:
   - **Colour and opacity:** colour picker and a 0 to 100 % slider; the canvas changes while you move them and one undo step is made when you let go. **Reset grid** puts the defaults back.
   - Zoomed far out, Studio shows every 2nd, 4th... line so the grid stays readable and fast on phones.
 
+  | | Lines | Dots | Crosses | Major + minor (1 mm, every 5) |
+  |---|---|---|---|---|
+  | Laptop | <img src="screens/grid-laptop-lines.png" width="200"> | <img src="screens/grid-laptop-dots.png" width="200"> | <img src="screens/grid-laptop-crosses.png" width="200"> | <img src="screens/grid-laptop-major-minor.png" width="200"> |
+  | Phone | <img src="screens/grid-phone-lines.png" width="120"> | <img src="screens/grid-phone-dots.png" width="120"> | <img src="screens/grid-phone-crosses.png" width="120"> | <img src="screens/grid-phone-major-minor.png" width="120"> |
+
+  Grid settings on a phone: <br><img src="screens/grid-phone-properties.png" width="200">
+
 - **Editor theme:** light, dark or the same as the device (⋯ menu).
 - **Autosave:** the design is saved in the browser while you work and comes back when you open Studio again. Open `editor/?fresh` to start with the example design instead.
 - **About:** shows each plugin with its license and credit.

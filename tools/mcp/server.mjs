@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+// © 2026 Araham Abeddin. Licensed under the Apache License 2.0.
+// zerolag-ui Studio MCP server. Lets an AI tool (Claude Desktop, Claude Code,
+// or any MCP client) design a UI with Studio's Command API: add widgets,
+// change settings, check the picture, export code. Model Context Protocol
+// over stdio (JSON-RPC 2.0, one message per line). No packages needed.
+//
+//   node tools/mcp/server.mjs [--design file.json] [--allow-write folder] [--live [port]]
+//
+//   --design       open this design at start (else a new one on an ESP32 screen)
+//   --allow-write  let the tools saveDesign and exportToFolder write files, only
+//                  inside this folder (off by default: the server writes nothing)
+//   --live         also listen on 127.0.0.1:port (default 8787) for an open
+//                  Studio tab (⋯ menu > AI live link). Off by default. While a
+//                  tab is linked, every command runs in that tab, so you see the
+//                  changes and can undo them there.
+// No API key is read, stored or sent: the AI client talks to this server, and
+// this server talks to nothing but the Studio tab you link yourself.
+
+import { createInterface } from 'node:readline';
+import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
+import { resolve, dirname, join, sep } from 'node:path';
+import { randomInt } from 'node:crypto';
+import { createHeadlessStudio } from '../../editor/js/api/headless.js';
+import { StudioAPI, ApiError } from '../../editor/js/api/commands.js';
+import { createDesign, STUDIO_VERSION } from '../../editor/js/core/model.js';
+import { wsServer } from './ws.mjs';
+
+const argv = process.argv.slice(2);
+const opt = (k) => { const i = argv.indexOf(k); return i < 0 ? undefined : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
+const writeRoot = typeof opt('--allow-write') === 'string' ? resolve(opt('--allow-write')) : null;
+const log = (...a) => process.stderr.write('[zerolag-ui-studio mcp] ' + a.join(' ') + '\n');
+
+const core = await createHeadlessStudio();
+const api = new StudioAPI(core);
+const df = opt('--design');
+if (typeof df === 'string') await api.call('loadDesign', { design: JSON.parse(await readFile(df, 'utf8')) });
+else {
+	const b = core.reg.boards.get('esp32-ili9341-240x320');
+	core.load(createDesign({ name: 'My UI', board: b.id, toolkit: b.toolkit, screen: { w: b.w, h: b.h, color: b.color }, theme: 'dark' }));
+}
+
+/* ------------------------------------------------ live link to a Studio tab */
+const ORIGINS = [/^https:\/\/araham7\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
+let live = null, liveServer = null, liveCode = null, livePort = null, seq = 0;
+const pending = new Map();
+async function startLive(port) {
+	if (liveServer) return;
+	livePort = port;
+	liveCode = String(randomInt(100000, 1000000));
+	liveServer = await wsServer({ port, allowOrigin: (o) => ORIGINS.some((r) => r.test(o)), onConnect(peer) {
+		let ok = false;
+		peer.onMessage = (t) => {
+			let m; try { m = JSON.parse(t); } catch { return peer.close(); }
+			if (!ok) {
+				if (m.hello === 'zerolag-ui-studio' && m.code === liveCode) { ok = true; if (live) live.close(); live = peer; peer.send(JSON.stringify({ ok: true, server: STUDIO_VERSION })); log('Studio tab linked from', peer.origin); }
+				else { peer.send(JSON.stringify({ ok: false, error: 'wrong code' })); peer.close(); }
+				return;
+			}
+			const p = pending.get(m.id);
+			if (p) { pending.delete(m.id); m.error ? p.reject(new ApiError(m.error)) : p.resolve(m.result); }
+		};
+		peer.onClose = () => { if (live === peer) { live = null; log('Studio tab left'); for (const p of pending.values()) p.reject(new ApiError('The Studio tab closed the live link.')); pending.clear(); } };
+	} });
+	log(`live link on ws://127.0.0.1:${port}, code ${liveCode}`);
+}
+function viaTab(name, args) {
+	return new Promise((res, rej) => {
+		const id = ++seq;
+		pending.set(id, { resolve: res, reject: rej });
+		live.send(JSON.stringify({ id, name, args }));
+		setTimeout(() => { if (pending.delete(id)) rej(new ApiError('The Studio tab did not answer in 30 s.')); }, 30000);
+	});
+}
+const run = (name, args) => (live ? viaTab(name, args) : api.call(name, args));
+if (opt('--live')) await startLive(Number(opt('--live')) || 8787);
+
+/* ------------------------------------------------ tools that only the server has */
+function inside(p) {
+	if (!writeRoot) throw new ApiError('Writing files is off. Start the server with --allow-write <folder> to let it save there (see docs/mcp.md).');
+	const f = resolve(writeRoot, p);
+	if (f !== writeRoot && !f.startsWith(writeRoot + sep)) throw new ApiError(`"${p}" is outside the allowed folder ${writeRoot}.`);
+	return f;
+}
+const exists = (f) => access(f).then(() => true, () => false);
+const EXTRA = {
+	liveLink: {
+		description: 'Link an open Studio tab, so the AI\'s changes show there at once (and can be undone there). Returns the port and a 6-digit code: tell the user to open Studio, ⋯ menu > AI live link, and type them. action "status" tells whether a tab is linked; "stop" unlinks.',
+		inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['start', 'status', 'stop'] }, port: { type: 'integer', minimum: 1024, maximum: 65535 } }, additionalProperties: false },
+		async run(a) {
+			if (a.action === 'stop') { if (live) live.close(); live = null; return { linked: false }; }
+			if (a.action !== 'status') await startLive(a.port || 8787);
+			return { linked: !!live, listening: !!liveServer, port: livePort, code: liveServer ? liveCode : null,
+				tell: liveServer && !live ? `Open https://araham7.github.io/zerolag-ui-studio/ (or your local Studio), ⋯ menu > AI live link, port ${livePort}, code ${liveCode}.` : undefined };
+		},
+	},
+	saveDesign: {
+		description: 'Save the design as JSON in the allowed folder (needs --allow-write).',
+		inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'file name, for example motor.design.json' } }, required: ['path'], additionalProperties: false },
+		async run(a) {
+			const f = inside(a.path);
+			const d = await run('getDesign', {});
+			await mkdir(dirname(f), { recursive: true });
+			await writeFile(f, JSON.stringify(d, null, 2) + '\n');
+			return { saved: f };
+		},
+	},
+	exportToFolder: {
+		description: 'Export a project into a folder under the allowed folder (needs --allow-write). ui_user.c (the user\'s own code) is NEVER written over: when it is there, it is kept and reported. Other files are written new.',
+		inputSchema: { type: 'object', properties: { target: { type: 'string' }, folder: { type: 'string' } }, required: ['target', 'folder'], additionalProperties: false },
+		async run(a) {
+			const root = inside(a.folder);
+			const r = await run('exportCode', { target: a.target });
+			const written = [], kept = [];
+			for (const [p, text] of Object.entries(r.files)) {
+				const f = inside(join(a.folder, p));
+				if (/(^|\/)ui_user\.c$/.test(p) && await exists(f)) { kept.push(p); continue; }
+				await mkdir(dirname(f), { recursive: true });
+				await writeFile(f, text);
+				written.push(p);
+			}
+			return { folder: root, written, keptYourFile: kept, estimate: r.estimate };
+		},
+	},
+};
+
+/* ------------------------------------------------ MCP over stdio */
+const tools = () => [...api.list(), ...Object.entries(EXTRA).map(([name, t]) => ({ name, description: t.description, inputSchema: t.inputSchema }))];
+const INSTRUCTIONS = 'zerolag-ui Studio designs UIs for small screens (ESP32, STM32, Raspberry Pi, Arduino Uno OLED) and writes their C code. ' +
+	'Start with getDesign or newDesign (listBoards for boards), listWidgetTypes for the widgets of that board, then addWidget / setProps / move / resize. ' +
+	'Positions are pixels on the board screen. Check the result with renderPreview (a PNG, the real pixels) and fix overlaps. exportCode gives the C files. ' +
+	'Every change is one undo step.';
+
+async function handle(m) {
+	switch (m.method) {
+	case 'initialize':
+		return { protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: { listChanged: false } },
+			serverInfo: { name: 'zerolag-ui-studio', version: STUDIO_VERSION }, instructions: INSTRUCTIONS };
+	case 'ping': return {};
+	case 'tools/list': return { tools: tools() };
+	case 'tools/call': {
+		const { name, arguments: args = {} } = m.params || {};
+		try {
+			const r = EXTRA[name] ? await EXTRA[name].run(args) : await run(name, args);
+			if (r && r.mimeType === 'image/png') return { content: [{ type: 'image', data: r.image, mimeType: 'image/png' }, { type: 'text', text: `screen "${r.screen}", ${r.w} x ${r.h} pixels` }] };
+			return { content: [{ type: 'text', text: JSON.stringify(r ?? null, null, 1) }] };
+		} catch (e) {
+			if (!(e instanceof ApiError)) log('error in', name, e.stack || e);
+			return { content: [{ type: 'text', text: e.message }], isError: true };
+		}
+	}
+	default: {
+		const err = new Error('Method not found: ' + m.method);
+		err.code = -32601;
+		throw err;
+	}
+	}
+}
+
+const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
+const rl = createInterface({ input: process.stdin });
+rl.on('line', async (line) => {
+	if (!line.trim()) return;
+	let m;
+	try { m = JSON.parse(line); } catch { return out({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
+	if (m.id === undefined) return;   /* notifications (initialized, cancelled) need no answer */
+	try { out({ jsonrpc: '2.0', id: m.id, result: await handle(m) }); }
+	catch (e) { out({ jsonrpc: '2.0', id: m.id, error: { code: e.code || -32603, message: e.message } }); }
+});
+rl.on('close', () => process.exit(0));
+log(`ready (Studio ${STUDIO_VERSION}${writeRoot ? ', may write in ' + writeRoot : ', writes no files'})`);

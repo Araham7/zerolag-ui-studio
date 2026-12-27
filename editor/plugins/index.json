@@ -5,6 +5,7 @@
     "zerolag-ui-lite",
     "boards",
     "grid-styles",
-    "display-shapes"
+    "display-shapes",
+    "exporters"
   ]
 }

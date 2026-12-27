@@ -1,0 +1,150 @@
+# © 2026 Araham Abeddin. Licensed under the Apache License 2.0.
+# Builds the code that Studio exports, with the real toolchains, on every push:
+#   gcc (native)        : every widget of both editions, pixel for pixel against the
+#                         WebAssembly preview; events; the Command API and MCP server
+#   arm-none-eabi-gcc   : STM32F429 projects (CMake + Ninja)
+#   gcc + CMake         : Linux framebuffer projects
+#   arduino-cli         : Uno / Nano / Mega (zerolag-ui lite) and ESP32 / ESP32-S3 sketches
+#   ESP-IDF 5.3         : ESP32 and ESP32-S3 projects
+# Sizes go into the run summary. See docs/export.md.
+name: Export builds
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: export-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: gcc, STM32, Linux, tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install arm-none-eabi-gcc, avr-gcc, Ninja
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-arm-none-eabi libnewlib-arm-none-eabi gcc-avr avr-libc ninja-build
+      - name: Exported code vs the preview, pixel for pixel (and events)
+        run: node tests/export.test.mjs
+      - name: Command API and MCP server
+        run: node tests/api.test.mjs
+      - name: Flash / RAM estimate vs real arm and avr builds
+        run: |
+          echo '## Flash / RAM estimate vs real builds' >> "$GITHUB_STEP_SUMMARY"
+          node tools/measure-sizes.mjs --check | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Write example projects for every target
+        run: node tools/export-examples.mjs build/exports
+      - name: Plain C (gcc, all warnings as errors)
+        run: |
+          ZL=third_party/zerolag-ui
+          for d in build/exports/plain-c-*; do
+            if grep -q zl_lite.h "$d/ui_gen.h"; then
+              gcc -std=c99 -Wall -Wextra -Werror -Wno-missing-field-initializers -I$ZL/lite/src -I$d $d/*.c $ZL/lite/src/*.c -o $d/app -lm
+            else
+              gcc -std=c99 -Wall -Wextra -Werror -Wno-missing-field-initializers -I$ZL/src -I$d $d/*.c $ZL/src/*.c $ZL/src/fonts/*.c -o $d/app -lm -w
+            fi
+            echo "built $d"
+          done
+      - name: STM32 (arm-none-eabi-gcc, CMake, Ninja)
+        run: |
+          echo '## STM32F429 builds' >> "$GITHUB_STEP_SUMMARY"
+          for d in build/exports/stm32-*; do
+            cmake -S $d -B $d/build -G Ninja -DCMAKE_TOOLCHAIN_FILE=arm-none-eabi.cmake -DZEROLAG_UI_DIR=$PWD/third_party/zerolag-ui
+            cmake --build $d/build
+            echo "### $(basename $d)" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"; arm-none-eabi-size $d/build/*.elf >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Linux framebuffer (gcc, CMake)
+        run: |
+          for d in build/exports/linux-fb-*; do
+            cmake -S $d -B $d/build -DZEROLAG_UI_DIR=$PWD/third_party/zerolag-ui && cmake --build $d/build
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exports
+          path: build/exports
+          retention-days: 7
+
+  arduino:
+    name: Arduino (arduino-cli)
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: exports
+          path: build/exports
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install the cores
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr esp32:esp32
+      - name: zerolag-ui and zerolag-ui lite as Arduino libraries (the pinned submodule)
+        run: |
+          LIB="$(arduino-cli config get directories.user)/libraries"
+          mkdir -p "$LIB"
+          cp -r third_party/zerolag-ui "$LIB/zerolag-ui"
+          cp -r third_party/zerolag-ui/lite "$LIB/zerolag-ui-lite"
+      - name: Compile every sketch
+        run: |
+          echo '## Arduino builds' >> "$GITHUB_STEP_SUMMARY"
+          build() {   # build <export folder> <fqbn>
+            ino=$(ls build/exports/$1/*/*.ino)
+            echo "### $1 ($2)" >> "$GITHUB_STEP_SUMMARY"
+            arduino-cli compile --fqbn "$2" --warnings default "$(dirname "$ino")" | tee /tmp/out.txt
+            grep -E 'Sketch uses|Global variables' /tmp/out.txt >> "$GITHUB_STEP_SUMMARY"
+          }
+          build arduino-lite-uno arduino:avr:uno
+          build arduino-lite-nano arduino:avr:nano
+          build arduino-lite-mega arduino:avr:mega
+          build arduino-lite-mega-tricky arduino:avr:mega
+          build arduino-motor esp32:esp32:esp32
+          build arduino-round esp32:esp32:esp32
+          build arduino-all esp32:esp32:esp32s3
+
+  esp-idf:
+    name: ESP-IDF ${{ matrix.project }}
+    needs: native
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { target: esp32, project: esp32 }
+          - { target: esp32s3, project: esp32s3 }
+          - { target: esp32, project: ai-fan }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: exports
+          path: build/exports
+      - name: zerolag-ui as a component (the pinned submodule)
+        run: |
+          mkdir -p build/exports/esp-idf-${{ matrix.project }}/components
+          cp -r third_party/zerolag-ui build/exports/esp-idf-${{ matrix.project }}/components/zerolag-ui
+      - uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.3.1
+          target: ${{ matrix.target }}
+          path: build/exports/esp-idf-${{ matrix.project }}
+      - name: Size
+        run: |
+          echo "## ESP-IDF ${{ matrix.project }} (${{ matrix.target }})" >> "$GITHUB_STEP_SUMMARY"
+          ls -l build/exports/esp-idf-${{ matrix.project }}/build/*.bin | tee -a "$GITHUB_STEP_SUMMARY"

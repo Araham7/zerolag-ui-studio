@@ -1,0 +1,12 @@
+{
+  "id": "exporters",
+  "name": "Built-in exporters",
+  "kind": "exporter",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "entry": "plugin.js",
+  "description": "Plain C, Arduino (32-bit and Uno / Nano / Mega), ESP-IDF, STM32 (CMake) and Linux framebuffer projects",
+  "license": "Apache-2.0",
+  "credit": "zerolag-ui Studio exporters, © 2026 Araham Abeddin",
+  "homepage": "https://github.com/Araham7/zerolag-ui-studio"
+}

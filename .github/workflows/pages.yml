@@ -52,6 +52,10 @@ jobs:
           engine/build.sh native
       - name: WebAssembly vs zerolag-ui's own simulator, pixel for pixel
         run: node tests/wasm.test.mjs
+      - name: Exported code vs this WebAssembly build, pixel for pixel
+        run: node tests/export.test.mjs
+      - name: Command API and MCP server
+        run: node tests/api.test.mjs
       - name: Make the site folder
         run: |
           mkdir _site

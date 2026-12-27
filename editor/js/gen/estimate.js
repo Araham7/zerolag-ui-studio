@@ -1,0 +1,45 @@
+/* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
+/* Flash and RAM estimate. The numbers in sizes.json are MEASURED, not
+ * guessed: tools/measure-sizes.mjs builds Studio's exports with the real
+ * compilers (arm-none-eabi-gcc for Cortex-M4, avr-gcc for ATmega328P) and
+ * zerolag-ui's object pool use with zerolag-ui itself, widget by widget.
+ * The estimate adds them up for a design: base + the code widgets share
+ * + each widget TYPE once (its own code) + each widget (its calls and
+ * objects). Checked against real builds in tests/export.test.mjs. */
+
+import SIZES from './sizes.js';
+
+export function estimate(ir) {
+	const S = SIZES[ir.edition];
+	if (!S) return { flash: 0, ram: 0, pool: 32768, exact: false, arch: '' };
+	const all = ir.screens.flatMap((s) => s.widgets).filter((w) => w.known);
+	const types = new Set(all.map((w) => w.type));
+	let flash = S.base.flash, ram = S.base.ram;
+	/* shared code: each type alone pulls (alone - its own code) of it; a design
+	 * pulls at least the biggest of those and at most all of it */
+	if (all.length && S.shared) {
+		const pulls = [...types].map((t) => Math.max(0, (S.type[t]?.alone ?? 0) - (S.type[t]?.flash ?? 0)));
+		const most = Math.max(0, ...pulls), sum = pulls.reduce((a, v) => a + v, 0);
+		flash += Math.min(S.shared.flash, Math.round(most + 0.1 * (sum - most)));
+		ram += S.shared.ram;
+	}
+	for (const t of types) flash += S.type[t]?.flash ?? S.unknownType.flash;
+	for (const w of all) { flash += S.each[w.type]?.flash ?? S.unknownEach.flash; ram += S.each[w.type]?.ram ?? S.unknownEach.ram; }
+	for (const t of types) ram += S.type[t]?.ram ?? 0;
+	/* full: the object pool holds the widgets of the screen that is shown */
+	let pool = 0;
+	if (ir.edition === 'full') {
+		let most = 0;
+		for (const s of ir.screens) {
+			let p = S.poolBase;
+			for (const w of s.widgets) if (w.known) p += S.pool[w.type] ?? S.poolUnknown;
+			most = Math.max(most, p);
+		}
+		pool = Math.ceil(most * 1.25 / 1024) * 1024;   /* 25% room for text you set later */
+		pool = Math.max(pool, 8192);
+		/* the measuring program's own pool and line buffer out, this design's in */
+		const px = ir.display.color === 'xrgb8888' ? 4 : 2;
+		ram += pool - (S.harnessRam || 0) + ir.display.w * 16 * px;
+	}
+	return { flash, ram, pool, arch: S.arch, measured: S.measured, exact: false };
+}

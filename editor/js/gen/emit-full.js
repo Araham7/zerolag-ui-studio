@@ -1,0 +1,384 @@
+/* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
+/* zerolag-ui (full edition) emitter: IR -> ui_gen.h, ui_gen.c, ui_user.c.
+ * Every widget is written with the same zerolag-ui calls, in the same order
+ * and with the same values as the preview engine (engine/full.c), so the
+ * board shows the pixels that Studio shows. tests/export.test.mjs builds the
+ * output natively and checks it against the WebAssembly preview, pixel for
+ * pixel, for every widget. */
+
+import { cInt, cColor, lines } from './ir.js';
+import { cstr, ccom, hex6, genHeader } from './c.js';
+
+const pick = (v, names, def) => { const i = names.indexOf(v); return i < 0 ? def : i; };
+const LAYOUT = ['ZL_UI_LAYOUT_NONE', 'ZL_UI_LAYOUT_ROW', 'ZL_UI_LAYOUT_COLUMN'];
+const ALIGN = ['ZL_UI_ALIGN_LEFT', 'ZL_UI_ALIGN_CENTER', 'ZL_UI_ALIGN_RIGHT'];
+const MODE = ['ZL_UI_LABEL_WRAP', 'ZL_UI_LABEL_CLIP', 'ZL_UI_LABEL_DOTS', 'ZL_UI_LABEL_SCROLL'];
+const KIND = ['ZL_UI_BTN_FILLED', 'ZL_UI_BTN_OUTLINE', 'ZL_UI_BTN_TEXT', 'ZL_UI_BTN_DANGER', 'ZL_UI_BTN_ROUND'];
+const KB = ['ZL_UI_KB_LOWER', 'ZL_UI_KB_UPPER', 'ZL_UI_KB_SYMBOLS', 'ZL_UI_KB_NUMBER'];
+const CHART = ['ZL_UI_CHART_LINE', 'ZL_UI_CHART_BAR', 'ZL_UI_CHART_AREA'];
+const FONTS = ['small', 'normal', 'large', 'title', 'huge'];
+const SYM = { home: 'HOME', settings: 'SETTINGS', heart: 'HEART', star: 'STAR', play: 'PLAY', music: 'MUSIC', bolt: 'BOLT', sun: 'SUN',
+	cloud: 'CLOUD', warning: 'WARNING', ok: 'OK', close: 'CLOSE', menu: 'MENU', edit: 'EDIT',
+	/* not in zerolag-ui's fonts: the nearest symbol that is (as in the preview) */
+	power: 'BOLT', wifi: 'UP', bell: 'WARNING' };
+
+/* What the widget gives your code: a variable that follows it, and an event hook. */
+export const FULL_VARS = {
+	slider: 'value', arc: 'value', knob: 'value', spinbox: 'value', rating: 'value',
+	checkbox: 'checked', radio: 'checked', switch: 'checked',
+	segmented: 'selected', dropdown: 'selected', roller: 'selected', tabview: 'selected',
+	range: 'range',
+};
+export const FULL_EVENTS = new Set(['button', 'checkbox', 'radio', 'switch', 'chip', 'slider', 'range', 'arc', 'knob', 'spinbox', 'rating',
+	'segmented', 'colorpicker', 'joystick', 'textarea', 'keyboard', 'buttons', 'list', 'dropdown', 'roller', 'accordion', 'tabview',
+	'tileview', 'menu', 'window', 'msgbox', 'calendar']);
+
+const C_THEME = (key) => 'ZL_UI_THEME_' + key.toUpperCase();
+
+/* the start value of a widget's variable (same as the preview) */
+function varInit(w) {
+	const p = w.p, k = FULL_VARS[w.type];
+	if (k === 'value') return cInt(p.value, 0);
+	if (k === 'checked') return cInt(p.checked, w.type === 'switch' ? 1 : 0) ? 1 : 0;
+	if (k === 'selected') return cInt(p.selected, 0);
+	return 0;
+}
+
+/* One widget -> C lines (inside a block that has zl_ui_obj *o, *scr and th). */
+function widget(w, use) {
+	const p = w.p, I = (k, d) => cInt(p[k], d), S = (k, d) => (p[k] ?? d);
+	const v = 'ui_val_' + w.id, L = [];
+	const add = (s) => L.push(s);
+	switch (w.type) {
+	/* 1. Basic */
+	case 'container': {
+		add('o = zl_ui_obj_create(scr);');
+		const l = pick(S('layout', 'none'), ['none', 'row', 'column'], 0);
+		if (l) add(`zl_ui_set_layout(o, ${LAYOUT[l]}, ZL_UI_PLACE_START, ZL_UI_PLACE_START, false);`);
+		break;
+	}
+	case 'label': {
+		add(`o = zl_ui_label_create(scr, ${cstr(S('text', 'Label'))});`);
+		add(`zl_ui_set_text_align(o, ${ALIGN[pick(S('align', 'left'), ['left', 'center', 'right'], 0)]});`);
+		const f = FONTS.includes(S('size', 'normal')) ? S('size', 'normal') : 'normal';
+		add(`zl_ui_set_font(o, th->${f});`);
+		add(`zl_ui_label_set_mode(o, ${MODE[pick(S('mode', 'wrap'), ['wrap', 'clip', 'dots', 'scroll'], 0)]});`);
+		break;
+	}
+	case 'button':
+		add(`o = zl_ui_button_create(scr, ${cstr(S('text', 'Button'))});`);
+		add(`zl_ui_button_set_kind(o, ${KIND[pick(S('kind', 'filled'), ['filled', 'outline', 'text', 'danger', 'round'], 0)]});`);
+		break;
+	case 'checkbox': case 'radio':
+		add(`o = zl_ui_${w.type}_create(scr, ${cstr(S('text', ''))});`);
+		add(`zl_ui_set_checked(o, ${v});`);
+		break;
+	case 'switch':
+		add('o = zl_ui_switch_create(scr);');
+		add(`zl_ui_set_checked(o, ${v});`);
+		break;
+	case 'led':
+		add(`o = zl_ui_led_create(scr, ${hex6(cColor(p.color, 0x22c55e))});`);
+		add(`zl_ui_led_set(o, ${(I('brightness', 255) & 255)});`);
+		break;
+	case 'divider': add(`o = zl_ui_divider_create(scr, ${I('vertical', 0) ? 'true' : 'false'});`); break;
+	case 'badge': add(`o = zl_ui_badge_create(scr, ${I('value', 3)});`); break;
+	case 'chip': add(`o = zl_ui_chip_create(scr, ${cstr(S('text', 'Tag'))}, ${I('closable', 1) ? 'true' : 'false'});`); break;
+	case 'card':
+		add('o = zl_ui_card_create(scr);');
+		if (S('title', '')) add(`zl_ui_set_font(zl_ui_label_create(o, ${cstr(S('title', ''))}), th->large);`);
+		break;
+	case 'image':
+		use.image = true;
+		add('o = zl_ui_image_create(scr, &ui_sample_image);   ' + ccom('64x64 sample picture; put yours in with zl_ui_image_create / your own zl_ui_image_dsc'));
+		break;
+	case 'icon':
+		use.fontForH = true;
+		add(`o = zl_ui_icon_create(scr, ZL_UI_SYM_${SYM[S('symbol', 'home')] || 'STAR'}, ui_font_for_h(${w.h}));`);
+		add('zl_ui_set_text_color(o, th->primary);');
+		add('zl_ui_set_text_align(o, ZL_UI_ALIGN_CENTER);');
+		break;
+	case 'avatar': add(`o = zl_ui_avatar_create(scr, ${cstr(S('text', 'AA'))}, ${hex6(cColor(p.color, 0x7c3aed))});`); break;
+	case 'line': {
+		const xy = [0, w.h - 1, Math.trunc(w.w / 3), 0, Math.trunc(w.w * 2 / 3), w.h - 1, w.w - 1, 0].map((n) => ((n << 16) >> 16));
+		add(`static const zl_coord xy[8] = { ${xy.join(', ')} };`);
+		add(`o = zl_ui_line_create(scr, xy, 4, ${I('width', 2)});`);
+		break;
+	}
+	/* 2. Values */
+	case 'slider': case 'arc': case 'knob':
+		add(`o = zl_ui_${w.type}_create(scr, ${I('min', 0)}, ${I('max', 100)}, ${v});`); break;
+	case 'range':
+		add(`o = zl_ui_range_create(scr, ${I('min', 0)}, ${I('max', 100)}, ui_lo_${w.id}, ui_hi_${w.id});`); break;
+	case 'bar': add(`o = zl_ui_bar_create(scr, ${I('min', 0)}, ${I('max', 100)}, ${I('value', 60)});`); break;
+	case 'progress_ring': add(`o = zl_ui_progress_ring_create(scr, ${I('value', 72)});`); break;
+	case 'spinbox': add(`o = zl_ui_spinbox_create(scr, ${I('min', 0)}, ${I('max', 100)}, ${v}, ${I('step', 1)});`); break;
+	case 'rating': add(`o = zl_ui_rating_create(scr, ${I('stars', 5)}, ${v});`); break;
+	case 'segmented':
+		add(`o = zl_ui_segmented_create(scr, ${cstr(S('items', 'A\nB'))});`);
+		add(`zl_ui_set_selected(o, ${v}, false);`);
+		break;
+	case 'stepper': add(`o = zl_ui_stepper_create(scr, ${I('steps', 4)}, ${I('current', 1)});`); break;
+	case 'colorpicker': add(`o = zl_ui_colorpicker_create(scr, ${I('hue', 200) & 0xffff});`); break;
+	case 'joystick': add('o = zl_ui_joystick_create(scr);'); break;
+	case 'spinner': add('o = zl_ui_spinner_create(scr);'); break;
+	case 'level': {
+		const sg = I('segments', 10);
+		add(`o = zl_ui_level_create(scr, ${sg}, ${Math.trunc(I('value', 7) * 100 / (sg > 0 ? sg : 1))});`);
+		break;
+	}
+	/* 3. Text input */
+	case 'textarea':
+		add(`o = zl_ui_textarea_create(scr, ${cstr(S('placeholder', ''))}, ${I('one_line', 1) ? 'true' : 'false'});`);
+		add(`zl_ui_textarea_set_max(o, ${I('max_len', 64) & 0xffff});`);
+		if (S('text', '')) add(`zl_ui_textarea_set_text(o, ${cstr(S('text', ''))});`);
+		if (I('password', 0)) add('zl_ui_textarea_set_password(o, true);');
+		break;
+	case 'keyboard': {
+		add('o = zl_ui_keyboard_create(scr, NULL);   ' + ccom('give it your text area: zl_ui_keyboard_create(scr, ui_<text area>)'));
+		const m = pick(S('mode', 'abc'), ['abc', 'ABC', 'symbols', 'number'], 0);
+		if (m) add(`zl_ui_keyboard_set_mode(o, ${KB[m]});`);
+		break;
+	}
+	case 'buttons': add(`o = zl_ui_buttons_create(scr, ${cstr(S('map', '1\n2\n3'))});`); break;
+	/* 4. Lists and choices */
+	case 'list':
+		add('o = zl_ui_list_create(scr);');
+		for (const it of lines(S('items', ''))) add(`zl_ui_list_add(o, NULL, ${cstr(it.slice(0, 127))}, NULL);`);
+		break;
+	case 'dropdown': add(`o = zl_ui_dropdown_create(scr, ${cstr(S('items', 'A'))}, ${v});`); break;
+	case 'roller': add(`o = zl_ui_roller_create(scr, ${cstr(S('items', 'A'))}, ${v}, ${I('rows', 3)});`); break;
+	case 'accordion': add(`o = zl_ui_accordion_create(scr, ${cstr(S('title', 'Details'))}, ${I('open', 1) ? 'true' : 'false'});`); break;
+	case 'tooltip': add(`o = zl_ui_tooltip_create(NULL, ${cstr(S('text', 'Help'))});`); break;
+	/* 5. Pages and navigation */
+	case 'tabview':
+		add('o = zl_ui_tabview_create(scr);');
+		for (const t of lines(S('tabs', ''))) add(`zl_ui_tabview_add(o, ${cstr(t.slice(0, 127))});`);
+		add(`zl_ui_set_selected(o, ${v}, false);`);
+		break;
+	case 'tileview':
+		add('o = zl_ui_tileview_create(scr);');
+		for (let i = 0, n = I('tiles', 3); i < n && i < 9; i++) add('zl_ui_tileview_add(o);');
+		break;
+	case 'dots': add(`o = zl_ui_dots_create(scr, ${I('count', 4)}, ${I('current', 1)});`); break;
+	case 'statusbar':
+		add('o = zl_ui_statusbar_create(scr);');
+		add(`zl_ui_statusbar_set(o, ${cstr(S('time', '12:45'))}, ${I('wifi', 3)}, ${I('battery', 80)});`);
+		break;
+	case 'menu': {
+		add(`o = zl_ui_menu_create(scr, ${cstr(S('title', 'Menu'))});`);
+		const it = lines(S('items', ''));
+		if (it.length) {
+			add('{ zl_ui_obj *root = zl_ui_menu_root(o);');
+			for (const s of it) add(`  if (root) zl_ui_menu_link(root, NULL, ${cstr(s.slice(0, 127))}, NULL);`);
+			add('}');
+		}
+		break;
+	}
+	/* 6. Windows and popups: placed where the design puts them */
+	case 'window': add(`o = zl_ui_window_create(scr, ${cstr(S('title', 'Window'))}, ${I('back', 1) ? 'true' : 'false'});`); break;
+	case 'msgbox':
+		add(`o = zl_ui_msgbox_create(${cstr(S('title', ''))}, ${cstr(S('text', ''))}, ${cstr(S('buttons', 'OK'))});`);
+		add('zl_ui_set_bg(o, 0, 0);');
+		add('{ zl_ui_obj *card = zl_ui_child(o, 0); if (card) { zl_ui_set_at(card, ZL_UI_AT_TOP_LEFT, 0, 0); zl_ui_set_size(card, ZL_UI_FILL, ZL_UI_FILL); } }');
+		break;
+	case 'toast':
+		add(`o = zl_ui_toast_show(${cstr(S('text', 'Saved'))}, ${I('ms', 2000) >>> 0}u);`);
+		add('zl_ui_anim_stop(o, NULL);   ' + ccom('stays on screen at its design place; delete it or use zl_ui_toast_show() yourself for a short message'));
+		add('zl_ui_set_opa(o, 255);');
+		add('zl_ui_set_at(o, ZL_UI_AT_TOP_LEFT, 0, 0);');
+		add('o->max_w = 0;');
+		break;
+	/* 7. Charts and data (sample data as in the preview; give it yours with zl_ui_chart_set) */
+	case 'chart': {
+		use.wave = true;
+		const pts = I('points', 12), ns = I('series', 1);
+		add(`o = zl_ui_chart_create(scr, ${CHART[pick(S('kind', 'line'), ['line', 'bar', 'area'], 0)]}, ${pts});`);
+		add('{ const zl_color col[4] = { ZL_UI_COLOR_PRIMARY, th->success, th->warning, th->danger };');
+		add(`  for (int s = 0; s < ${ns} && s < 4; s++) {`);
+		add('    int id = zl_ui_chart_series(o, col[s]);');
+		add(`    for (int i = 0; i < ${pts}; i++) zl_ui_chart_set(o, id, i, (int16_t)(ui_sample_wave[(i + s * 5) % 16] - s * 12));   ${ccom('sample data')}`);
+		add('  }');
+		add('}');
+		break;
+	}
+	case 'sparkline': {
+		use.wave = true;
+		const pts = I('points', 16);
+		add(`o = zl_ui_sparkline_create(scr, ${pts});`);
+		add('zl_ui_chart_range(o, 30, 90);');
+		add(`for (int i = 0; i < ${pts}; i++) zl_ui_chart_set(o, 0, i, ui_sample_wave[i % 16]);   ${ccom('sample data')}`);
+		break;
+	}
+	case 'pie': {
+		add(`o = zl_ui_pie_create(scr, ${I('donut', 1) ? 'true' : 'false'});`);
+		const vals = lines(S('values', '')).slice(0, 8);
+		if (vals.length) {
+			add('{ const zl_color col[8] = { th->primary, th->success, th->warning, th->danger, th->muted, 0x7c3aed, 0x0ea5e9, 0xf472b6 };');
+			vals.forEach((s, i) => { const m = /^\d*/.exec(s.slice(0, 127))[0]; add(`  zl_ui_pie_add(o, ${m ? Number(m) | 0 : 0}, col[${i}]);`); });
+			add('}');
+		}
+		break;
+	}
+	case 'heatmap': {
+		use.heat = true;
+		const c = I('cols', 8), r = I('rows', 5);
+		add(`o = zl_ui_heatmap_create(scr, ${c > 64 ? 64 : c}, ${r > 64 ? 64 : r}, ui_sample_heat);   ${ccom('sample data')}`);
+		break;
+	}
+	case 'table': {
+		const r = I('rows', 4), c = I('cols', 3);
+		add(`o = zl_ui_table_create(scr, ${r}, ${c});`);
+		lines(S('header', '')).slice(0, Math.max(0, c)).forEach((h, i) => add(`zl_ui_table_set(o, 0, ${i}, ${cstr(h.slice(0, 127))});`));
+		break;
+	}
+	case 'calendar': add(`o = zl_ui_calendar_create(scr, ${I('year', 2026)}, ${I('month', 12)}, ${I('day', 27)});`); break;
+	/* 8. Gauges and indicators */
+	case 'gauge': add(`o = zl_ui_gauge_create(scr, ${I('min', 0)}, ${I('max', 200)}, ${I('value', 60)}, ${cstr(S('unit', ''))});`); break;
+	case 'scale': add(`o = zl_ui_scale_create(scr, ${I('min', 0)}, ${I('max', 100)}, ${I('major', 5)}, ${I('minor', 4)}, ${I('vertical', 0) ? 'true' : 'false'});`); break;
+	case 'clock': add(`o = zl_ui_clock_create(scr, ${I('h', 10)}, ${I('m', 10)}, ${I('s', 30)});`); break;
+	case 'segment_display': add(`o = zl_ui_segment_display_create(scr, ${cstr(S('text', '12:45'))}, ${Math.trunc(w.h * 7 / 10)});`); break;
+	case 'battery': add(`o = zl_ui_battery_create(scr, ${I('value', 70)}, ${I('charging', 0) ? 'true' : 'false'});`); break;
+	case 'signal': add(`o = zl_ui_signal_create(scr, ${I('bars', 3)});`); break;
+	case 'thermometer': add(`o = zl_ui_thermometer_create(scr, ${I('min', -10)}, ${I('max', 50)}, ${I('value', 24)});`); break;
+	case 'compass': add(`o = zl_ui_compass_create(scr, ${I('heading', 45)});`); break;
+	case 'canvas':
+		use.canvas = true;
+		add('o = zl_ui_canvas_create(scr, 160, 120, ui_sample_canvas);   ' + ccom('160x120 XRGB8888 pixels you draw into'));
+		break;
+	default: return null;
+	}
+	return L;
+}
+
+/* everything the generated files need from the IR */
+export function emitFull(ir) {
+	const use = {};
+	const all = ir.screens.flatMap((s) => s.widgets);
+	const known = all.filter((w) => w.known);
+	const vars = known.filter((w) => FULL_VARS[w.type]);
+	const events = known.filter((w) => FULL_EVENTS.has(w.type));
+	const SID = (s) => 'UI_SCREEN_' + s.id.toUpperCase();
+
+	/* ---- screens ---- */
+	const builds = ir.screens.map((s) => {
+		const out = [`/* screen "${s.name.replace(/\*\//g, '* /')}" */`, `static void build_${s.id}(zl_ui_obj *scr)`, '{', '\tconst zl_ui_theme *th = zl_ui_theme_get();', '\tzl_ui_obj *o;', '\t(void)th; (void)o;'];
+		for (const w of s.widgets) {
+			const body = w.known ? widget(w, use) : null;
+			if (!body) { out.push(`\t${ccom(`"${w.id}": widget type "${w.type}" is not in zerolag-ui, skipped (it shows as "?" in Studio)`)}`); continue; }
+			out.push(`\t/* ${w.id}: ${w.name} */`);
+			out.push('\t{');
+			for (const l of body) out.push('\t\t' + l);
+			out.push(`\t\tui_place(o, ${w.x}, ${w.y}, ${w.w}, ${w.h}, ${(w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)});`);
+			if (FULL_EVENTS.has(w.type)) out.push(`\t\tzl_ui_set_cb(o, cb_${w.id}, NULL);`);
+			out.push(`\t\tui_${w.id} = o;`);
+			out.push('\t}');
+		}
+		out.push('}');
+		return out.join('\n');
+	});
+
+	/* ---- header ---- */
+	const h = [genHeader('ui_gen.h', ir, 'your UI as C code. Written new on every export: do not edit, put your code in ui_user.c.'), '',
+		'#ifndef UI_GEN_H', '#define UI_GEN_H', '#include "zl_ui.h"', '', '#ifdef __cplusplus', 'extern "C" {', '#endif', '',
+		`#define UI_SCREEN_W ${ir.display.w}`, `#define UI_SCREEN_H ${ir.display.h}`,
+		`#define UI_SCREEN_FMT ${ir.display.color === 'xrgb8888' ? 'ZL_UI_FMT_XRGB8888' : 'ZL_UI_FMT_RGB565'}   /* the panel's own byte order may need ZL_UI_FMT_RGB565_SWAP */`,
+		`#define UI_THEME ${C_THEME(ir.theme.key)}`,
+		...(ir.display.shape && ir.display.shape !== 'rect' ? [`/* display shape in Studio: ${ir.display.shape}. The code draws the whole ${ir.display.w} x ${ir.display.h} framebuffer; the panel shows only its shape. */`] : []),
+		`#define UI_POOL_SIZE ${ir.poolSize || 32768}u   /* bytes for zl_ui_init(); Studio's estimate for this design */`, '',
+		'/* screens */',
+		'enum {', ...ir.screens.map((s) => `\t${SID(s)},   /* ${s.name.replace(/\*\//g, '* /')} */`), '\tUI_SCREEN_COUNT', '};', '',
+		'/* widgets of the screen that is shown (NULL while their screen is not shown) */',
+		...known.map((w) => `extern zl_ui_obj *ui_${w.id};`), '',
+		'/* values that follow the widgets (kept when you change screens) */',
+		...vars.flatMap((w) => (FULL_VARS[w.type] === 'range'
+			? [`extern int32_t ui_lo_${w.id}, ui_hi_${w.id};`]
+			: [`extern int32_t ui_val_${w.id};   /* ${FULL_VARS[w.type]} */`])), '',
+		'void ui_init(void);          /* after zl_ui_init(): sets the theme and shows the first screen */',
+		'void ui_show(int screen);    /* show a screen now (not from inside a widget callback) */',
+		'void ui_go(int screen);      /* show a screen on the next zl_ui_tick(): safe from callbacks */',
+		'int  ui_current(void);       /* the screen that is shown */',
+		...ir.screens.map((s) => `static inline void ui_show_${s.id}(void) { ui_go(${SID(s)}); }`), '',
+		'/* your code (ui_user.c); each has an empty default, so leave out what you do not need */',
+		'void ui_user_init(void);                      /* once, after the first screen is shown */',
+		'void ui_on_screen(int screen);                /* after a screen was built */',
+		...events.map((w) => `void ui_on_${w.id}(zl_ui_obj *o, zl_ui_event *e);`), '',
+		'#ifdef __cplusplus', '}', '#endif', '#endif', ''].join('\n');
+
+	/* ---- helpers and samples ---- */
+	const helpers = [];
+	if (use.fontForH) helpers.push('/* the biggest theme font that fits a height (as in the preview) */',
+		'static const zl_ui_font *ui_font_for_h(int h)', '{', '\tconst zl_ui_theme *t = zl_ui_theme_get();',
+		'\tconst zl_ui_font *f[5] = { t->small, t->normal, t->large, t->title, t->huge };',
+		'\tconst zl_ui_font *best = f[0];', '\tfor (int i = 0; i < 5; i++) if (f[i] && f[i]->line_h <= h) best = f[i];', '\treturn best;', '}', '');
+	if (use.wave) helpers.push('/* sample data for charts (as in the preview) */', 'static const int16_t ui_sample_wave[16] = { 42, 55, 63, 58, 47, 40, 46, 61, 72, 70, 59, 52, 57, 68, 80, 76 };', '');
+	if (use.heat) helpers.push('static uint8_t ui_sample_heat[64 * 64];   /* sample heatmap values; fill with yours */', '');
+	if (use.canvas) helpers.push('static uint32_t ui_sample_canvas[160 * 120];   /* canvas pixels (XRGB8888) */', '');
+	if (use.image) helpers.push('static uint16_t ui_sample_image_px[64 * 64];', 'static zl_ui_image_dsc ui_sample_image;', '');
+	const samples = [];
+	if (use.heat) samples.push('\tfor (int i = 0; i < 64 * 64; i++) ui_sample_heat[i] = (uint8_t)((i % 64) * 3 + (i / 64) * 5 + ((i * 37) % 23) * 4);');
+	if (use.canvas) samples.push('\tfor (int y = 0; y < 120; y++)', '\t\tfor (int x = 0; x < 160; x++) ui_sample_canvas[y * 160 + x] = (uint32_t)((x * 255 / 159) << 16 | (y * 255 / 119) << 8 | 0x60);');
+	if (use.image) samples.push('\tfor (int y = 0; y < 64; y++)', '\t\tfor (int x = 0; x < 64; x++) {',
+		'\t\t\tint r = x * 31 / 63, g = (63 - y) * 63 / 63, b = ((x + y) / 8 & 1) ? 31 : 12;',
+		'\t\t\tui_sample_image_px[y * 64 + x] = (uint16_t)(r << 11 | g << 5 | b);', '\t\t}',
+		'\tui_sample_image.w = 64; ui_sample_image.h = 64;', '\tui_sample_image.fmt = ZL_UI_IMG_RGB565; ui_sample_image.data = ui_sample_image_px;');
+
+	const cbs = events.map((w) => {
+		const k = FULL_VARS[w.type];
+		const keep = k === 'value' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) ui_val_${w.id} = zl_ui_get_value(o);`
+			: k === 'checked' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) ui_val_${w.id} = zl_ui_is_checked(o);`
+				: k === 'selected' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) ui_val_${w.id} = zl_ui_get_selected(o);`
+					: k === 'range' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) zl_ui_range_get(o, &ui_lo_${w.id}, &ui_hi_${w.id});` : '';
+		return `UI_WEAK void ui_on_${w.id}(zl_ui_obj *o, zl_ui_event *e) { (void)o; (void)e; }\n` +
+			`static void cb_${w.id}(zl_ui_obj *o, zl_ui_event *e) { ${keep ? keep + ' ' : ''}ui_on_${w.id}(o, e); }`;
+	});
+
+	const c = [genHeader('ui_gen.c', ir, 'your UI as C code. Written new on every export: do not edit, put your code in ui_user.c.'), '',
+		'#include "ui_gen.h"', '', '#if defined(__GNUC__) || defined(__clang__)', '#define UI_WEAK __attribute__((weak))', '#else',
+		'#define UI_WEAK   /* no weak symbols: write every ui_on_... in ui_user.c */', '#endif', '',
+		...known.map((w) => `zl_ui_obj *ui_${w.id};`), '',
+		...vars.map((w) => (FULL_VARS[w.type] === 'range'
+			? `int32_t ui_lo_${w.id} = ${cInt(w.p.lo, 25)}, ui_hi_${w.id} = ${cInt(w.p.hi, 75)};`
+			: `int32_t ui_val_${w.id} = ${varInit(w)};`)), '',
+		'static int ui_cur = -1, ui_next = -1, ui_go_timer = -1;', '',
+		'UI_WEAK void ui_user_init(void) {}', 'UI_WEAK void ui_on_screen(int screen) { (void)screen; }', ...cbs, '',
+		...helpers,
+		'static void ui_place(zl_ui_obj *o, zl_coord x, zl_coord y, zl_coord w, zl_coord h, int flags)', '{',
+		'\tif (!o) return;', '\tzl_ui_set_pos(o, x, y);', '\tzl_ui_set_size(o, w, h);',
+		'\tif (flags & 2) zl_ui_set_flag(o, ZL_UI_DISABLED, true);', '\tif (flags & 1) zl_ui_set_hidden(o, true);', '}', '',
+		...builds.flatMap((b) => [b, '']),
+		'static void ui_forget(void)', '{', ...known.map((w) => `\tui_${w.id} = NULL;`), '}', '',
+		'/* Delete all children. Not zl_ui_obj_clean(): inside a timer or an event zerolag-ui',
+		' * deletes later, so it would wait for ever; this walks the list once instead. */',
+		'static void ui_clear(zl_ui_obj *p)', '{', '\tfor (zl_ui_obj *c = p->child, *nx; c; c = nx) {', '\t\tnx = c->next;', '\t\tzl_ui_obj_del(c);', '\t}',
+		'\tp->scroll_x = p->scroll_y = 0;', '}', '',
+		'void ui_show(int screen)', '{', '\tif (screen < 0 || screen >= UI_SCREEN_COUNT) return;', '\tzl_ui_obj *scr = zl_ui_screen();',
+		'\tui_clear(scr);', '\tui_clear(zl_ui_top_layer());', '\tui_forget();',
+		'\tzl_ui_set_pad(scr, 0, 0);', '\tzl_ui_set_flag(scr, ZL_UI_SCROLLABLE, false);', '\tui_cur = screen;', '\tswitch (screen) {',
+		...ir.screens.map((s) => `\tcase ${SID(s)}: build_${s.id}(scr); break;`), '\t}', '\tui_on_screen(screen);', '}', '',
+		'static void ui_go_cb(void *user)', '{', '\t(void)user;', '\tzl_ui_timer_del(ui_go_timer);', '\tui_go_timer = -1;', '\tui_show(ui_next);', '}', '',
+		'void ui_go(int screen)', '{', '\tui_next = screen;', '\tif (ui_go_timer < 0) ui_go_timer = zl_ui_timer_add(0, ui_go_cb, NULL);', '}', '',
+		'int ui_current(void) { return ui_cur; }', '',
+		'void ui_init(void)', '{', ...samples, '\tzl_ui_use_theme(UI_THEME);', '\tui_show(0);', '\tui_user_init();', '}', ''].join('\n');
+
+	/* ---- ui_user.c (written once) ---- */
+	const u = ['/* ui_user.c: YOUR code for the UI "' + String(ir.name).replace(/\*\//g, '* /') + '".',
+		' * zerolag-ui Studio writes this file only once, on the first export, and never over it.',
+		' * Every function here is optional: delete what you do not need.',
+		' * New widgets you add later get an empty default in ui_gen.c; copy their',
+		' * ui_on_... line from ui_gen.h to here when you want to use them. */', '',
+		'#include "ui_gen.h"', '',
+		'void ui_user_init(void)', '{', '\t/* runs once after the first screen is shown: start sensors, timers ... */', '}', '',
+		'void ui_on_screen(int screen)', '{', '\t(void)screen;   /* a screen was built: ui_... handles of its widgets are ready */', '}', ''];
+	for (const w of events) {
+		const k = FULL_VARS[w.type];
+		const hint = k === 'value' ? `/* ui_val_${w.id} has the new value */`
+			: k === 'checked' ? `/* ui_val_${w.id} is 1 when on */`
+				: k === 'selected' ? `/* ui_val_${w.id} is the chosen item */`
+					: k === 'range' ? `/* ui_lo_${w.id} .. ui_hi_${w.id} */`
+						: w.type === 'button' && ir.screens.length > 1 ? `/* go to another screen: ui_show_${ir.screens.find((s) => !s.widgets.includes(w))?.id || ir.screens[0].id}(); */` : '';
+		const code = k ? 'ZL_UI_EV_VALUE_CHANGED' : 'ZL_UI_EV_CLICKED';
+		u.push(`void ui_on_${w.id}(zl_ui_obj *o, zl_ui_event *e)`, '{', '\t(void)o;', `\tif (e->code == ${code}) {`, `\t\t${hint || '/* ' + w.name + ' "' + w.id + '" */'}`, '\t}', '}', '');
+	}
+	return { 'ui_gen.h': h, 'ui_gen.c': c, 'ui_user.c': u.join('\n') };
+}

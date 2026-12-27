@@ -1,6 +1,15 @@
 {
   "about": "Example designs of zerolag-ui Studio. © 2026 Araham Abeddin. Licensed under the Apache License 2.0. Open one with editor/?example=<id>.",
   "examples": [
-    { "id": "round-watch", "name": "Round watch face (GC9A01 240 x 240)", "file": "round-watch.design.json" }
+    {
+      "id": "round-watch",
+      "name": "Round watch face (GC9A01 240 x 240)",
+      "file": "round-watch.design.json"
+    },
+    {
+      "id": "ai-fan",
+      "name": "Fan controller made by an AI through the MCP server (ESP32 2.8\")",
+      "file": "ai-fan.design.json"
+    }
   ]
 }

@@ -1,0 +1,84 @@
+// © 2026 Araham Abeddin. Licensed under the Apache License 2.0.
+// Example designs for the export tests: every widget of both editions, every
+// theme, both colour formats, hidden / disabled, several screens, and texts
+// that are hard for C (quotes, backslashes, UTF-8, comment ends).
+
+const base = (toolkit, board, w, h, color, theme, screens, name) => ({
+	format: 'zerolag-ui-studio', version: 3,
+	meta: { name, created: '2026-12-27T00:00:00.000Z', modified: '2026-12-27T00:00:00.000Z', studio: '0.1.0' },
+	toolkit, board, display: { w, h, color, dpi: null, shape: { type: 'rect' } }, theme,
+	grid: { show: true, snap: true, unit: 'px', spacing: 8, style: 'lines', majorEvery: 4, color: '#78a0ff', opacity: 0.16 },
+	variables: [], screens,
+});
+
+/* widgets placed row after row at their default size; a new screen when full */
+function pack(tk, W, H, pad, tag) {
+	const screens = [];
+	let ws = [], x = pad, y = pad, rowH = 0;
+	for (const d of tk.widgets) {
+		const w = Math.min(d.w, W - 2 * pad), h = Math.min(d.h, H - 2 * pad);
+		if (x + w > W - pad) { x = pad; y += rowH + pad; rowH = 0; }
+		if (y + h > H - pad) { screens.push(ws); ws = []; x = pad; y = pad; rowH = 0; }
+		ws.push({ id: d.type + '_1', type: d.type, x, y, w, h, props: {}, hidden: false, disabled: false });
+		x += w + pad; rowH = Math.max(rowH, h);
+	}
+	if (ws.length) screens.push(ws);
+	return screens.map((widgets, i) => ({ id: `${tag}_${i}`, name: `${tag} ${i}`, widgets }));
+}
+
+import { readFileSync } from 'node:fs';
+import { migrate, normalize } from '../../editor/js/core/model.js';
+
+export function examples(reg) {
+	const full = reg.toolkits.get('zerolag-ui'), lite = reg.toolkits.get('zerolag-ui-lite');
+	const out = [];
+	for (const th of full.themes) out.push({ name: 'full-' + th.key, design: base('zerolag-ui', 'custom', 480, 320, 'rgb565', th.key, pack(full, 480, 320, 6, 's'), 'All widgets ' + th.name) });
+	out.push({ name: 'full-xrgb', design: base('zerolag-ui', 'linux-fb-1024x600', 1024, 600, 'xrgb8888', 'dark', pack(full, 1024, 600, 10, 'big'), 'All widgets XRGB8888') });
+	const hd = pack(full, 480, 320, 6, 'hd');
+	hd[0].widgets = hd[0].widgets.map((w, i) => ({ ...w, hidden: i % 3 === 1, disabled: i % 3 === 2 }));
+	out.push({ name: 'full-hidden-disabled', design: base('zerolag-ui', 'custom', 480, 320, 'rgb565', 'dark', [hd[0]], 'Hidden and disabled') });
+	/* values that are hard for C and changed settings */
+	out.push({ name: 'full-tricky', design: base('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'ocean', [{ id: 'main', name: 'Main */ "x"', widgets: [
+		{ id: 'q', type: 'label', x: 4, y: 4, w: 232, h: 40, props: { text: 'Say "hi" \\ */ temp 23°C ½', size: 'large', align: 'center', mode: 'dots' } },
+		{ id: 'neg', type: 'slider', x: 4, y: 50, w: 232, h: 24, props: { min: -50, max: 50, value: -12.7 } },
+		{ id: 'btn', type: 'button', x: 4, y: 84, w: 110, h: 40, props: { text: 'Start ▶', kind: 'round' } },
+		{ id: 'dd', type: 'dropdown', x: 124, y: 84, w: 112, h: 36, props: { items: 'Uno\nDue\nTre', selected: 2 } },
+		{ id: 'pie2', type: 'pie', x: 4, y: 130, w: 90, h: 90, props: { donut: false, values: '10\n20x\n\n70' } },
+		{ id: 'tb', type: 'table', x: 100, y: 130, w: 136, h: 90, props: { rows: 3, cols: 2, header: 'K\n"V"\nextra' } },
+		{ id: 'ic', type: 'icon', x: 4, y: 230, w: 40, h: 40, props: { symbol: 'wifi' } },
+		{ id: 'cont', type: 'container', x: 50, y: 230, w: 100, h: 80, props: { layout: 'column' } },
+		{ id: 'sw', type: 'switch', x: 160, y: 230, w: 60, h: 30, props: { checked: false } },
+		{ id: 'unknown', type: 'not_a_widget', x: 160, y: 270, w: 60, h: 30, props: {} },
+	] }], 'Tricky "texts" */') });
+	/* Studio's starter design (editor/js/main.js starter()): two screens */
+	const def = (t) => Object.fromEntries((full.widgets.find((w) => w.type === t)?.props || []).map((p) => [p.key, p.default]));
+	const M = (id, type, x, y, w, h, props = {}) => ({ id, type, x, y, w, h, props: { ...def(type), ...props }, hidden: false, disabled: false });
+	out.push({ name: 'full-motor', design: base('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'dark', [
+		{ id: 'main', name: 'Main', widgets: [M('status', 'statusbar', 0, 0, 240, 24, { time: '09:41', wifi: 3, battery: 76 }), M('title', 'label', 16, 32, 208, 32, { text: 'Motor 1', size: 'title' }),
+			M('speed', 'arc', 56, 72, 128, 128, { value: 65 }), M('run_label', 'label', 16, 216, 120, 28, { text: 'Running' }), M('run', 'switch', 168, 216, 56, 28, { checked: true }),
+			M('power', 'slider', 16, 256, 208, 24, { value: 40 }), M('stop', 'button', 16, 288, 96, 28, { text: 'Stop', kind: 'danger' }), M('settings', 'button', 128, 288, 96, 28, { text: 'Settings', kind: 'outline' })] },
+		{ id: 'settings_screen', name: 'Settings', widgets: [M('set_title', 'label', 16, 32, 208, 28, { text: 'Settings', size: 'title' }), M('mode', 'segmented', 16, 72, 208, 32, { items: 'Auto\nManual\nOff' }),
+			M('wifi_on', 'checkbox', 16, 120, 208, 28, { text: 'Wi-Fi', checked: true }), M('brightness', 'bar', 16, 164, 208, 14, { value: 70 }), M('back', 'button', 16, 280, 208, 32, { text: 'Back' })] },
+	], 'Motor panel') });
+	/* the round watch example of the display shapes (design format 3, GC9A01 240 x 240 circle) */
+	out.push({ name: 'full-round-watch', design: normalize(migrate(JSON.parse(readFileSync(new URL('../../editor/examples/round-watch.design.json', import.meta.url), 'utf8')))) });
+	/* the design an AI made through the MCP server (tools/mcp/examples/ai-fan.mjs) */
+	out.push({ name: 'full-ai-fan', design: normalize(migrate(JSON.parse(readFileSync(new URL('../../editor/examples/ai-fan.design.json', import.meta.url), 'utf8')))) });
+	for (const th of lite.themes) out.push({ name: 'lite-' + th.key, design: base('zerolag-ui-lite', 'uno-ssd1306-128x64', 128, 64, 'mono', th.key, pack(lite, 128, 64, 1, 'p'), 'Lite ' + th.name) });
+	out.push({ name: 'lite-128x32', design: base('zerolag-ui-lite', 'nano-ssd1306-128x32', 128, 32, 'mono', 'oled_white', pack(lite, 128, 32, 1, 'q'), 'Lite 128x32') });
+	/* a small 2-screen panel that fits an Arduino Uno (all 46 lite widgets need a Mega) */
+	const LW = (id, type, x, y, w, h, props = {}) => ({ id, type, x, y, w, h, props, hidden: false, disabled: false });
+	out.push({ name: 'lite-panel', design: base('zerolag-ui-lite', 'uno-ssd1306-128x64', 128, 64, 'mono', 'oled_white', [
+		{ id: 'home', name: 'Home', widgets: [LW('bar_top', 'statusbar', 0, 0, 128, 10, { title: 'Pump', time: '08:30' }), LW('temp', 'bignum', 0, 14, 60, 24, { value: 23.5 }),
+			LW('pump', 'toggle', 100, 16, 22, 10), LW('speed', 'slider', 0, 42, 90, 10, { value: 60 }), LW('go_set', 'button', 94, 52, 34, 12, { text: 'Set' })] },
+		{ id: 'setup', name: 'Setup', widgets: [LW('menu', 'list', 0, 0, 128, 52, { items: 'Speed\nTimer\nAbout' }), LW('back', 'button', 0, 52, 40, 12, { text: 'Back' })] },
+	], 'Pump panel') });
+	out.push({ name: 'lite-tricky', design: base('zerolag-ui-lite', 'mega-sh1106-128x64', 128, 64, 'mono', 'oled_white', [{ id: 'main', name: 'Main', widgets: [
+		{ id: 'a', type: 'label', x: 0, y: 0, w: 128, h: 10, props: { text: 'Say "hi" \\', align: 'center', inverted: true } },
+		{ id: 'n', type: 'number', x: 0, y: 12, w: 128, h: 10, props: { text: 'Temp', value: -3.25, unit: 'C' } },
+		{ id: 'c', type: 'clock', x: 0, y: 24, w: 60, h: 10, props: { text: '7:05:09', seconds: true } },
+		{ id: 'm', type: 'msgbox', x: 2, y: 30, w: 110, h: 30, props: { title: 'A very long title that goes on and on and on past 46', text: 'Text', buttons: 'No\nYes' } },
+		{ id: 'big', type: 'label', x: 300, y: -5, w: 400, h: 10, props: { text: 'off screen' } },
+	] }], 'Lite tricky') });
+	return out;
+}

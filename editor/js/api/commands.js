@@ -1,0 +1,338 @@
+/* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
+/* The Command API: every thing Studio can do, as named commands with a JSON
+ * Schema for their arguments. AI tools (through the MCP server in
+ * tools/mcp/), scripts and tests drive Studio with it. Every change goes
+ * through the command bus, so it is ONE undo step, the same as a change made
+ * by hand. It works on a Studio core: { model, cmds, reg, state } (the
+ * editor in a browser tab, or createHeadless() in Node).
+ *
+ *   const api = new StudioAPI(core);
+ *   await api.call('addWidget', { type: 'slider', x: 16, y: 40 });
+ *
+ * Errors are thrown as ApiError with a message that says how to fix the call. */
+
+import { check } from './schema.js';
+import { createDesign, migrate, validate, normalize, isCName, toCName } from '../core/model.js';
+import { addWidgets, removeWidgets, updateWidgets, moveInOrder, addScreen, removeScreen, updateScreen, updateDesign } from '../core/commands.js';
+import { generate } from '../gen/generate.js';
+import { buildScene } from '../render/scene.js';
+import { encodePNG, toBase64 } from './png.js';
+
+export class ApiError extends Error {}
+const fail = (m) => { throw new ApiError(m); };
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+const ID = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*$', description: 'a C name: letters, digits and _, not starting with a digit' };
+const SCREEN = { type: 'string', description: 'screen id; leave out for the screen that is open' };
+const NUM = (d) => ({ type: 'number', description: d });
+const obj = (props, required = []) => ({ type: 'object', properties: props, required, additionalProperties: false });
+
+function tkOf(core) { return core.reg.toolkits.get(core.model.design.toolkit); }
+function screenOf(core, sid) {
+	const d = core.model.design, id = sid ?? core.state.screen ?? d.screens[0].id;
+	return d.screens.find((s) => s.id === id) || fail(`No screen "${id}". Screens: ${d.screens.map((s) => s.id).join(', ')}. Use listScreens.`);
+}
+function findWidget(core, id) {
+	for (const s of core.model.design.screens) { const w = s.widgets.find((x) => x.id === id); if (w) return { s, w }; }
+	return fail(`No widget "${id}". Use listWidgets to see the ids.`);
+}
+function defOf(core, type) {
+	const tk = tkOf(core), d = tk.widgets.find((x) => x.type === type);
+	if (d) return d;
+	const other = [...core.reg.toolkits.values()].find((t) => t !== tk && t.widgets.some((x) => x.type === type));
+	const near = tk.widgets.filter((x) => x.type.includes(type) || type.includes(x.type) || x.name.toLowerCase().includes(type.toLowerCase())).map((x) => x.type);
+	fail(`Widget type "${type}" is not in ${tk.name}, the toolkit of board "${core.model.design.board}".` +
+		(other ? ` It is in ${other.name}: switch with setBoard to a board that uses ${other.name}${tk.mono ? ' (a 32-bit board, for example esp32-ili9341-240x320)' : ''}.` : '') +
+		(near.length ? ` Similar types here: ${near.join(', ')}.` : '') + ' Use listWidgetTypes for the full list.');
+}
+function checkProps(def, props) {
+	const known = new Map((def.props || []).map((p) => [p.key, p]));
+	for (const [k, v] of Object.entries(props)) {
+		const p = known.get(k);
+		if (!p) fail(`"${def.type}" has no setting "${k}". Its settings: ${[...known.keys()].join(', ') || 'none'}.`);
+		if (p.kind === 'number' && typeof v !== 'number') fail(`${def.type}.${k} must be a number.`);
+		if (p.kind === 'number' && ((p.min !== undefined && v < p.min) || (p.max !== undefined && v > p.max))) fail(`${def.type}.${k} must be between ${p.min ?? '-∞'} and ${p.max ?? '∞'}.`);
+		if (p.kind === 'bool' && typeof v !== 'boolean') fail(`${def.type}.${k} must be true or false.`);
+		if ((p.kind === 'text' || p.kind === 'lines' || p.kind === 'color') && typeof v !== 'string') fail(`${def.type}.${k} must be text${p.kind === 'lines' ? ' (one item per line, split with \\n)' : ''}.`);
+		if (p.kind === 'color' && !/^#[0-9a-fA-F]{6}$/.test(v)) fail(`${def.type}.${k} must be a colour like "#22c55e".`);
+		if (p.kind === 'select' && !p.options.includes(v)) fail(`${def.type}.${k} must be one of: ${p.options.join(', ')}.`);
+	}
+}
+function outside(d, w) { return w.x < 0 || w.y < 0 || w.x + w.w > d.display.w || w.y + w.h > d.display.h; }
+const brief = (w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled });
+
+export const COMMANDS = {
+	/* ------------------------------------------------ look */
+	getDesign: {
+		description: 'The whole design as JSON (docs/design-format.md): board, display, theme, screens and widgets.',
+		input: obj({}), run: (c) => clone(c.model.design),
+	},
+	listBoards: {
+		description: 'Boards Studio knows, with screen size, colour format, chip, flash / RAM (KB) and which toolkit they use. Arduino Uno / Nano / Mega use zerolag-ui lite (1-bit OLED, fewer widgets).',
+		input: obj({}),
+		run: (c) => [...c.reg.boards.values()].map((b) => ({ id: b.id, name: b.name, w: b.w, h: b.h, color: b.color, chip: b.chip, flashKB: b.flash, ramKB: b.ram, touch: b.touch, toolkit: b.toolkit, lite: c.reg.toolkits.get(b.toolkit)?.mono || false, custom: !!b.custom })),
+	},
+	listWidgetTypes: {
+		description: 'Widget types of the design\'s toolkit (or of the toolkit given): type, name, group, default size and every setting with its kind, default and allowed values. lite: true means zerolag-ui lite (Uno / Nano / Mega).',
+		input: obj({ toolkit: { type: 'string', enum: ['zerolag-ui', 'zerolag-ui-lite'], description: 'leave out for the design\'s toolkit' } }),
+		run(c, a) {
+			const tk = a.toolkit ? c.reg.toolkits.get(a.toolkit) : tkOf(c);
+			return { toolkit: tk.id, lite: !!tk.mono, themes: tk.themes.map((t) => t.key), groups: tk.groups,
+				widgets: tk.widgets.map((d) => ({ type: d.type, name: d.name, group: d.group, w: d.w, h: d.h,
+					props: (d.props || []).map((p) => ({ key: p.key, label: p.label, kind: p.kind, default: p.default, ...(p.options ? { options: p.options } : {}), ...(p.min !== undefined ? { min: p.min } : {}), ...(p.max !== undefined ? { max: p.max } : {}) })) })) };
+		},
+	},
+	listScreens: {
+		description: 'Screens of the design: id, name and how many widgets. "current" is the screen that new widgets go on.',
+		input: obj({}), run: (c) => ({ current: screenOf(c).id, screens: c.model.design.screens.map((s) => ({ id: s.id, name: s.name, widgets: s.widgets.length })) }),
+	},
+	listWidgets: {
+		description: 'Widgets of one screen in drawing order (the last is on top), with position, size and settings.',
+		input: obj({ screen: SCREEN }), run: (c, a) => screenOf(c, a.screen).widgets.map(brief),
+	},
+	/* ------------------------------------------------ design */
+	newDesign: {
+		description: 'Start a new, empty design for a board (clears undo). Use listBoards for the ids.',
+		input: obj({ name: { type: 'string' }, board: { type: 'string', description: 'board id, for example esp32-ili9341-240x320 or uno-ssd1306-128x64' } }, ['board']),
+		run(c, a) {
+			const b = c.reg.boards.get(a.board) || fail(`No board "${a.board}". Boards: ${[...c.reg.boards.keys()].join(', ')}.`);
+			const tk = c.reg.toolkits.get(b.toolkit);
+			const d = createDesign({ name: a.name || 'My UI', board: b.id, toolkit: tk.id, screen: { w: b.w, h: b.h, color: b.color }, theme: tk.defaultTheme, shape: b.shape });
+			if (tk.mono) d.grid.spacing = 2;
+			c.load(d);
+			return { board: b.id, toolkit: tk.id, display: d.display, screen: d.screens[0].id };
+		},
+	},
+	loadDesign: {
+		description: 'Open a design from its JSON (older versions are upgraded). Clears undo.',
+		input: obj({ design: { type: 'object' } }, ['design']),
+		run(c, a) {
+			let d;
+			try { d = normalize(migrate(clone(a.design))); } catch (e) { fail(e.message); }
+			const bad = validate(d);
+			if (bad.length) fail('The design has problems: ' + bad.slice(0, 5).join(' '));
+			if (!c.reg.toolkits.get(d.toolkit)) fail(`Unknown toolkit "${d.toolkit}".`);
+			c.load(d);
+			return { name: d.meta.name, screens: d.screens.length };
+		},
+	},
+	setBoard: {
+		description: 'Change the board (and with it the screen size and maybe the toolkit). Widgets the new toolkit does not have stay in the design but are left out of the code until you change them.',
+		input: obj({ board: { type: 'string' } }, ['board']),
+		run(c, a) {
+			const d = c.model.design, b = c.reg.boards.get(a.board) || fail(`No board "${a.board}". Use listBoards.`);
+			const tk = c.reg.toolkits.get(b.toolkit);
+			const before = { board: d.board, toolkit: d.toolkit, display: clone(d.display), theme: d.theme };
+			const after = { board: b.id, toolkit: tk.id, display: b.custom ? clone(d.display) : { w: b.w, h: b.h, color: b.color, dpi: null, shape: clone(b.shape || { type: 'rect' }) }, theme: tk.id !== d.toolkit ? tk.defaultTheme : d.theme };
+			c.cmds.run(updateDesign(before, after, 'Board'));
+			const missing = [], off = [];
+			for (const s of d.screens) for (const w of s.widgets) { if (!tk.widgets.some((x) => x.type === w.type)) missing.push(w.id); if (outside(d, w)) off.push(w.id); }
+			return { board: b.id, toolkit: tk.id, display: d.display, theme: d.theme, notInToolkit: missing, outsideScreen: off };
+		},
+	},
+	setTheme: {
+		description: 'Change the theme (colours). Use listWidgetTypes for the theme keys of the toolkit.',
+		input: obj({ theme: { type: 'string' } }, ['theme']),
+		run(c, a) {
+			const d = c.model.design, tk = tkOf(c);
+			if (!tk.themes.some((t) => t.key === a.theme)) fail(`No theme "${a.theme}" in ${tk.name}. Themes: ${tk.themes.map((t) => t.key).join(', ')}.`);
+			if (a.theme !== d.theme) c.cmds.run(updateDesign({ theme: d.theme }, { theme: a.theme }, 'Theme'));
+			return { theme: a.theme };
+		},
+	},
+	setScreenSize: {
+		description: 'Screen size in pixels, only for the "custom" board.',
+		input: obj({ w: { type: 'integer', minimum: 8, maximum: 4096 }, h: { type: 'integer', minimum: 8, maximum: 4096 } }, ['w', 'h']),
+		run(c, a) {
+			const d = c.model.design;
+			if (d.board !== 'custom') fail(`The board "${d.board}" has a fixed screen. Use setBoard with "custom" first.`);
+			c.cmds.run(updateDesign({ 'display.w': d.display.w, 'display.h': d.display.h }, { 'display.w': a.w, 'display.h': a.h }, 'Screen size'));
+			return { display: d.display };
+		},
+	},
+	renameDesign: { description: 'Change the design name.', input: obj({ name: { type: 'string', minLength: 1 } }, ['name']),
+		run(c, a) { const o = c.model.design.meta.name; c.cmds.run(updateDesign({ 'meta.name': o }, { 'meta.name': a.name }, 'Rename design')); return { name: a.name }; } },
+	/* ------------------------------------------------ screens */
+	addScreen: {
+		description: 'Add a screen and make it the current one.',
+		input: obj({ id: ID, name: { type: 'string' } }),
+		run(c, a) {
+			const taken = c.model.allIds();
+			const id = a.id || c.model.uniqueId(a.name || 'screen', taken);
+			if (!isCName(id)) fail(`"${id}" is not a C name.`);
+			if (taken.has(id)) fail(`The id "${id}" is already used.`);
+			c.cmds.run(addScreen({ id, name: a.name || id, widgets: [] }));
+			c.state.screen = id;
+			return { id };
+		},
+	},
+	openScreen: { description: 'Make a screen the current one (where new widgets go).', input: obj({ screen: { type: 'string' } }, ['screen']),
+		run(c, a) { c.state.screen = screenOf(c, a.screen).id; c.bus.emit('screen:changed', c.state.screen); return { current: c.state.screen }; } },
+	renameScreen: {
+		description: 'Change a screen\'s name (and optionally its C id).',
+		input: obj({ screen: { type: 'string' }, name: { type: 'string' }, id: ID }, ['screen']),
+		run(c, a) {
+			const s = screenOf(c, a.screen);
+			if (a.id && a.id !== s.id && c.model.allIds().has(a.id)) fail(`The id "${a.id}" is already used.`);
+			const after = { ...(a.name ? { name: a.name } : {}), ...(a.id ? { id: a.id } : {}) };
+			c.cmds.run(updateScreen(s.id, { name: s.name, id: s.id }, after, 'Rename screen'));
+			if (a.id && c.state.screen === a.screen) c.state.screen = a.id;
+			return { id: a.id || s.id, name: a.name || s.name };
+		},
+	},
+	deleteScreen: {
+		description: 'Delete a screen and its widgets (undo brings it back). The last screen can\'t be deleted.',
+		input: obj({ screen: { type: 'string' } }, ['screen']),
+		run(c, a) {
+			const d = c.model.design, s = screenOf(c, a.screen);
+			if (d.screens.length < 2) fail('A design needs at least one screen.');
+			c.cmds.run(removeScreen(s.id));
+			if (c.state.screen === s.id) c.state.screen = d.screens[0].id;
+			return { deleted: s.id };
+		},
+	},
+	/* ------------------------------------------------ widgets */
+	addWidget: {
+		description: 'Add a widget to a screen. Leave out w / h for the default size and id for an automatic one. props: the widget\'s settings (listWidgetTypes shows them); missing ones keep their defaults.',
+		input: obj({ type: { type: 'string' }, x: NUM('left, pixels'), y: NUM('top, pixels'), w: { type: 'number', minimum: 1 }, h: { type: 'number', minimum: 1 },
+			id: ID, screen: SCREEN, props: { type: 'object' }, hidden: { type: 'boolean' }, disabled: { type: 'boolean' } }, ['type', 'x', 'y']),
+		run(c, a) {
+			const def = defOf(c, a.type), s = screenOf(c, a.screen), d = c.model.design;
+			const props = a.props || {};
+			checkProps(def, props);
+			const taken = c.model.allIds();
+			const id = a.id || c.model.uniqueId(a.type, taken);
+			if (taken.has(id)) fail(`The id "${id}" is already used. Pick another or leave id out.`);
+			const full = Object.fromEntries((def.props || []).map((p) => [p.key, p.default]));
+			const w = { id, type: a.type, x: Math.round(a.x), y: Math.round(a.y), w: Math.round(a.w ?? def.w), h: Math.round(a.h ?? def.h),
+				props: { ...full, ...clone(props) }, hidden: !!a.hidden, disabled: !!a.disabled };
+			c.cmds.run(addWidgets(s.id, [w]));
+			return { id, screen: s.id, ...(outside(d, w) ? { warning: `"${id}" is partly outside the ${d.display.w} x ${d.display.h} screen.` } : {}), ...(tkOf(c).mono ? { note: 'zerolag-ui lite widgets size themselves; x and y are used, w and h only by some.' } : {}) };
+		},
+	},
+	setProps: {
+		description: 'Change settings of a widget. Only the keys you give change.',
+		input: obj({ id: { type: 'string' }, props: { type: 'object' } }, ['id', 'props']),
+		run(c, a) {
+			const { s, w } = findWidget(c, a.id), def = defOf(c, w.type);
+			checkProps(def, a.props);
+			const before = {}, after = {};
+			for (const [k, v] of Object.entries(a.props)) { before['props.' + k] = w.props[k]; after['props.' + k] = v; }
+			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before, after }], 'Change ' + w.id));
+			return brief(w);
+		},
+	},
+	move: {
+		description: 'Move a widget to x, y (pixels, top left corner).',
+		input: obj({ id: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' } }, ['id', 'x', 'y']),
+		run(c, a) {
+			const { s, w } = findWidget(c, a.id);
+			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before: { x: w.x, y: w.y }, after: { x: Math.round(a.x), y: Math.round(a.y) } }], 'Move'));
+			return { ...brief(w), ...(outside(c.model.design, w) ? { warning: 'partly outside the screen' } : {}) };
+		},
+	},
+	resize: {
+		description: 'Change a widget\'s width and height (pixels).',
+		input: obj({ id: { type: 'string' }, w: { type: 'number', minimum: 1 }, h: { type: 'number', minimum: 1 } }, ['id', 'w', 'h']),
+		run(c, a) {
+			const { s, w } = findWidget(c, a.id);
+			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before: { w: w.w, h: w.h }, after: { w: Math.round(a.w), h: Math.round(a.h) } }], 'Resize'));
+			return { ...brief(w), ...(outside(c.model.design, w) ? { warning: 'partly outside the screen' } : {}) };
+		},
+	},
+	setState: {
+		description: 'Start state of a widget: hidden and / or disabled.',
+		input: obj({ id: { type: 'string' }, hidden: { type: 'boolean' }, disabled: { type: 'boolean' } }, ['id']),
+		run(c, a) {
+			const { s, w } = findWidget(c, a.id), before = {}, after = {};
+			for (const k of ['hidden', 'disabled']) if (k in a) { before[k] = !!w[k]; after[k] = a[k]; }
+			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before, after }], 'State'));
+			return brief(w);
+		},
+	},
+	renameWidget: {
+		description: 'Change a widget\'s id (its C name in the code: ui_<id>).',
+		input: obj({ id: { type: 'string' }, newId: ID }, ['id', 'newId']),
+		run(c, a) {
+			const { s, w } = findWidget(c, a.id);
+			if (c.model.allIds().has(a.newId)) fail(`The id "${a.newId}" is already used.`);
+			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before: { id: w.id }, after: { id: a.newId } }], 'Rename'));
+			return { id: a.newId };
+		},
+	},
+	deleteWidget: {
+		description: 'Delete widgets by id (one undo step).',
+		input: obj({ ids: { type: 'array', items: { type: 'string' } } }, ['ids']),
+		run(c, a) {
+			const by = new Map();
+			for (const id of a.ids) { const { s } = findWidget(c, id); by.set(s.id, [...(by.get(s.id) || []), id]); }
+			if (by.size > 1) fail('Delete widgets of one screen at a time.');
+			const [[sid, ids]] = [...by];
+			c.cmds.run(removeWidgets(sid, ids));
+			return { deleted: ids };
+		},
+	},
+	reorder: {
+		description: 'Put a widget at a place in the drawing order (0 = at the back).',
+		input: obj({ id: { type: 'string' }, index: { type: 'integer', minimum: 0 } }, ['id', 'index']),
+		run(c, a) { const { s, w } = findWidget(c, a.id); c.cmds.run(moveInOrder(s.id, w.id, a.index)); return { id: w.id, index: s.widgets.indexOf(w) }; },
+	},
+	undo: { description: 'Undo the last change (also one made by hand in Studio).', input: obj({}), run(c) { const l = c.cmds.state().undoLabel; c.cmds.undo(); return { undone: l || null }; } },
+	redo: { description: 'Redo.', input: obj({}), run(c) { const l = c.cmds.state().redoLabel; c.cmds.redo(); return { redone: l || null }; } },
+	/* ------------------------------------------------ code */
+	listExportTargets: {
+		description: 'Code export targets (exporter plugins) and which toolkit edition each is for.',
+		input: obj({}),
+		run: (c) => [...c.reg.exporters.values()].map((e) => ({ id: e.id, name: e.name, editions: e.editions, description: e.description, forThisDesign: !e.editions || e.editions.includes(tkOf(c).edition) })),
+	},
+	exportCode: {
+		description: 'Generate code for the design. target: an export target id (listExportTargets), or "c" for ui_gen.c, ui_gen.h and ui_user.c only. Returns every file as text, the flash / RAM estimate and notes. Writes nothing to disk.',
+		input: obj({ target: { type: 'string' }, files: { type: 'array', items: { type: 'string' }, description: 'only these paths (for example ["ui_gen.c"])' } }),
+		run(c, a) {
+			let r;
+			try { r = generate(c.model.design, c.reg, a.target || 'c'); } catch (e) { fail(e.message + (/No exporter/.test(e.message) ? ' Use listExportTargets.' : '')); }
+			const files = a.files ? Object.fromEntries(Object.entries(r.files).filter(([k]) => a.files.includes(k))) : r.files;
+			return { target: r.target, estimate: r.ir.estimate, files, notes: r.notes };
+		},
+	},
+	estimate: {
+		description: 'Flash and RAM estimate of the design on its toolkit\'s reference chip (measured per widget with the real compiler).',
+		input: obj({}), run(c) { const r = generate(c.model.design, c.reg); const b = c.reg.boards.get(c.model.design.board); return { ...r.ir.estimate, board: b ? { flashKB: b.flash, ramKB: b.ram } : null }; },
+	},
+	renderPreview: {
+		description: 'A PNG picture of a screen as zerolag-ui draws it (the same pixels as on the board). Use it to check your work.',
+		input: obj({ screen: SCREEN, scale: { type: 'integer', minimum: 1, maximum: 4, description: 'pixel size (default 1; 2 for small OLED screens)' } }),
+		async run(c, a) {
+			if (!c.render) fail('This Studio has no preview engine loaded.');
+			const s = screenOf(c, a.screen), d = c.model.design;
+			const tk = tkOf(c), th = tk.themes.find((t) => t.key === d.theme) || tk.themes[0];
+			const img = c.render(buildScene(d, s, tk, th));
+			if (!img) fail('The preview engine could not draw this screen (too big, or lite bigger than 128 x 64).');
+			const k = a.scale || (img.w <= 128 ? 2 : 1);
+			let px = img.rgba, W = img.w, H = img.h;
+			if (k > 1) {
+				const o = new Uint8Array(W * k * H * k * 4);
+				for (let y = 0; y < H * k; y++) for (let x = 0; x < W * k; x++) { const i = ((y / k | 0) * W + (x / k | 0)) * 4, j = (y * W * k + x) * 4; o[j] = px[i]; o[j + 1] = px[i + 1]; o[j + 2] = px[i + 2]; o[j + 3] = 255; }
+				px = o; W *= k; H *= k;
+			}
+			return { image: toBase64(await encodePNG(px, W, H, c.deflate)), mimeType: 'image/png', w: img.w, h: img.h, screen: s.id };
+		},
+	},
+};
+
+export class StudioAPI {
+	/* core: { model, cmds, reg, bus, state, load(design), render?(scene), deflate? } */
+	constructor(core) { this.core = core; }
+	list() { return Object.entries(COMMANDS).map(([name, c]) => ({ name, description: c.description, inputSchema: c.input })); }
+	async call(name, args = {}) {
+		const c = COMMANDS[name];
+		if (!c) throw new ApiError(`No command "${name}". Commands: ${Object.keys(COMMANDS).join(', ')}.`);
+		if (args === null || typeof args !== 'object') throw new ApiError('arguments must be an object.');
+		const bad = check(c.input, args);
+		if (bad.length) throw new ApiError(`${name}: ${bad.join(' ')}`);
+		if (!this.core.model.design && name !== 'newDesign' && name !== 'loadDesign' && name !== 'listBoards') throw new ApiError('No design is open. Use newDesign or loadDesign first.');
+		return await c.run(this.core, args);
+	}
+}
+
+export { toCName };

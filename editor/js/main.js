@@ -16,6 +16,7 @@ import { Palette } from './ui/palette.js';
 import { Layers } from './ui/layers.js';
 import { Props } from './ui/props.js';
 import { icon } from './ui/icons.js';
+import { exportDialog, liveDialog } from './ui/export.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -339,13 +340,9 @@ class App {
 
 	save() { this.toast('Saved ' + this.storage.download()); }
 
-	async exportDialog() {
-		await this.dialog('Export code', `
-			<p>Code export comes in phase 3. It will write <code>ui_gen.c</code>, <code>ui_gen.h</code> and a <code>ui_user.c</code> that is never overwritten, for plain C, Arduino, ESP-IDF, STM32, PlatformIO, Linux and ZeroLag OS.</p>
-			<p class="hint">Code that Studio makes from your design is yours, with no license condition.</p>
-			<p>For now you can save the design as a JSON file and open it again later.</p>`,
-		[['cancel', 'Close'], ['save', 'Save design.json', 'primary']]).then((r) => { if (r?.button === 'save') this.save(); });
-	}
+	/* Export dialog and AI live link: editor/js/ui/export.js */
+	exportDialog() { return exportDialog(this); }
+	liveDialog() { return liveDialog(this); }
 
 	async about() {
 		const list = this.reg.manifests.map((m) => `<div class="plug"><b>${esc(m.name)} <small>${esc(m.version)}</small><span class="lic">${esc(m.license)}</span></b>
@@ -380,6 +377,7 @@ class App {
 					<button data-m="open">${icon('open')} Open design…</button>
 					<button data-m="save">${icon('save')} Save design.json</button>
 					<button data-m="export">${icon('export')} Export code…</button>
+					<button data-m="ai">${icon('screen')} AI live link…</button>
 					<hr>
 					<button data-m="preview">${icon('screen')} <span id="m-preview">Preview</span></button>
 					<button data-m="theme">${icon('moon')} <span id="m-theme">Editor theme</span></button>
@@ -401,7 +399,7 @@ class App {
 			const b = e.target.closest('[data-m]');
 			if (!b) return;
 			if (b.dataset.m !== 'theme' && b.dataset.m !== 'preview') menu.classList.remove('open');
-			({ new: () => this.newDesign(), open: () => this.open(), save: () => this.save(), export: () => this.exportDialog(), about: () => this.about(), theme: () => this.cycleEditorTheme(), preview: () => this.togglePreview() })[b.dataset.m]();
+			({ new: () => this.newDesign(), open: () => this.open(), save: () => this.save(), export: () => this.exportDialog(), ai: () => this.liveDialog(), about: () => this.about(), theme: () => this.cycleEditorTheme(), preview: () => this.togglePreview() })[b.dataset.m]();
 		};
 		const name = $('design-name');
 		name.onchange = () => {

@@ -1,0 +1,124 @@
+// © 2026 Araham Abeddin. Licensed under the Apache License 2.0.
+// Checks EXPORTED code against the preview. For example designs that use every
+// widget (full: all 60 widgets in all 20 themes; lite: all 46 widgets in the 3
+// OLED colors, 128x64 and 128x32), Studio's generator writes ui_gen.c /
+// ui_gen.h / ui_user.c, the PC's C compiler builds them with zerolag-ui's own
+// simulator ports, and every screen must have the same pixels as the
+// WebAssembly preview. Also: events reach the ui_on_... hooks, values follow
+// the widgets, and changing screens works.
+// Needs: cc, editor/wasm/zerolag-ui.wasm.  Run: node tests/export.test.mjs [out-dir]
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildScene } from '../editor/js/render/scene.js';
+import { createHeadless } from '../editor/js/api/headless.js';
+import { generate } from '../editor/js/gen/generate.js';
+import { examples } from './export/examples.mjs';
+
+const root = new URL('..', import.meta.url).pathname;
+const ZL = join(root, 'third_party/zerolag-ui');
+const out = process.argv[2];
+if (out) mkdirSync(out, { recursive: true });
+const tmp = join(tmpdir(), 'zls-export-test');
+mkdirSync(tmp, { recursive: true });
+
+const studio = await createHeadless();
+const { instance } = await WebAssembly.instantiate(readFileSync(join(root, 'editor/wasm/zerolag-ui.wasm')), {});
+const x = instance.exports;
+x._initialize?.();
+const enc = new TextEncoder();
+function wasmDraw(scene) {
+	const buf = new Uint8Array(x.memory.buffer, x.zs_scene_buf(), x.zs_scene_max() + 1);
+	const { written } = enc.encodeInto(scene, buf);
+	assert.equal(x.zs_render(written), 0);
+	return new Uint8Array(x.memory.buffer, x.zs_pixels(), x.zs_width() * x.zs_height() * 4).slice();
+}
+
+/* zerolag-ui (full + sim port) and lite (+ sim) built once as static libraries */
+const W = ['-std=c99', '-O1', '-w'];
+function lib(name, srcs, inc) {
+	const a = join(tmp, name + '.a');
+	if (existsSync(a)) return a;
+	const objs = srcs.map((s, i) => { const o = join(tmp, `${name}-${i}.o`); execFileSync('cc', [...W, ...inc, '-c', s, '-o', o]); return o; });
+	execFileSync('ar', ['rcs', a, ...objs]);
+	return a;
+}
+const ls = (d, re) => execFileSync('sh', ['-c', `ls ${d}`]).toString().trim().split('\n').filter((f) => re.test(f)).map((f) => join(d, f));
+const fullSrc = [...ls(join(ZL, 'src'), /^zl_ui_(core|draw|mem|shape|text|theme|unidata)\.c$|^w_.*\.c$/), ...ls(join(ZL, 'src/fonts'), /^font_.*\.c$/), join(ZL, 'ports/sim/zl_ui_sim.c')];
+const liteSrc = [...ls(join(ZL, 'lite/src'), /\.c$/), join(ZL, 'lite/sim/zll_sim.c')];
+const fullInc = ['-I' + join(ZL, 'src'), '-I' + join(ZL, 'ports/sim')];
+const liteInc = ['-I' + join(ZL, 'lite/src'), '-I' + join(ZL, 'lite/sim')];
+const libFull = lib('zlui-full', fullSrc, fullInc), libLite = lib('zlui-lite', liteSrc, liteInc);
+
+/* the exported files, built with all warnings on */
+const STRICT = ['-std=c99', '-O1', '-Wall', '-Wextra', '-Werror', '-Wno-missing-field-initializers'];
+function buildExport(name, files, edition, withUser) {
+	const d = join(tmp, name);
+	mkdirSync(d, { recursive: true });
+	for (const [k, v] of Object.entries(files)) writeFileSync(join(d, k), v);
+	const inc = edition === 'lite' ? liteInc : fullInc;
+	const harness = join(root, 'tests/export', edition === 'lite' ? 'harness_lite.c' : 'harness_full.c');
+	const bin = join(d, 'harness');
+	const srcs = [join(d, 'ui_gen.c'), harness, ...(withUser ? [join(d, 'ui_user.c')] : [])];
+	execFileSync('cc', [...STRICT, ...inc, '-I' + d, ...srcs, edition === 'lite' ? libLite : libFull, '-lm', '-o', bin]);
+	/* events build: ui_user.c has its own main() (tests/export/events_*.c) */
+	if (name.startsWith('events-')) execFileSync('cc', [...STRICT, ...inc, '-I' + d, join(d, 'ui_gen.c'), join(d, 'ui_user.c'), edition === 'lite' ? libLite : libFull, '-lm', '-o', join(d, 'harness_ev')]);
+	return { d, bin };
+}
+
+let screens = 0, pixels = 0, builds = 0;
+const pool = {};
+for (const ex of examples(studio.reg)) {
+	const files = generate(ex.design, studio.reg).files;
+	const tk = studio.reg.toolkits.get(ex.design.toolkit);
+	const theme = tk.themes.find((t) => t.key === ex.design.theme);
+	const { d, bin } = buildExport(ex.name, files, tk.edition, true);
+	builds++;
+	const args = tk.edition === 'lite' ? [join(d, 'shot'), theme.ink.slice(1), theme.top ? theme.top.slice(1) : '-'] : [join(d, 'shot')];
+	const log = execFileSync(bin, args).toString();
+	const m = /pool_max_used (\d+)/.exec(log);
+	if (m) pool[ex.name] = Number(m[1]);
+	ex.design.screens.forEach((s, i) => {
+		const a = wasmDraw(buildScene(ex.design, s, tk, theme));
+		const b = new Uint8Array(readFileSync(join(d, `shot.${i}.rgba`)));
+		assert.equal(a.length, b.length, ex.name + ': size');
+		let diff = 0;
+		for (let k = 0; k < a.length; k += 4) if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2]) diff++;
+		if (out && diff) writeFileSync(join(out, `${ex.name}-${i}.diff.txt`), String(diff));
+		assert.equal(diff, 0, `${ex.name} screen ${s.id}: ${diff} pixels differ between the exported code and the preview`);
+		screens++; pixels += a.length / 4;
+	});
+}
+/* events: taps, drags and keys reach the ui_on_... hooks (tests/export/events_*.c is the ui_user.c) */
+{
+	const mk = (toolkit, board, w, h, color, theme, s1, s2) => ({ format: 'zerolag-ui-studio', version: 3, meta: { name: 'Events' }, toolkit, board,
+		display: { w, h, color, dpi: null }, theme, grid: {}, variables: [], screens: [{ id: 'main', name: 'Main', widgets: s1 }, { id: 'second', name: 'Second', widgets: s2 }] });
+	const W = (id, type, x, y, w, h, props = {}) => ({ id, type, x, y, w, h, props });
+	const full = mk('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'dark',
+		[W('btn_go', 'button', 20, 40, 100, 40), W('sp', 'slider', 20, 100, 200, 24, { value: 10 }), W('sw', 'switch', 170, 150, 52, 28, { checked: false })],
+		[W('title2', 'label', 10, 10, 200, 30, { text: 'Second' })]);
+	const f = generate(full, studio.reg).files;
+	delete f['ui_user.c'];
+	f['ui_user.c'] = readFileSync(join(root, 'tests/export/events_full.c'), 'utf8');
+	let r = buildExport('events-full', f, 'full', false);
+	const lr = execFileSync(join(r.d, 'harness_ev'), []).toString().trim();
+	assert.equal(lr, 'events ok', 'full events: ' + lr);
+	const lite = mk('zerolag-ui-lite', 'uno-ssd1306-128x64', 128, 64, 'mono', 'oled_white',
+		[W('btn_ok', 'button', 0, 0, 50, 14, { text: 'Go' }), W('sl', 'slider', 0, 20, 80, 10, { value: 40 })],
+		[W('lbl', 'label', 0, 0, 60, 10, { text: 'Second' })]);
+	const g = generate(lite, studio.reg).files;
+	g['ui_user.c'] = readFileSync(join(root, 'tests/export/events_lite.c'), 'utf8');
+	r = buildExport('events-lite', g, 'lite', false);
+	const ll = execFileSync(join(r.d, 'harness_ev'), []).toString().trim();
+	assert.equal(ll, 'events ok', 'lite events: ' + ll);
+	/* names the generated code needs itself are refused with a clear message */
+	full.screens[0].widgets[0].id = 'go';
+	assert.throws(() => generate(full, studio.reg), /Widget id "go" gives the C name ui_go/);
+	console.log('ok events: tap, drag and keys reach the hooks; values follow the widgets; screens change from callbacks; values kept');
+}
+
+console.log(`ok ${builds} exports built with -Wall -Wextra -Werror; ${screens} screens the same as the preview pixel for pixel (${(pixels / 1e6).toFixed(2)} million pixels)`);
+if (out) writeFileSync(join(out, 'pool.json'), JSON.stringify(pool, null, 1));
+export { buildExport, studio };

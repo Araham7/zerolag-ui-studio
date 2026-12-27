@@ -1,0 +1,226 @@
+{
+  "format": "zerolag-ui-studio",
+  "version": 3,
+  "meta": {
+    "name": "Fan controller",
+    "created": "2026-12-27T12:25:27.837Z",
+    "modified": "2026-12-27T12:25:27.864Z",
+    "studio": "0.1.0",
+    "copyright": "© 2026 Araham Abeddin. Licensed under the Apache License 2.0.",
+    "made": "by an AI through the MCP server: tools/mcp/examples/ai-fan.mjs"
+  },
+  "toolkit": "zerolag-ui",
+  "board": "esp32-ili9341-240x320",
+  "display": {
+    "dpi": null,
+    "w": 240,
+    "h": 320,
+    "color": "rgb565",
+    "shape": {
+      "type": "rect"
+    }
+  },
+  "theme": "zerolag",
+  "grid": {
+    "show": true,
+    "snap": true,
+    "unit": "px",
+    "spacing": 8,
+    "style": "lines",
+    "majorEvery": 4,
+    "color": "#78a0ff",
+    "opacity": 0.16
+  },
+  "variables": [],
+  "screens": [
+    {
+      "id": "main",
+      "name": "Main",
+      "widgets": [
+        {
+          "id": "status",
+          "type": "statusbar",
+          "x": 0,
+          "y": 0,
+          "w": 240,
+          "h": 24,
+          "props": {
+            "time": "18:30",
+            "wifi": 4,
+            "battery": 90
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "title",
+          "type": "label",
+          "x": 16,
+          "y": 30,
+          "w": 150,
+          "h": 30,
+          "props": {
+            "text": "Fan",
+            "align": "left",
+            "size": "title",
+            "mode": "wrap"
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "temp",
+          "type": "label",
+          "x": 150,
+          "y": 34,
+          "w": 74,
+          "h": 24,
+          "props": {
+            "text": "27.5 °C",
+            "align": "right",
+            "size": "large",
+            "mode": "wrap"
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "speed",
+          "type": "knob",
+          "x": 55,
+          "y": 74,
+          "w": 130,
+          "h": 130,
+          "props": {
+            "min": 0,
+            "max": 100,
+            "value": 60
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "power",
+          "type": "switch",
+          "x": 16,
+          "y": 220,
+          "w": 60,
+          "h": 32,
+          "props": {
+            "checked": true
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "mode",
+          "type": "segmented",
+          "x": 84,
+          "y": 220,
+          "w": 140,
+          "h": 32,
+          "props": {
+            "items": "Low\nMid\nHigh",
+            "selected": 1
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "go_settings",
+          "type": "button",
+          "x": 16,
+          "y": 270,
+          "w": 208,
+          "h": 36,
+          "props": {
+            "text": "Settings",
+            "kind": "outline"
+          },
+          "hidden": false,
+          "disabled": false
+        }
+      ]
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "widgets": [
+        {
+          "id": "set_title",
+          "type": "label",
+          "x": 16,
+          "y": 12,
+          "w": 208,
+          "h": 30,
+          "props": {
+            "text": "Settings",
+            "align": "left",
+            "size": "title",
+            "mode": "wrap"
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "auto_off",
+          "type": "checkbox",
+          "x": 16,
+          "y": 56,
+          "w": 208,
+          "h": 28,
+          "props": {
+            "text": "Turn off at night",
+            "checked": true
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "max_speed",
+          "type": "slider",
+          "x": 16,
+          "y": 104,
+          "w": 208,
+          "h": 24,
+          "props": {
+            "min": 0,
+            "max": 100,
+            "value": 80
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "timer",
+          "type": "roller",
+          "x": 70,
+          "y": 140,
+          "w": 100,
+          "h": 100,
+          "props": {
+            "items": "15 min\n30 min\n1 h\n2 h\nOff",
+            "selected": 1,
+            "rows": 3
+          },
+          "hidden": false,
+          "disabled": false
+        },
+        {
+          "id": "back",
+          "type": "button",
+          "x": 16,
+          "y": 270,
+          "w": 208,
+          "h": 36,
+          "props": {
+            "text": "Back",
+            "kind": "filled"
+          },
+          "hidden": false,
+          "disabled": false
+        }
+      ]
+    }
+  ]
+}

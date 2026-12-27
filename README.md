@@ -6,15 +6,19 @@
 
 **A drag-and-drop UI designer in the browser for [zerolag-ui](https://github.com/Araham7/zerolag-ui).** It runs on a phone, tablet, laptop or PC, with nothing to install.
 
-Put widgets on a screen, set their properties, switch boards and themes, and see them drawn by **the real zerolag-ui C code in WebAssembly**, so the preview has the board's own pixels. Code export (C, Arduino, ESP-IDF, STM32) is the next phase.
+Put widgets on a screen, set their properties, switch boards and themes, and see them drawn by **the real zerolag-ui C code in WebAssembly**, so the preview has the board's own pixels. Then **export the code** for plain C, Arduino, ESP-IDF, STM32 or Linux, or let **an AI tool design it for you** through Studio's MCP server.
 
-> **Status: phase 1 (the editor) and phase 2 (WebAssembly preview) work.** Drag and drop, move, resize, snap, properties, layers, screens, undo / redo, one-tap delete button, save / open, autosave, any display shape (round, polygon, custom, SVG), 12 boards, 20 themes, zerolag-ui (60 widgets) and zerolag-ui lite (46 widgets), all drawn by zerolag-ui itself and checked pixel for pixel against zerolag-ui's own simulator. Code export is the next phase. Roadmap below.
+> **Status: phase 1 (the editor), phase 2 (WebAssembly preview) and phase 3 (code export + AI tools) work.** Drag and drop, move, resize, snap, properties, layers, screens, undo / redo, one-tap delete button, save / open, autosave, any display shape (round, polygon, custom, SVG), 12 boards, 20 themes, zerolag-ui (60 widgets) and zerolag-ui lite (46 widgets), all drawn by zerolag-ui itself and checked pixel for pixel against zerolag-ui's own simulator. Code export to 6 targets, built in CI with gcc, arm-none-eabi-gcc, arduino-cli (AVR, ESP32) and ESP-IDF, with the exported code drawing the preview's pixels (246 screens, 0 pixels differ). A Command API and an MCP server let AI tools drive Studio. Roadmap below.
 
 **Open it:** https://araham7.github.io/zerolag-ui-studio/ (once GitHub Pages is on, see [Hosting](#hosting)).
 
 <p align="center">
   <img src="docs/screens/wasm-vs-js-side-by-side.png" alt="Phase 1 JS drawing vs real zerolag-ui in WebAssembly" width="560"><br>
   <img src="docs/screens/wasm-pc-1920x992.png" alt="Studio on a PC" width="640"><br>
+  <img src="docs/screens/export-laptop-esp-idf.png" alt="Export code dialog" width="640"><br>
+  <img src="docs/screens/export-ai-fan-main.png" alt="Fan controller made by an AI through the MCP server" height="300">
+  <img src="docs/screens/export-ai-fan-settings.png" alt="Its settings screen" height="300">
+  <img src="docs/screens/export-phone-esp-idf.png" alt="Export dialog on a phone" height="300"><br>
   <img src="docs/screens/tablet-820x1180.png" alt="Studio on a tablet" height="360">
   <img src="docs/screens/phone-390x844-widgets.png" alt="Studio on a phone" height="360">
   <br><img src="docs/screens/shape-laptop-circle-watch.png" alt="Round watch display" width="320">
@@ -36,6 +40,8 @@ Put widgets on a screen, set their properties, switch boards and themes, and see
 9. Delete the selected widget with one tap on the red 🗑 button next to it (also Delete / Backspace, or Delete in Properties). Undo brings it back.
 10. Design for any display shape: rectangle, rounded rectangle, circle, ellipse, regular polygon (3 to 12 sides, any rotation), or your own shape (tap the points, or paste / import an SVG). The part the panel does not show is dimmed, and widgets outside the shape get a red box and a warning. Details: [docs/display-shapes.md](docs/display-shapes.md). Try the round watch example: https://araham7.github.io/zerolag-ui-studio/editor/?example=round-watch
 11. Put widgets on a circle or an arc in one step (watch dial, round menu) with **Arrange on a circle**. On a touch screen, **Select several** in the bar above the screen lets you tap more than one widget.
+12. **Export code** for plain C, Arduino (ESP32, RP2040), Arduino Uno / Nano / Mega (zerolag-ui lite), ESP-IDF, STM32 (CMake) or Linux framebuffer: `ui_gen.c` / `ui_gen.h` with your screens, a `ui_user.c` for your own code that is never written over, a variable for every value widget and a hook for every event, and the flash / RAM the design needs. Download a `.zip`, an update with only `ui_gen`, or write into a folder. Every target is built in CI with the real compiler, and the exported code draws exactly the preview's pixels. Details: [docs/export.md](docs/export.md).
+13. **Let an AI design it:** an MCP server (`tools/mcp/server.mjs`) gives Claude or any MCP client Studio's commands: list boards and widgets, add and change widgets, look at the real pixels (`renderPreview`), export the code. With the **AI live link** the AI works in your open tab and you can undo every change. No API key is stored anywhere. Details: [docs/mcp.md](docs/mcp.md), [docs/api.md](docs/api.md). Example made this way: https://araham7.github.io/zerolag-ui-studio/editor/?example=ai-fan
 
 Full guide with all keys and touch gestures: [docs/editor.md](docs/editor.md).
 
@@ -55,8 +61,12 @@ flowchart LR
         B["Boards"]
         GS["Grid styles<br/>lines, dots, crosses,<br/>major + minor"]
         DS["Display shapes<br/>rect, rounded, circle,<br/>ellipse, polygon, custom"]
-        X["Exporters (phase 3)"]
+        X["Exporters<br/>C, Arduino, ESP-IDF,<br/>STM32, Linux"]
     end
+    M --> G["Code generator<br/>IR -> zerolag-ui / lite emitter"]
+    G --> X
+    X --> ZIP["ui_gen.c, ui_gen.h,<br/>ui_user.c (yours), project"]
+    AI["AI tool"] --> MCP["MCP server<br/>tools/mcp"] --> API["Command API<br/>JSON Schema"] --> C
     U["You: drag, tap, type"] --> UI["Editor panels<br/>widgets, canvas,<br/>layers, properties"]
     UI --> C --> M --> E --> UI
     E --> R["Renderer<br/>zerolag-ui in WebAssembly<br/>(JS drawing as fallback)"]
@@ -67,7 +77,7 @@ flowchart LR
     M --> S["Autosave + .design.json"]
 ```
 
-Studio is a small core with everything else as plugins, so a new widget, board, export target or another UI library (for example LVGL, with its MIT credit) is added without changing the core. Details: [docs/architecture.md](docs/architecture.md). WebAssembly preview: [docs/wasm-preview.md](docs/wasm-preview.md). Design file format: [docs/design-format.md](docs/design-format.md). Display shapes: [docs/display-shapes.md](docs/display-shapes.md). Icon: [docs/icon.md](docs/icon.md).
+Studio is a small core with everything else as plugins, so a new widget, board, export target or another UI library (for example LVGL, with its MIT credit) is added without changing the core. Details: [docs/architecture.md](docs/architecture.md). WebAssembly preview: [docs/wasm-preview.md](docs/wasm-preview.md). Design file format: [docs/design-format.md](docs/design-format.md). Code export: [docs/export.md](docs/export.md). Command API: [docs/api.md](docs/api.md). MCP server for AI tools: [docs/mcp.md](docs/mcp.md). Display shapes: [docs/display-shapes.md](docs/display-shapes.md). Icon: [docs/icon.md](docs/icon.md).
 
 It is Studio's own web app first (GitHub Pages, every device). The core and editor are plain JS modules, so a thin VS Code extension can wrap them later.
 
@@ -78,17 +88,21 @@ index.html        sends the browser to editor/
 editor/           the web app: index.html, css/, js/ (no framework, no library)
   js/core/        design model, command bus, event bus, plugin loader
   js/render/      renderer interface, WebAssembly renderer (wasm.js, scene.js), JS fallback
-  js/ui/          canvas, widget list, layers, properties
-  plugins/        built-in plugins: zerolag-ui, zerolag-ui-lite, boards, grid-styles, display-shapes
-  examples/       example designs (editor/?example=round-watch)
+  js/ui/          canvas, widget list, layers, properties, export dialog + AI live link
+  js/gen/         code generator: IR, zerolag-ui and lite emitters, measured flash / RAM sizes, zip
+  js/api/         Command API (JSON Schema per command), headless core for Node, live link
+  plugins/        built-in plugins: zerolag-ui, zerolag-ui-lite, boards, grid-styles, display-shapes, exporters
+  examples/       example designs (editor/?example=round-watch, ?example=ai-fan)
   wasm/           zerolag-ui.wasm: zerolag-ui + lite + the Studio bridge (built by engine/build.sh)
 engine/           the C bridge between a design and zerolag-ui, build script, native checker
 third_party/      zerolag-ui as a git submodule, pinned to one commit
-tests/            core tests + WebAssembly vs zerolag-ui simulator, pixel for pixel
-tools/            devices.html: the editor at phone, tablet, laptop, PC size (&example=round-watch works too)
+tests/            core tests, WebAssembly vs zerolag-ui simulator, exported code vs preview
+                  (pixel for pixel, events), Command API + MCP server
+tools/            mcp/: the MCP server for AI tools; measure-sizes.mjs, export-examples.mjs;
+                  devices.html: the editor at phone, tablet, laptop, PC size (&example=round-watch works too)
 assets/icon/      app icon: SVG master, PNG sizes, favicon.ico
 docs/             architecture, editor guide, design format, display shapes, icon, screenshots
-.github/workflows pages.yml: checks + deploy to GitHub Pages
+.github/workflows pages.yml: checks + deploy to GitHub Pages; export.yml: builds every export target
 ```
 
 ## Run it on your computer
@@ -104,7 +118,7 @@ python3 -m http.server 8000
 
 Clone with the submodule: `git clone --recursive https://github.com/Araham7/zerolag-ui-studio.git` (or `git submodule update --init` after a plain clone).
 
-Tests: `node tests/core.test.mjs` (Node 18 or newer, no packages). The WebAssembly engine is already built in `editor/wasm/`; to build and check it yourself (Emscripten + a C compiler), see [docs/wasm-preview.md](docs/wasm-preview.md#build-it-yourself).
+Tests: `node tests/core.test.mjs`, `node tests/api.test.mjs`, and `node tests/export.test.mjs` (also needs a C compiler) (Node 18 or newer, no packages). The WebAssembly engine is already built in `editor/wasm/`; to build and check it yourself (Emscripten + a C compiler), see [docs/wasm-preview.md](docs/wasm-preview.md#build-it-yourself).
 
 ## Hosting
 
@@ -116,9 +130,9 @@ Tests: `node tests/core.test.mjs` (Node 18 or newer, no packages). The WebAssemb
 flowchart TD
     S0["Architecture docs, icon, license"] --> S1["Phase 1: editor (done)<br/>phone, tablet, laptop, PC"]
     S1 --> S2["Phase 2: WebAssembly preview (done)<br/>real zerolag-ui drawing"]
-    S2 --> S3["Phase 3: code export<br/>C, Arduino, ESP-IDF, STM32,<br/>PlatformIO, Linux, ZeroLag OS"]
+    S2 --> S3["Phase 3: code export (done)<br/>C, Arduino, ESP-IDF, STM32, Linux<br/>+ Command API, MCP server for AI"]
     S3 --> S4["Phase 4: variables and<br/>no-code events"]
-    S4 --> S5["Phase 5: flash / RAM meter"]
+    S4 --> S5["Phase 5: in-Studio AI panel,<br/>PlatformIO and ZeroLag OS targets"]
     S5 --> S6["Phase 6: image and font converter,<br/>theme editor, languages"]
     S6 --> S7["Phase 7: LVGL plugin,<br/>VS Code extension"]
 ```

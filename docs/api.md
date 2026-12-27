@@ -1,0 +1,86 @@
+# Command API
+
+Everything Studio can do is a **command** with a name and a JSON Schema for its arguments. AI tools (through the [MCP server](mcp.md)), scripts and tests drive Studio with it. The module is `editor/js/api/commands.js`; it runs in the browser tab and in Node.js without a browser.
+
+```mermaid
+flowchart LR
+    AI["AI tool, script, test"] --> API["StudioAPI.call(name, args)<br/>checks args with the<br/>command's JSON Schema"]
+    API --> CMD["command<br/>(addWidget, setProps, move...)"]
+    CMD --> CB["Command bus<br/>= one undo step"]
+    CB --> M["Design model"]
+    M --> EV["Event bus"] --> V["canvas, layers, properties<br/>(in a tab)"]
+    CMD -. "exportCode, estimate" .-> GEN["Code generator"]
+    CMD -. "renderPreview" .-> WASM["zerolag-ui in WebAssembly<br/>-> PNG"]
+```
+
+- **Every change goes through the command bus**, so it is one undo step, the same as a change made by hand. In a linked tab you can undo anything an AI did.
+- **Arguments are checked** against the command's schema before anything runs. Errors say what to fix: `addWidget: arguments.y is missing.`, `"button" has no setting "colour". Its settings: text, kind.`, `Widget type "arc" is not in zerolag-ui lite, the toolkit of board "uno-ssd1306-128x64". It is in zerolag-ui: switch with setBoard to a board that uses zerolag-ui (a 32-bit board, for example esp32-ili9341-240x320).`
+- **No files, no network:** the commands change the design in memory and return results. Only the MCP server's `saveDesign` and `exportToFolder` write files, and only when you allow it.
+
+## Use it
+
+In Node (no browser, no packages):
+
+```js
+import { createHeadlessStudio } from './editor/js/api/headless.js';
+import { StudioAPI } from './editor/js/api/commands.js';
+
+const api = new StudioAPI(await createHeadlessStudio());
+await api.call('newDesign', { name: 'Fan', board: 'esp32-ili9341-240x320' });
+await api.call('addWidget', { type: 'knob', x: 55, y: 74, w: 130, h: 130, props: { value: 60 } });
+await api.call('addWidget', { type: 'switch', x: 16, y: 220 });
+const png = await api.call('renderPreview', {});          // { image: base64 PNG, w, h }
+const code = await api.call('exportCode', { target: 'esp-idf' });   // { files: { path: text }, estimate }
+await api.call('undo');
+```
+
+In the browser tab, the same API runs on the open design (the AI live link uses it; `editor/js/ui/export.js` builds the core with `studioCore(app)`).
+
+`api.list()` gives every command with its description and `inputSchema`, ready for an AI tool list.
+
+## Commands
+
+| Command | Arguments (`?` = optional) | What it does |
+|---|---|---|
+| `getDesign` | none | The whole design as JSON (docs/design-format.md): board, display, theme, screens and widgets. |
+| `listBoards` | none | Boards Studio knows, with screen size, colour format, chip, flash / RAM (KB) and which toolkit they use. Arduino Uno / Nano / Mega use zerolag-ui lite (1-bit OLED, fewer widgets). |
+| `listWidgetTypes` | `toolkit`? | Widget types of the design's toolkit (or of the toolkit given): type, name, group, default size and every setting with its kind, default and allowed values. lite: true means zerolag-ui lite (Uno / Nano / Mega). |
+| `listScreens` | none | Screens of the design: id, name and how many widgets. "current" is the screen that new widgets go on. |
+| `listWidgets` | `screen`? | Widgets of one screen in drawing order (the last is on top), with position, size and settings. |
+| `newDesign` | `name`?, `board` | Start a new, empty design for a board (clears undo). Use listBoards for the ids. |
+| `loadDesign` | `design` | Open a design from its JSON (older versions are upgraded). Clears undo. |
+| `setBoard` | `board` | Change the board (and with it the screen size and maybe the toolkit). Widgets the new toolkit does not have stay in the design but are left out of the code until you change them. |
+| `setTheme` | `theme` | Change the theme (colours). Use listWidgetTypes for the theme keys of the toolkit. |
+| `setScreenSize` | `w`, `h` | Screen size in pixels, only for the "custom" board. |
+| `renameDesign` | `name` | Change the design name. |
+| `addScreen` | `id`?, `name`? | Add a screen and make it the current one. |
+| `openScreen` | `screen` | Make a screen the current one (where new widgets go). |
+| `renameScreen` | `screen`, `name`?, `id`? | Change a screen's name (and optionally its C id). |
+| `deleteScreen` | `screen` | Delete a screen and its widgets (undo brings it back). The last screen can't be deleted. |
+| `addWidget` | `type`, `x`, `y`, `w`?, `h`?, `id`?, `screen`?, `props`?, `hidden`?, `disabled`? | Add a widget to a screen. Leave out w / h for the default size and id for an automatic one. props: the widget's settings (listWidgetTypes shows them); missing ones keep their defaults. |
+| `setProps` | `id`, `props` | Change settings of a widget. Only the keys you give change. |
+| `move` | `id`, `x`, `y` | Move a widget to x, y (pixels, top left corner). |
+| `resize` | `id`, `w`, `h` | Change a widget's width and height (pixels). |
+| `setState` | `id`, `hidden`?, `disabled`? | Start state of a widget: hidden and / or disabled. |
+| `renameWidget` | `id`, `newId` | Change a widget's id (its C name in the code: ui_<id>). |
+| `deleteWidget` | `ids` | Delete widgets by id (one undo step). |
+| `reorder` | `id`, `index` | Put a widget at a place in the drawing order (0 = at the back). |
+| `undo` | none | Undo the last change (also one made by hand in Studio). |
+| `redo` | none | Redo. |
+| `listExportTargets` | none | Code export targets (exporter plugins) and which toolkit edition each is for. |
+| `exportCode` | `target`?, `files`? | Generate code for the design. target: an export target id (listExportTargets), or "c" for ui_gen.c, ui_gen.h and ui_user.c only. Returns every file as text, the flash / RAM estimate and notes. Writes nothing to disk. |
+| `estimate` | none | Flash and RAM estimate of the design on its toolkit's reference chip (measured per widget with the real compiler). |
+| `renderPreview` | `screen`?, `scale`? | A PNG picture of a screen as zerolag-ui draws it (the same pixels as on the board). Use it to check your work. |
+
+Widget settings (`props`) are checked against the widget's own settings from `listWidgetTypes`: numbers in their range, `true` / `false`, a colour as `#rrggbb`, one of the listed choices, and lists as text with one item per line (`"Low\nMid\nHigh"`).
+
+## Tests
+
+`tests/api.test.mjs` runs every command (the test fails if a command has no test), checks undo / redo, the error messages, the MCP server over stdio, and the live link.
+
+```sh
+node tests/api.test.mjs
+```
+
+---
+<sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>

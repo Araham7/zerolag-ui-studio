@@ -166,10 +166,27 @@ Add `major: true` to get `o.major` (lines per major line) and `o.minor` (false w
 
 See [display-shapes.md](display-shapes.md#add-a-shape-type): a plugin calls `registerShape({ id, name, params, outline })`, and `outline` returns the shape as a polygon in screen pixels.
 
+## Export code
+
+**Export** (top bar, or ⋯ → Export code…) opens the export dialog:
+
+- **Target:** plain C, Arduino sketch (ESP32, RP2040), Arduino sketch for Uno / Nano / Mega, ESP-IDF, STM32 (CMake) or Linux framebuffer. Only the targets for the design's toolkit are shown.
+- **Flash and RAM** of the design next to the board's, from sizes measured with the real compiler (red when it does not fit).
+- **Every file**, to read before you download. `ui_user.c` is marked *yours*.
+- **Download project .zip** (the first time), **Update (ui_gen only)** (later: only `ui_gen.c` and `ui_gen.h`, so your `ui_user.c` stays), or **Export to folder…** (Chrome, Edge: writes into your project folder and never writes over `ui_user.c`).
+
+![Export dialog](screens/export-laptop-esp-idf.png)
+
+What the code looks like and how it is checked: [export.md](export.md).
+
+## AI live link
+
+⋯ → **AI live link…** links this tab to the [MCP server](mcp.md) on your computer: type the port and the 6-digit code the server (or the AI) gives you. Then an AI tool's commands run here, in this tab: you see each change, and **Undo** takes it back. Open the menu item again to unlink. The link only goes to 127.0.0.1, and no API key is asked for.
+
 ## Not yet (next phases)
 
-- Phase 2 is done: the canvas is drawn by zerolag-ui in WebAssembly ([wasm-preview.md](wasm-preview.md)).
-- Phase 3: code export. Phase 4: variables and no-code events. Phase 5: flash / RAM meter. See [architecture.md](architecture.md).
+- Phase 2 (WebAssembly preview) and phase 3 (code export, Command API, MCP server) are done.
+- Phase 4: variables and no-code events (a button goes to a screen without code). See [architecture.md](architecture.md).
 
 ---
 <sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>

@@ -1,6 +1,6 @@
 # zerolag-ui Studio: architecture (v2)
 
-> **Status.** Phase 1 (the editor, [editor.md](editor.md)) and phase 2 (the WebAssembly preview, [wasm-preview.md](wasm-preview.md)) are built. The code generator, variables and events come in the next phases. This file is updated in the same push as every change.
+> **Status.** Phase 1 (the editor, [editor.md](editor.md)), phase 2 (the WebAssembly preview, [wasm-preview.md](wasm-preview.md)) and phase 3 (code export, [export.md](export.md), with the [Command API](api.md) and the [MCP server](mcp.md) for AI tools) are built. Variables and no-code events come next. This file is updated in the same push as every change.
 
 Studio is a **small core with everything else as plugins**. A new widget, board, export target or a whole other UI library (for example LVGL) is added as a plugin, without changing the core.
 
@@ -76,7 +76,7 @@ Every plugin is a folder with a `manifest.json` and one JS module. The kinds:
 | `toolkit` | which widget pack, how to draw, how to emit code | zerolag-ui (60 widgets), zerolag-ui lite (46 widgets) |
 | `widget-pack` | widgets: name, group, default size, properties, events, flash / RAM cost | inside each toolkit plugin |
 | `board` | chip, flash, RAM, screen size, color format, touch, which toolkit | ESP32, STM32, RP2040, Raspberry Pi, Linux, ZeroLag OS phone, Arduino Uno / Nano / Mega |
-| `exporter` | turns the IR into a project for one build system | (phase 3) Arduino, ESP-IDF, STM32, PlatformIO, Linux, ZeroLag OS |
+| `exporter` | turns the IR and the emitter's files into a project for one build system: `{ id, name, editions, description, project(ir, ui) }` | plain C, Arduino (32-bit), Arduino Uno / Nano / Mega (lite), ESP-IDF, STM32 (CMake), Linux framebuffer (`editor/plugins/exporters/`) |
 | `tool` | an extra panel | (later) theme editor, image and font converter |
 | `importer` | reads another file format into a design | (later) |
 | `display-shape` | a display shape: turns its settings into an outline polygon; Studio dims what is outside it and warns about widgets outside (editor only for now, see [display-shapes.md](display-shapes.md)) | rectangle, rounded rectangle, circle, ellipse, regular polygon, custom (points or SVG) |
@@ -115,7 +115,7 @@ renderer.hit(screen, x, y)           // WebAssembly renderer: widget under a poi
 - **JS canvas renderer (phase 1, fallback):** draws each widget in plain JS with the theme colors, close to the real look but not pixel exact. It is used if the engine can't load, for screens bigger than the engine takes, and when you pick it in ⋯ → Preview.
 - The built-in engine runs on the page itself, because one screen draws in a few milliseconds and the canvas needs the picture at once while you drag. It has no imports, so it can't reach anything outside its own memory; a WebAssembly trap is caught and the JS renderer takes over. Toolkit plugins from others (for example LVGL) will run in a Web Worker as a sandbox.
 
-### 4. Code generator (phase 3)
+### 4. Code generator (phase 3, built)
 
 ```mermaid
 flowchart LR
@@ -131,6 +131,21 @@ flowchart LR
 - `ui_gen.c` and `ui_gen.h` are written new on every export. **`ui_user.c` is never overwritten**: your own code (read a sensor, drive a motor) lives there and stays.
 - Every export gets a `THIRD_PARTY_NOTICES` file with the license and credit of each plugin that the design used.
 - Code that Studio generates from your design is **yours**, with no license condition from Studio.
+- Built: `editor/js/gen/` (ir.js, emit-full.js, emit-lite.js, generate.js, estimate.js + measured sizes.js, zip.js) and `editor/plugins/exporters/`. The emitters follow the preview engine call for call, and `tests/export.test.mjs` checks the exported code against the preview pixel for pixel. Full story: [export.md](export.md).
+
+### 5. Command API and MCP server (for AI tools)
+
+```mermaid
+flowchart LR
+    AI["AI tool (MCP client)"] --> MCP["tools/mcp/server.mjs<br/>stdio, JSON-RPC"]
+    MCP --> API["Command API<br/>editor/js/api/commands.js<br/>JSON Schema per command"]
+    API --> CB["Command bus (undo)"]
+    MCP -. "live link: 127.0.0.1 + code" .-> TAB["Studio tab:<br/>the same Command API"]
+    API --> H["headless core in Node<br/>editor/js/api/headless.js"]
+```
+
+- Every Studio action is a command with a JSON Schema (`addWidget`, `setProps`, `move`, `resize`, `deleteWidget`, `setBoard`, `exportCode`, `renderPreview`...). It runs on the core alone, so it works in a tab and in Node. Details: [api.md](api.md).
+- The MCP server exposes the commands to AI tools; an optional live link runs them in an open Studio tab, where undo works. Details: [mcp.md](mcp.md).
 
 ## How a change flows
 
@@ -166,10 +181,10 @@ sequenceDiagram
 ```mermaid
 flowchart TD
     P1["Phase 1: editor (done)<br/>responsive shell, widget list, canvas,<br/>drag and drop, move, resize, snap,<br/>properties, layers, screens, undo / redo,<br/>save / open JSON, autosave, 20 themes"]
-    P2["Phase 2: WebAssembly preview<br/>real zerolag-ui and lite drawing,<br/>in a Worker sandbox"]
-    P3["Phase 3: code generator<br/>IR, emitters, Arduino / ESP-IDF / STM32 /<br/>PlatformIO / Linux / ZeroLag OS, zip"]
+    P2["Phase 2: WebAssembly preview (done)<br/>real zerolag-ui and lite drawing"]
+    P3["Phase 3: code export (done)<br/>IR, emitters, plain C / Arduino / ESP-IDF /<br/>STM32 / Linux, zip, flash / RAM estimate,<br/>Command API + MCP server for AI"]
     P4["Phase 4: variables and no-code events<br/>bind to properties, go to screen"]
-    P5["Phase 5: flash / RAM meter per board"]
+    P5["Phase 5: flash / RAM from the real build<br/>in the browser, more boards"]
     P6["Phase 6: tools<br/>image and font to C array,<br/>theme editor, many languages"]
     P7["Phase 7: LVGL plugin,<br/>VS Code extension"]
     P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7

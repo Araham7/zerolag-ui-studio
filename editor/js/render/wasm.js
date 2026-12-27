@@ -6,6 +6,7 @@
  * when the .wasm file cannot be loaded or a screen is too big. */
 
 import { buildScene } from './scene.js';
+import { Pen, drawUnknown } from './draw.js';
 
 export async function loadEngine(url) {
 	const res = await fetch(url);
@@ -69,7 +70,15 @@ export class WasmRenderer {
 		ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(off, 0, 0);
 		ctx.restore();
-		return this.theme(design);
+		/* a widget type that this toolkit does not have (after a board change) shows as "?" */
+		const t = this.theme(design), tk = this.toolkit(design);
+		for (const w of screen.widgets) {
+			if (w.hidden || tk.widgets.some((d) => d.type === w.type)) continue;
+			ctx.save(); ctx.translate(Math.round(w.x), Math.round(w.y));
+			drawUnknown(new Pen(ctx, t), w.w, w.h, w.type);
+			ctx.restore();
+		}
+		return t;
 	}
 
 	/* which widget of the last drawn screen has pixel (px, py), as the toolkit sees it */

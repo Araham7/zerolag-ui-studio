@@ -1,7 +1,7 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* Renderer interface. The editor only calls these methods, so the phase 2
- * WebAssembly engine (the real zerolag-ui C code in a Worker) can replace
- * this JS canvas renderer without any change in the editor:
+/* Renderer interface. The editor only calls these methods, so the
+ * WebAssembly renderer (wasm.js: the real zerolag-ui C code) and this JS
+ * canvas renderer (the fallback) can replace each other:
  *
  *   renderer.draw(ctx, design, screen)   draw one screen (ctx is already
  *                                        scaled to design pixels)

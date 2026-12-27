@@ -1,6 +1,6 @@
 # zerolag-ui Studio: architecture (v2)
 
-> **Status.** Phase 1 (the editor) is built: see [editor.md](editor.md). The preview engine, code generator, variables and events are planned and come in the next phases. This file is updated in the same push as every change.
+> **Status.** Phase 1 (the editor, [editor.md](editor.md)) and phase 2 (the WebAssembly preview, [wasm-preview.md](wasm-preview.md)) are built. The code generator, variables and events come in the next phases. This file is updated in the same push as every change.
 
 Studio is a **small core with everything else as plugins**. A new widget, board, export target or a whole other UI library (for example LVGL) is added as a plugin, without changing the core.
 
@@ -37,8 +37,8 @@ flowchart TD
     end
     subgraph PREV["3. Preview"]
         R["Renderer interface"]
-        PH["Phase 1: JS canvas renderer"]
-        WA["Phase 2: toolkit in WebAssembly,<br/>inside a sandbox (Worker)"]
+        PH["JS canvas renderer<br/>(fallback)"]
+        WA["zerolag-ui in WebAssembly<br/>(board pixels, default)"]
     end
     subgraph GEN["4. Code generator"]
         IR["Common IR<br/>(screens, widgets, props, events)"]
@@ -49,8 +49,8 @@ flowchart TD
     CB --> DM
     DM --> EB
     EB --> R
-    R --> PH
-    R -.-> WA
+    R --> WA
+    R -.-> PH
     DM --> IR --> EM --> OUT
     TK --> EM
     EX --> OUT
@@ -104,12 +104,14 @@ Fields: `id` (unique, lower case), `name`, `kind`, `version` (of the plugin), `a
 The editor never draws widgets itself. It calls a **renderer** with this small interface (`editor/js/render/renderer.js`):
 
 ```js
-renderer.draw(ctx, design, screen, { theme, mono })   // draw one screen
-renderer.size(type)                                    // default size of a widget
+renderer.draw(ctx, design, screen)   // draw one screen (ctx scaled to design pixels)
+renderer.theme(design)               // colors + sizes in use
+renderer.hit(screen, x, y)           // WebAssembly renderer: widget under a point, as the toolkit sees it
 ```
 
-- **Phase 1 (now):** a plain JS canvas renderer draws each widget with the real zerolag-ui theme colors. It is a placeholder, close to the real look but not pixel exact.
-- **Phase 2 (next):** the chosen toolkit's real C code compiled to WebAssembly, running in a Web Worker (a sandbox). It draws into a pixel buffer that the editor shows. If a toolkit plugin crashes, only the Worker stops, the editor keeps working. Because it is the same C code as on the board, the preview shows exactly what the board shows.
+- **WebAssembly renderer (phase 2, default):** `editor/js/render/wasm.js` sends the screen as a small scene text to zerolag-ui compiled to WebAssembly (`editor/wasm/zerolag-ui.wasm`, built from `engine/` and the pinned `third_party/zerolag-ui` submodule). zerolag-ui draws through its normal display port into a pixel buffer that the editor shows. It is the same C code as on the board, checked pixel for pixel against zerolag-ui's own simulator. Full story: [wasm-preview.md](wasm-preview.md).
+- **JS canvas renderer (phase 1, fallback):** draws each widget in plain JS with the theme colors, close to the real look but not pixel exact. It is used if the engine can't load, for screens bigger than the engine takes, and when you pick it in ⋯ → Preview.
+- The built-in engine runs on the page itself, because one screen draws in a few milliseconds and the canvas needs the picture at once while you drag. It has no imports, so it can't reach anything outside its own memory; a WebAssembly trap is caught and the JS renderer takes over. Toolkit plugins from others (for example LVGL) will run in a Web Worker as a sandbox.
 
 ### 4. Code generator (phase 3)
 

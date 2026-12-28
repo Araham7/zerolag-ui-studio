@@ -37,7 +37,7 @@ Same text = same picture, so a screen that did not change is not drawn again.
 | Imports | none (no Emscripten JS glue, no WASI): loaded with plain `WebAssembly.instantiate` |
 | Memory | no malloc: a 2 MB object pool, a 40-line draw buffer, 4 MB for own fonts and icons, and the RGBA picture are static |
 | Biggest screen | 2048 px wide, 2048 x 1600 pixels; bigger custom screens use the JS drawing |
-| zerolag-ui version | git submodule `third_party/zerolag-ui`, pinned to commit `9d07c0d` (no release tag yet; it moves to a tag later). It brought 16 new full and 5 new lite widgets, the 194 icons and the new shaper |
+| zerolag-ui version | git submodule `third_party/zerolag-ui`, pinned to commit `5760ddc` (no release tag yet; it moves to a tag later). It brought 16 new full and 5 new lite widgets, the 194 icons and the new shaper |
 | Fallback | if the .wasm file can't load or a render fails, the phase 1 JS drawing is used; ⋯ menu → Preview switches between them, `editor/?renderer=js` opens with the JS drawing |
 
 ## Checked pixel for pixel
@@ -46,8 +46,8 @@ Same text = same picture, so a screen that did not change is not drawn again.
 
 | What | Screens | Result |
 |---|---|---|
-| All 78 full widgets, in all 20 themes, RGB565 480 x 320 | 260 | same |
-| All 78 full widgets, XRGB8888 1024 x 600 | 5 | same |
+| All 80 full widgets, in all 20 themes, RGB565 480 x 320 | 260 | same |
+| All 80 full widgets, XRGB8888 1024 x 600 | 5 | same |
 | Hidden and disabled widgets | 1 | same |
 | 194 icons; 192 + 67 lite icons | 8 | same |
 | 19 texts (Hindi, Bangla, Urdu Naskh and Nastaliq, Chinese, mixed...) in 5 sizes | 19 | same |
@@ -109,7 +109,7 @@ The built .wasm is also kept in the repo, so Studio works from any static web se
 |---|---|
 | `engine/zs.h` | the scene format and the bridge's functions |
 | `engine/parse.c` | reads the scene text (in place, no malloc) |
-| `engine/full.c` | makes the 78 zerolag-ui widgets from the scene |
+| `engine/full.c` | makes the 80 zerolag-ui widgets from the scene |
 | `engine/lite.c` | makes the 52 zerolag-ui lite widgets (static `zll_obj`, as in a sketch) |
 | `engine/fonts.c` | adds icon and script fonts by name, reads the design's own fonts and icons |
 | `engine/pixels.c`, `engine/engine.h` | toolkit pixels to RGBA, sizes, letting animations finish |

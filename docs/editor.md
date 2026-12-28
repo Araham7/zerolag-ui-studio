@@ -136,7 +136,7 @@ Every widget with text has **Text colour** in Properties: label, button, checkbo
 
 ### Colours of the parts
 
-Under the settings of a widget is a fold **Colours** with its parts by name: a slider has *Filled part*, *Empty part*, *Knob*, *Background* and *Frame*; a table has *Header*, *Lines*...; a gauge its three ranges and the needle. All 78 widgets have it but the picture and the canvas, which are pictures of your own.
+Under the settings of a widget is a fold **Colours** with its parts by name: a slider has *Filled part*, *Empty part*, *Knob*, *Background* and *Frame*; a table has *Header*, *Lines*...; a gauge its three ranges and the needle. All 80 widgets have it but the picture and the canvas, which are pictures of your own.
 
 <img src="screens/part-colours.png" width="720" alt="Sliders, switches, a gauge and buttons with colours of their own">
 
@@ -165,6 +165,17 @@ The widget changes while you turn; **Done** makes one undo step, **Cancel** puts
 **State** chooses what you change: Normal, On / checked, Focused, Pressed or Disabled. A state holds only what is different. **Soft change** is the time from one state to the next. See it with **Play**.
 
 A label also has letter spacing, line spacing, underline, line through and coloured pieces: switch on **Coloured pieces** and write `Speed [#ff8800]1450[/] rpm`.
+
+## Pictures, charts, tables
+
+![Turned pictures, text on a circle, dashed lines, charts, table, calendar](screens/more-widgets.png)
+
+- **Image**: turn, zoom, or as big as the widget. **Picture button**: other pictures while it is pressed or on.
+- **Text on a circle**: at any place, also Hindi and other scripts.
+- **Line**: five shapes, and dashes.
+- **Chart**: line, curve, area, bars, stacked bars, dots; write your own values, one line for each series.
+- **Table**: write the rows (`Pump|4.2|bar`), put cells together, colour single cells, make columns wider, let cells be tapped.
+- **Calendar**: mark days with a coloured dot.
 
 ## Events without code, and Play
 

@@ -101,7 +101,7 @@ const full = toolkits['zerolag-ui'];
 	const TINT = ['#ff00ff', '#00e5ff', '#ffe000', '#ff6a00', '#7cff00', '#8f5bff', '#ff2d6f'], all = pack({ widgets: full.widgets.filter((d) => d.props.some((p) => p.part)) }, W, H, 6).map((ws) => ws.map((w) => ({ ...w, props: Object.fromEntries(full.widgets.find((d) => d.type === w.type).props.filter((p) => p.part).map((p, i) => [p.key, TINT[i % 7]])) })));
 	for (const th of [full.themes[0], full.themes[1]]) for (const [i, ws] of all.entries()) await check(`full-parts-${th.key}-${i}`, { display: { w: W, h: H, color: 'rgb565' } }, ws, full, th);
 	await check('own-theme', { display: { w: W, h: H, color: 'rgb565' }, colors: { bg: '#20102a', surface: '#3a1f4d', primary: '#ff8a00', on_primary: '#201000', text: '#ffe9c9', shadow: '' } }, screens[0], full, full.themes[1]);
-	console.log('ok full edition: 78 widgets, 20 themes, RGB565 + XRGB8888');
+	console.log('ok full edition: 80 widgets, 20 themes, RGB565 + XRGB8888');
 }
 
 /* lite: every widget on 128x64 OLED screens, 3 OLED colors, also 128x32 */

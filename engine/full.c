@@ -1,5 +1,5 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* full.c: builds a design with the 78 widgets of zerolag-ui (full edition).
+/* full.c: builds a design with the 80 widgets of zerolag-ui (full edition).
  * Every widget is made with the same zerolag-ui call that Studio's code
  * generator writes, then placed at the design's x, y, w, h. Widgets that need
  * data from your app (charts, canvas, image, heatmap) get fixed sample data,
@@ -67,7 +67,7 @@ static int parts(char *line, char **p, int max)
 	return n;
 }
 
-static int dec(const char *p) { int neg = *p == '-', v = 0; if (neg) p++; while (*p >= '0' && *p <= '9') v = v * 10 + (*p++ - '0'); return neg ? -v : v; }
+static int dec(const char *p) { while (*p == ' ') p++; int neg = *p == '-', v = 0; if (neg) p++; while (*p >= '0' && *p <= '9') v = v * 10 + (*p++ - '0'); return neg ? -v : v; }
 
 static int pick(const char *v, const char *const *names, int n, int def)
 {
@@ -79,6 +79,19 @@ static int pick(const char *v, const char *const *names, int n, int def)
 #define S(k, d) zs_s(w, k, d)
 #define I(k, d) zs_i(w, k, d)
 #define IS(t) (!strcmp(type, t))
+
+static int field(const char **p, char *b, int n)        /* the next "a," or "a" */
+{
+	int k = 0;
+	while (**p && **p != ',' && **p != ';' && **p != '|') { if (k < n - 1) b[k++] = **p; (*p)++; }
+	b[k] = 0;
+	if (**p == ',') (*p)++;
+	return k;
+}
+static int num(const char **p) { char b[40]; field(p, b, sizeof b); return dec(b); }
+static zl_color hex(const char **p) { char b[40]; field(p, b, sizeof b); return (zl_color)strtoul(b, NULL, 16); }
+/* "#rrggbb" or nothing (= the theme's) in a list */
+static zl_color ccol(const char **p) { char b[40]; field(p, b, sizeof b); const char *h = strchr(b, '#'); return h ? (zl_color)strtoul(h + 1, NULL, 16) : ZL_UI_COLOR_PRIMARY; }
 
 static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 {
@@ -126,10 +139,14 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		o = zl_ui_card_create(scr);
 		const char *t = S("title", "");
 		if (*t) zl_ui_set_font(zl_ui_label_create(o, t), th->large);
-	} else if (IS("image")) {
+	} else if (IS("image") || IS("imgbutton")) {
+		image_dsc.w = 64; image_dsc.h = 64; image_dsc.fmt = ZL_UI_IMG_RGB565; image_dsc.data = image_px;
 		int nf = 0; const uint16_t *ms = NULL;
 		const zl_ui_image_dsc *own = zs_own_image(S("src", ""), &nf, &ms);
-		if (own) {
+		if (IS("imgbutton")) {
+			int n2; const uint16_t *m2;
+			o = zl_ui_imgbutton_create(scr, own ? own : &image_dsc, zs_own_image(S("pressed", ""), &n2, &m2), zs_own_image(S("checked", ""), &n2, &m2));
+		} else if (own) {
 			o = zl_ui_image_create(scr, own);
 			if (nf > 1) zl_ui_image_set_frames(o, own, ms, nf, true);
 		} else {
@@ -137,6 +154,13 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		image_dsc.fmt = ZL_UI_IMG_RGB565; image_dsc.data = image_px;
 		o = zl_ui_image_create(scr, &image_dsc);
 		}
+		if (IS("image")) {
+			if (I("angle", 0)) zl_ui_image_set_angle(o, I("angle", 0) * 10);
+			if (I("fit", 0) || I("zoom", 100) != 100) zl_ui_image_set_zoom(o, I("fit", 0) ? 0 : I("zoom", 100) * 256 / 100);
+		}
+	} else if (IS("arctext")) {
+		o = zl_ui_arctext_create(scr, S("text", ""), I("mid", 270), I("inward", 0));
+		zl_ui_set_font(o, zs_own_font(S("font", ""), font_named(S("size", "normal"))));
 	} else if (IS("icon")) {
 		o = zl_ui_icon_create(scr, S("symbol", ""), zs_icon_font(S("symbol", ""), w->h));
 		zl_ui_set_text_color(o, th->primary);
@@ -145,7 +169,15 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		o = zl_ui_avatar_create(scr, S("text", "AA"), zs_c(w, "color", 0x7c3aed));
 	} else if (IS("line")) {
 		zl_coord xy[8] = { 0, (zl_coord)(w->h - 1), (zl_coord)(w->w / 3), 0, (zl_coord)(w->w * 2 / 3), (zl_coord)(w->h - 1), (zl_coord)(w->w - 1), 0 };
-		o = zl_ui_line_create(scr, xy, 4, I("width", 2));
+		static const char *const SH[] = { "zigzag", "flat", "upright", "falling", "rising" };
+		int sh = pick(S("shape", "zigzag"), SH, 5, 0), k = I("width", 2);
+		zl_coord W = (zl_coord)(w->w - k), H = (zl_coord)(w->h - k), xy2[4] = { 0, 0, 0, 0 };
+		if (sh == 1) { xy2[1] = xy2[3] = (zl_coord)(H / 2); xy2[2] = W; }
+		if (sh == 2) { xy2[0] = xy2[2] = (zl_coord)(W / 2); xy2[3] = H; }
+		if (sh == 3) { xy2[2] = W; xy2[3] = H; }
+		if (sh == 4) { xy2[1] = H; xy2[2] = W; }
+		o = sh ? zl_ui_line_create(scr, xy2, 2, k) : zl_ui_line_create(scr, xy, 4, k);
+		if (I("dash", 0)) zl_ui_line_set_dash(o, (uint8_t)I("dash", 0), (uint8_t)I("gap", 6));
 	}
 	/* 2. Values */
 	else if (IS("slider")) o = zl_ui_slider_create(scr, I("min", 0), I("max", 100), I("value", 50));
@@ -219,12 +251,24 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 	}
 	/* 7. Charts and data */
 	else if (IS("chart")) {
-		static const char *const K[] = { "line", "bar", "area" };
+		static const char *const K[] = { "line", "bar", "area", "curve", "stacked", "scatter" };
 		int pts = I("points", 12), ns = I("series", 1);
-		o = zl_ui_chart_create(scr, (uint8_t)pick(S("kind", "line"), K, 3, 0), pts);
+		o = zl_ui_chart_create(scr, (uint8_t)pick(S("kind", "line"), K, 6, 0), pts);
+		const char *data = S("data", "");
 		const zl_color col[4] = { ZL_UI_COLOR_PRIMARY, th->success, th->warning, th->danger };
 		for (int s = 0; s < ns && s < 4; s++) {
 			int id = zl_ui_chart_series(o, col[s]);
+			if (*data) {
+				const char *q = data;
+				for (int k = 0; k < s && q; k++) { q = strchr(q, '\n'); if (q) q++; }
+				for (int i = 0; i < pts && q && *q && *q != '\n'; i++) {
+					while (*q == ' ') q++;
+					zl_ui_chart_set(o, id, i, (int16_t)dec(q));
+					while (*q && *q != ',' && *q != '\n') q++;
+					if (*q == ',') q++;
+				}
+				continue;
+			}
 			for (int i = 0; i < pts; i++) zl_ui_chart_set(o, id, i, (int16_t)(wave[(i + s * 5) % 16] - s * 12));
 		}
 	} else if (IS("sparkline")) {
@@ -248,7 +292,25 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		o = zl_ui_table_create(scr, r, c);
 		const char *hd = S("header", "");
 		for (int i = 0; i < c && zs_line(hd, i, line, sizeof line) >= 0; i++) zl_ui_table_set(o, 0, i, line);
-	} else if (IS("calendar")) o = zl_ui_calendar_create(scr, I("year", 2026), I("month", 12), I("day", 27));
+		char *p[16];
+		const char *q = S("cells", "");
+		if (*q) for (int i = 0; i + 1 < r && zs_line(q, i, line, sizeof line) >= 0; i++) { int n = parts(line, p, 16); for (int k = 0; k < n && k < c; k++) if (*p[k]) zl_ui_table_set(o, i + 1, k, p[k]); }
+		q = S("merge", "");
+		if (*q) for (int i = 0; zs_line(q, i, line, sizeof line) >= 0; i++) { const char *t = line; int a = num(&t), b = num(&t), n = num(&t); if (n > 1) zl_ui_table_merge(o, a, b, n); }
+		q = S("cell_colors", "");
+		if (*q) for (int i = 0; zs_line(q, i, line, sizeof line) >= 0; i++) { const char *t = line; int a = num(&t), b = num(&t); zl_color x = ccol(&t), y = ccol(&t); zl_ui_table_cell_color(o, a, b, x, y); }
+		q = S("widths", "");
+		if (*q) for (int i = 0; i < c && zs_line(q, i, line, sizeof line) >= 0; i++) if (dec(line) > 0) zl_ui_table_col_width(o, i, (uint8_t)dec(line));
+		if (I("clickable", 0)) zl_ui_table_set_clickable(o, true);
+	} else if (IS("calendar")) {
+		o = zl_ui_calendar_create(scr, I("year", 2026), I("month", 12), I("day", 27));
+		const char *q = S("marks", "");
+		if (*q) for (int i = 0; zs_line(q, i, line, sizeof line) >= 0; i++) {        /* 2026-12-25 #dd3b3b */
+			int y = dec(line);
+			char *t = strchr(line, '-'), *z = t ? strchr(t + 1, '-') : NULL, *h = strchr(line, '#');
+			if (z) zl_ui_calendar_mark(o, y, dec(t + 1), dec(z + 1), h ? (zl_color)strtoul(h + 1, NULL, 16) : th->primary);
+		}
+	}
 	/* 8. Gauges and indicators */
 	else if (IS("gauge")) o = zl_ui_gauge_create(scr, I("min", 0), I("max", 200), I("value", 60), S("unit", ""));
 	else if (IS("scale")) o = zl_ui_scale_create(scr, I("min", 0), I("max", 100), I("major", 5), I("minor", 4), I("vertical", 0));
@@ -388,7 +450,7 @@ int zs_full_kind(int i)
 	if (!zs_full_obj(i) || !shown || i >= shown->n) return 0;
 	const char *t = shown->wd[i].type;
 	if (zl_ui_is_value(made[i])) return 1;
-	if (one_of(t, " checkbox radio switch tile settings_row ")) return 2;
+	if (one_of(t, " checkbox radio switch tile settings_row imgbutton ")) return 2;
 	if (one_of(t, " segmented dropdown roller tabview ")) return 3;
 	return !strcmp(t, "led") ? 4 : 0;
 }
@@ -428,16 +490,6 @@ void zs_full_build(const zs_scene *s)
 }
 
 /* the look of a widget: see lookScene() in editor/js/core/look.js */
-static int field(const char **p, char *b, int n)        /* the next "a," or "a" */
-{
-	int k = 0;
-	while (**p && **p != ',' && **p != ';' && **p != '|') { if (k < n - 1) b[k++] = **p; (*p)++; }
-	b[k] = 0;
-	if (**p == ',') (*p)++;
-	return k;
-}
-static int num(const char **p) { char b[40]; field(p, b, sizeof b); return dec(b); }
-static zl_color hex(const char **p) { char b[40]; field(p, b, sizeof b); return (zl_color)strtoul(b, NULL, 16); }
 static void looks(zl_ui_obj *o, const char *p)
 {
 	while (*p) {

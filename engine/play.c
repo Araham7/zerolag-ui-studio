@@ -96,6 +96,7 @@ int zs_play_do(int i, int op, int v, const char *txt)
 		else if (!strcmp(t, "segment_display")) zl_ui_segment_display_set(o, txt);
 		else if (!strcmp(t, "appbar")) zl_ui_appbar_set_title(o, txt);
 		else if (!strcmp(t, "qrcode")) zl_ui_qrcode_set(o, txt);
+		else if (!strcmp(t, "arctext")) zl_ui_arctext_set_text(o, txt);
 		else return -2;
 	} else {
 		int k = zs_full_kind(i);

@@ -1,5 +1,5 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* zerolag-ui toolkit plugin: the 78 widgets of zerolag-ui (names, groups,
+/* zerolag-ui toolkit plugin: the 80 widgets of zerolag-ui (names, groups,
  * create functions and main settings taken from zerolag-ui's docs/widgets.md)
  * and its 20 ready themes (colors from zerolag-ui's theme presets). */
 
@@ -20,7 +20,7 @@ const RANGE = (v = 50, lo = 0, hi = 100) => [N('min', 'Min', lo), N('max', 'Max'
 const W = (type, name, group, c, w, h, props = [], extra = {}) => ({ type, name, group, c, w, h, props, ...extra });
 
 const widgets = [
-	/* 1. Basic (17; zerolag-ui lists the two codes as their own group) */
+	/* 1. Basic (19; zerolag-ui lists the two codes as their own group) */
 	W('container', 'Container', 'Basic', 'zl_ui_obj_create', 120, 80, [S('layout', 'Layout', 'none', ['none', 'row', 'column'])]),
 	W('label', 'Label', 'Basic', 'zl_ui_label_create', 100, 24, [T('text', 'Text', 'Label'), S('align', 'Align', 'left', ['left', 'center', 'right']), S('size', 'Font', 'normal', ['small', 'normal', 'large', 'title', 'huge']), S('mode', 'Long text', 'wrap', ['wrap', 'clip', 'dots', 'scroll']), N('letter', 'Letter spacing (px)', 0, -10, 40), N('line', 'Line spacing (px)', 0, -20, 60), B('underline', 'Underline', false), B('strike', 'Line through', false), B('markup', 'Coloured pieces: [#ff8800]text[/]', false), F()]),
 	W('button', 'Button', 'Basic', 'zl_ui_button_create', 100, 40, [T('text', 'Text', 'Button'), S('kind', 'Kind', 'filled', ['filled', 'outline', 'text', 'danger', 'round'])]),
@@ -32,12 +32,14 @@ const widgets = [
 	W('badge', 'Badge', 'Basic', 'zl_ui_badge_create', 24, 20, [N('value', 'Number', 3, 0, 999)]),
 	W('chip', 'Chip', 'Basic', 'zl_ui_chip_create', 72, 28, [T('text', 'Text', 'Tag'), B('closable', 'Close mark', true)]),
 	W('card', 'Card', 'Basic', 'zl_ui_card_create', 160, 100, [T('title', 'Title', 'Card')]),
-	W('image', 'Image', 'Basic', 'zl_ui_image_create', 64, 64, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }]),
+	W('image', 'Image', 'Basic', 'zl_ui_image_create', 64, 64, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }, N('angle', 'Turn (degrees)', 0, -360, 360), N('zoom', 'Zoom (%)', 100, 10, 1000), B('fit', 'As big as the widget', false)]),
+	W('imgbutton', 'Picture button', 'Basic', 'zl_ui_imgbutton_create', 64, 64, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }, { key: 'pressed', label: 'While pressed', kind: 'image', default: '' }, { key: 'checked', label: 'While on (stays on)', kind: 'image', default: '' }]),
+	W('arctext', 'Text on a circle', 'Basic', 'zl_ui_arctext_create', 120, 120, [T('text', 'Text', 'ZEROLAG UI'), N('mid', 'Middle of the text (0 right, 90 below, 270 top)', 270, 0, 359), B('inward', 'For the bottom: letters stand upright there', false), SIZE('normal'), F()]),
 	W('icon', 'Icon', 'Basic', 'zl_ui_icon_create', 28, 28, [I('symbol', 'Icon', 'home')]),
 	W('qrcode', 'QR code', 'Basic', 'zl_ui_qrcode_create', 120, 120, [T('text', 'Text or link', 'https://araham7.github.io/zerolag-ui/'), S('level', 'May be damaged (low 7 %, high 30 %)', 'medium', ['low', 'medium', 'quarter', 'high'])]),
 	W('barcode', 'Barcode', 'Basic', 'zl_ui_barcode_create', 230, 80, [S('kind', 'Kind', 'code128', ['code128', 'ean13', 'ean8', 'code39']), T('text', 'Text or number', 'Zerolag-42'), B('show_text', 'Show the text', true)]),
 	W('avatar', 'Avatar', 'Basic', 'zl_ui_avatar_create', 40, 40, [T('text', 'Initials', 'AA'), C('color', 'Color', '#7c3aed')]),
-	W('line', 'Line', 'Basic', 'zl_ui_line_create', 120, 40, [N('width', 'Line width', 2, 1, 16)]),
+	W('line', 'Line', 'Basic', 'zl_ui_line_create', 120, 40, [S('shape', 'Shape', 'zigzag', ['zigzag', 'flat', 'upright', 'falling', 'rising']), N('width', 'Line width', 2, 1, 16), N('dash', 'Dash (px, 0 = solid)', 0, 0, 100), N('gap', 'Gap (px)', 6, 0, 100)]),
 
 	/* 2. Values (14) */
 	W('slider', 'Slider', 'Values', 'zl_ui_slider_create', 160, 24, RANGE()),
@@ -80,12 +82,12 @@ const widgets = [
 	W('toast', 'Toast', 'Windows and popups', 'zl_ui_toast_show', 120, 32, [T('text', 'Text', 'Saved'), N('ms', 'Time (ms)', 2000, 100, 60000)]),
 
 	/* 7. Charts and data (6) */
-	W('chart', 'Chart', 'Charts and data', 'zl_ui_chart_create', 200, 110, [S('kind', 'Kind', 'line', ['line', 'area', 'bar']), N('points', 'Points', 12, 2, 256), N('series', 'Series', 1, 1, 4)]),
+	W('chart', 'Chart', 'Charts and data', 'zl_ui_chart_create', 200, 110, [S('kind', 'Kind', 'line', ['line', 'curve', 'area', 'bar', 'stacked', 'scatter']), N('points', 'Points', 12, 2, 256), N('series', 'Series', 1, 1, 4), L('data', 'Values (one line for each series: 10, 25, 40; empty = sample)', '')]),
 	W('sparkline', 'Sparkline', 'Charts and data', 'zl_ui_sparkline_create', 100, 30, [N('points', 'Points', 16, 2, 256)]),
 	W('pie', 'Pie / donut', 'Charts and data', 'zl_ui_pie_create', 100, 100, [B('donut', 'Donut', true), L('values', 'Values', '40\n25\n20\n15')]),
 	W('heatmap', 'Heatmap', 'Charts and data', 'zl_ui_heatmap_create', 140, 90, [N('cols', 'Columns', 8, 1, 64), N('rows', 'Rows', 5, 1, 64)]),
-	W('table', 'Table', 'Charts and data', 'zl_ui_table_create', 200, 110, [N('rows', 'Rows', 4, 1, 64), N('cols', 'Columns', 3, 1, 16), L('header', 'Header', 'Name\nValue\nUnit')]),
-	W('calendar', 'Calendar', 'Charts and data', 'zl_ui_calendar_create', 200, 180, [N('year', 'Year', 2026, 1970, 2100), N('month', 'Month', 12, 1, 12), N('day', 'Day', 27, 1, 31)]),
+	W('table', 'Table', 'Charts and data', 'zl_ui_table_create', 200, 110, [N('rows', 'Rows', 4, 1, 64), N('cols', 'Columns', 3, 1, 16), L('header', 'Header', 'Name\nValue\nUnit'), L('cells', 'Rows below it (Pump|4.2|bar)', ''), L('merge', 'Cells in one (row, column, columns)', ''), L('cell_colors', 'Cell colours (row, column, #back, #text)', ''), L('widths', 'Column widths (2 = twice as wide)', ''), B('clickable', 'Cells can be tapped', false)]),
+	W('calendar', 'Calendar', 'Charts and data', 'zl_ui_calendar_create', 200, 180, [N('year', 'Year', 2026, 1970, 2100), N('month', 'Month', 12, 1, 12), N('day', 'Day', 27, 1, 31), L('marks', 'Marked days (2026-12-25 #dd3b3b)', '')]),
 
 	/* 8. Gauges and indicators (9) */
 	W('gauge', 'Gauge', 'Gauges and indicators', 'zl_ui_gauge_create', 120, 120, [...RANGE(60, 0, 200), T('unit', 'Unit', 'km/h')]),
@@ -151,7 +153,7 @@ const themes = [
 
 /* widgets with text: its own colour, '' = the theme's (zl_ui_set_text_color; the lit
  * parts of a 7-segment display are its accent) */
-const TEXT_COLOR = 'label button checkbox radio badge chip card icon avatar progress_ring spinbox segmented textarea keyboard buttons list dropdown roller accordion tooltip tabview statusbar menu msgbox toast pie table calendar gauge scale clock segment_display compass marquee bignum alert appbar bottomnav settings_row tile shade pin swipe alarms log scope drive'.split(' ');
+const TEXT_COLOR = 'arctext label button checkbox radio badge chip card icon avatar progress_ring spinbox segmented textarea keyboard buttons list dropdown roller accordion tooltip tabview statusbar menu msgbox toast pie table calendar gauge scale clock segment_display compass marquee bignum alert appbar bottomnav settings_row tile shade pin swipe alarms log scope drive'.split(' ');
 for (const d of widgets) if (TEXT_COLOR.includes(d.type)) {
 	const at = d.props.findIndex((p) => p.key === 'size');
 	d.props.splice(at < 0 ? d.props.length : at + 1, 0, { key: 'text_color', label: d.type === 'icon' ? 'Colour' : d.type === 'segment_display' ? 'Digit colour' : 'Text colour', kind: 'color', default: '', optional: true });

@@ -31,9 +31,9 @@ export const ANIMS = { none: 'At once', fade: 'Fade', move_left: 'Move left', mo
 export const animNumber = (a) => Math.max(0, Object.keys(ANIMS).indexOf(a || 'none'));
 
 const VALUE = 'slider bar arc knob progress_ring spinbox rating level gauge thermometer tank bignum bottomnav drive'.split(' ');
-const CHECKED = 'checkbox radio switch tile settings_row'.split(' '), SELECTED = 'segmented dropdown roller tabview'.split(' ');
+const CHECKED = 'checkbox radio switch tile settings_row imgbutton'.split(' '), SELECTED = 'segmented dropdown roller tabview'.split(' ');
 export const setKind = (type) => (VALUE.includes(type) ? 'value' : CHECKED.includes(type) ? 'checked' : SELECTED.includes(type) ? 'selected' : type === 'led' ? 'led' : null);
-const TEXT = { label: 'zl_ui_label_set_text', textarea: 'zl_ui_textarea_set_text', marquee: 'zl_ui_marquee_set_text', segment_display: 'zl_ui_segment_display_set', appbar: 'zl_ui_appbar_set_title', qrcode: 'zl_ui_qrcode_set', button: 'button' };
+const TEXT = { label: 'zl_ui_label_set_text', textarea: 'zl_ui_textarea_set_text', marquee: 'zl_ui_marquee_set_text', segment_display: 'zl_ui_segment_display_set', appbar: 'zl_ui_appbar_set_title', qrcode: 'zl_ui_qrcode_set', arctext: 'zl_ui_arctext_set_text', button: 'button' };
 export const canText = (type) => type in TEXT;
 /* may this widget be the "to" of that action? */
 export const canTarget = (what, type) => (what === 'text' ? canText(type) : what === 'set' || what === 'add' ? !!setKind(type) && !(what === 'add' && setKind(type) === 'checked') : true);

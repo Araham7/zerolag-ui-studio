@@ -78,7 +78,7 @@ Every plugin is a folder with a `manifest.json` and one JS module. The kinds:
 
 | Kind | Gives | Built-in examples |
 |---|---|---|
-| `toolkit` | which widget pack, how to draw, how to emit code | zerolag-ui (78 widgets), zerolag-ui lite (52 widgets) |
+| `toolkit` | which widget pack, how to draw, how to emit code | zerolag-ui (80 widgets), zerolag-ui lite (52 widgets) |
 | `widget-pack` | widgets: name, group, default size, properties, events, flash / RAM cost | inside each toolkit plugin |
 | `board` | chip, flash, RAM, screen size, color format, touch, which toolkit | ESP32, STM32, RP2040, Raspberry Pi, Linux, ZeroLag OS phone, Arduino Uno / Nano / Mega |
 | `exporter` | turns the IR and the emitter's files into a project for one build system: `{ id, name, editions, description, project(ir, ui) }` | plain C, Arduino (32-bit), Arduino Uno / Nano / Mega (lite), ESP-IDF, STM32 (CMake), Linux framebuffer (`editor/plugins/exporters/`) |

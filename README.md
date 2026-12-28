@@ -8,7 +8,7 @@
 
 Put widgets on a screen, set their properties, switch boards and themes, and see them drawn by **the real zerolag-ui C code in WebAssembly**, so the preview has the board's own pixels. Then **export the code** for plain C, Arduino, ESP-IDF, STM32 or Linux, or let **an AI tool design it for you** through Studio's MCP server.
 
-> **Status: phase 1 (the editor), phase 2 (WebAssembly preview) and phase 3 (code export + AI tools) work.** Drag and drop, move, resize, snap, properties, layers, screens, undo / redo, one-tap delete button, save / open, autosave, any display shape (round, polygon, custom, SVG), 12 boards, 20 themes, zerolag-ui (78 widgets) and zerolag-ui lite (52 widgets), 194 icons with a picker, Hindi, Urdu, Bangla and 20+ languages, Google Fonts and your own SVG icons, your own pictures with a built-in image editor and Icon Maker, all drawn by zerolag-ui itself and checked pixel for pixel against zerolag-ui's own simulator. Code export to 6 targets, built in CI with gcc, arm-none-eabi-gcc, arduino-cli (AVR, ESP32) and ESP-IDF, with the exported code drawing the preview's pixels (379 screens, 0 pixels differ). A round or shaped display goes into the exported code as a table, so zerolag-ui draws and sends only what the glass shows; each board gets zerolag-ui's own driver (ILI9341, ST7789, ST7796S, GC9A01). A Command API and an MCP server let AI tools drive Studio. Roadmap below.
+> **Status: phase 1 (the editor), phase 2 (WebAssembly preview) and phase 3 (code export + AI tools) work.** Drag and drop, move, resize, snap, properties, layers, screens, undo / redo, one-tap delete button, save / open, autosave, any display shape (round, polygon, custom, SVG), 12 boards, 20 themes, zerolag-ui (80 widgets) and zerolag-ui lite (52 widgets), 194 icons with a picker, Hindi, Urdu, Bangla and 20+ languages, Google Fonts and your own SVG icons, your own pictures with a built-in image editor and Icon Maker, all drawn by zerolag-ui itself and checked pixel for pixel against zerolag-ui's own simulator. Code export to 6 targets, built in CI with gcc, arm-none-eabi-gcc, arduino-cli (AVR, ESP32) and ESP-IDF, with the exported code drawing the preview's pixels (379 screens, 0 pixels differ). A round or shaped display goes into the exported code as a table, so zerolag-ui draws and sends only what the glass shows; each board gets zerolag-ui's own driver (ILI9341, ST7789, ST7796S, GC9A01). A Command API and an MCP server let AI tools drive Studio. Roadmap below.
 
 **Open it:** https://araham7.github.io/zerolag-ui-studio/ · **zerolag-ui docs:** https://araham7.github.io/zerolag-ui/
 
@@ -34,7 +34,7 @@ Put widgets on a screen, set their properties, switch boards and themes, and see
 ## What you can do now
 
 1. Pick a board: ESP32, ESP32-S3, ESP32 + GC9A01 round, RP2040, STM32F429, Raspberry Pi, Linux framebuffer, ZeroLag OS phone, Arduino Uno / Nano / Mega, or any custom size. Uno, Nano and Mega switch to zerolag-ui lite and show the 1-bit OLED look.
-2. Drag widgets from the list onto the screen (or tap one to add it on a phone): all 78 zerolag-ui widgets, or the 52 of zerolag-ui lite.
+2. Drag widgets from the list onto the screen (or tap one to add it on a phone): all 80 zerolag-ui widgets, or the 52 of zerolag-ui lite.
 3. Move and resize them with snap to grid, select several with a box, align them, change the order in the layers list.
 4. Set each widget's C name, position, size and its own settings (text, min / max / value, items, kind, color...).
 5. Add screens, try the 20 zerolag-ui themes, switch the editor between light and dark.
@@ -66,7 +66,7 @@ flowchart LR
         L["Plugin loader"]
     end
     subgraph PLUG["Plugins"]
-        T1["zerolag-ui<br/>78 widgets, 20 themes"]
+        T1["zerolag-ui<br/>80 widgets, 20 themes"]
         T2["zerolag-ui lite<br/>52 widgets, OLED"]
         B["Boards"]
         GS["Grid styles<br/>lines, dots, crosses,<br/>major + minor"]
@@ -161,7 +161,7 @@ zerolag-ui Studio is © 2026 Araham Abeddin and licensed under the **Apache Lice
 
 ## Related
 
-- [zerolag-ui](https://github.com/Araham7/zerolag-ui): the UI toolkit itself (C99, 78 widgets, 20 themes, no malloc, lite edition for Uno / Nano / Mega).
+- [zerolag-ui](https://github.com/Araham7/zerolag-ui): the UI toolkit itself (C99, 80 widgets, 20 themes, no malloc, lite edition for Uno / Nano / Mega).
 - [ZeroLag OS](https://github.com/Araham7/zerolag-os): the phone OS that zerolag-ui was made for.
 
 ---

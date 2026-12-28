@@ -79,6 +79,8 @@ bottomnav: back@surface Background, primary Chosen item, muted Other items, dang
 settings_row: back@surface Background, primary Icon and switch, knob Switch knob, muted Small text, edge Frame
 tile: primary Tile when on, surface2 Tile when off
 shade: back Background, primary Tiles that are on, surface2 Tiles that are off, surface Messages, muted Small texts
+imgbutton: back Background, edge Frame
+arctext: back Background, edge Frame
 qrcode: back@#ffffff Light, edge Frame
 barcode: back@#ffffff Light, edge Frame
 pin: back Background, surface Keys, primary Dots, muted Empty dots, edge Frame

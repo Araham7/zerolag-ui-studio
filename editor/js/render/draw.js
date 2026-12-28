@@ -756,6 +756,8 @@ export const drawers = {
 		for (let i = 1; i < 5; i++) P.line(4, (h * i) / 5, w - 4, (h * i) / 5, P.c.border);
 		lines(p.traces).filter(Boolean).slice(0, 4).forEach((s, i) => { const col = [P.c.primary, P.c.success, P.c.warning, P.c.danger][i]; P.poly(wave(40, 1 + i * 0.4).map((v, k) => [6 + (k * (w - 12)) / 39, h * (0.95 - v * 0.8)]), col, 2); P.text(plain(s), 8 + i * 50, 10, { size: 'small', color: col }); });
 	},
+	imgbutton(P, w, h, p) { drawers.image(P, w, h, p); },
+	arctext(P, w, h, p) { P.text(plain(p.text), w / 2, num(p.mid, 270) > 180 ? 10 : h - 10, { align: 'center' }); },
 	qrcode(P, w, h, p) {
 		const s = Math.min(w, h) / 33, x0 = (w - 25 * s) / 2, y0 = (h - 25 * s) / 2, B = (x, y, n, c) => P.rr(x0 + x * s, y0 + y * s, n * s, n * s, 0, c);
 		P.rr(0, 0, w, h, 0, '#ffffff');

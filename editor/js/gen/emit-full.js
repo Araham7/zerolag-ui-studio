@@ -22,7 +22,7 @@ const ALIGN = ['ZL_UI_ALIGN_LEFT', 'ZL_UI_ALIGN_CENTER', 'ZL_UI_ALIGN_RIGHT'];
 const MODE = ['ZL_UI_LABEL_WRAP', 'ZL_UI_LABEL_CLIP', 'ZL_UI_LABEL_DOTS', 'ZL_UI_LABEL_SCROLL'];
 const KIND = ['ZL_UI_BTN_FILLED', 'ZL_UI_BTN_OUTLINE', 'ZL_UI_BTN_TEXT', 'ZL_UI_BTN_DANGER', 'ZL_UI_BTN_ROUND'];
 const KB = ['ZL_UI_KB_LOWER', 'ZL_UI_KB_UPPER', 'ZL_UI_KB_SYMBOLS', 'ZL_UI_KB_NUMBER'];
-const CHART = ['ZL_UI_CHART_LINE', 'ZL_UI_CHART_BAR', 'ZL_UI_CHART_AREA'];
+const CHART = ['ZL_UI_CHART_LINE', 'ZL_UI_CHART_BAR', 'ZL_UI_CHART_AREA', 'ZL_UI_CHART_CURVE', 'ZL_UI_CHART_STACKED', 'ZL_UI_CHART_SCATTER'];
 const FONTS = ['small', 'normal', 'large', 'title', 'huge'];
 const bool = (v) => (v ? 'true' : 'false');
 
@@ -116,9 +116,9 @@ export const FULL_VARS = {
 	slider: 'value', arc: 'value', knob: 'value', spinbox: 'value', rating: 'value',
 	checkbox: 'checked', radio: 'checked', switch: 'checked',
 	segmented: 'selected', dropdown: 'selected', roller: 'selected', tabview: 'selected',
-	range: 'range', scrollbar: 'value', bottomnav: 'value', drive: 'value', tile: 'checked', settings_row: 'checked',
+	imgbutton: 'checked', range: 'range', scrollbar: 'value', bottomnav: 'value', drive: 'value', tile: 'checked', settings_row: 'checked',
 };
-export const FULL_EVENTS = new Set(['button', 'checkbox', 'radio', 'switch', 'chip', 'slider', 'range', 'arc', 'knob', 'spinbox', 'rating',
+export const FULL_EVENTS = new Set(['button', 'checkbox', 'radio', 'switch', 'chip', 'imgbutton', 'table', 'slider', 'range', 'arc', 'knob', 'spinbox', 'rating',
 	'segmented', 'colorpicker', 'joystick', 'textarea', 'keyboard', 'buttons', 'list', 'dropdown', 'roller', 'accordion', 'tabview',
 	'tileview', 'menu', 'window', 'msgbox', 'calendar', 'scrollbar', 'alert', 'appbar', 'bottomnav', 'settings_row', 'tile', 'shade',
 	'pin', 'swipe', 'alarms', 'scope', 'drive']);
@@ -187,16 +187,36 @@ function widget(w, use, ir) {
 		add('o = zl_ui_card_create(scr);');
 		if (S('title', '')) add(`zl_ui_set_font(zl_ui_label_create(o, ${cstr(S('title', ''))}), th->large);`);
 		break;
-	case 'image':
+	case 'imgbutton': {
+		const pic = (k) => (ir.fonts.images.includes(S(k, '')) ? `${ir.design.assets.images.find((x) => x.id === S(k, '')).frames.length > 1 ? '' : '&'}ui_img_${S(k, '')}` : null);
+		if (!pic('src')) use.image = true;
+		add(`o = zl_ui_imgbutton_create(scr, ${pic('src') || '&ui_sample_image'}, ${pic('pressed') || 'NULL'}, ${pic('checked') || 'NULL'});`);
+		if (pic('checked')) add(`zl_ui_set_checked(o, ui_val_${w.id});`);
+		break;
+	}
+	case 'arctext': {
+		add(`o = zl_ui_arctext_create(scr, ${cstr(S('text', ''))}, ${I('mid', 270)}, ${!!I('inward', 0)});`);
+		const f = FONTS.includes(S('size', 'normal')) ? S('size', 'normal') : 'normal';
+		add(`zl_ui_set_font(o, ${ownFont(ir, p.font, 'th->' + f, f)});`);
+		break;
+	}
+	case 'image': {
+		const turn = () => {
+			if (I('angle', 0)) add(`zl_ui_image_set_angle(o, ${I('angle', 0) * 10});   ${ccom('tenths of a degree; zl_ui_anim() can turn it')}`);
+			if (I('fit', 0) || I('zoom', 100) !== 100) add(`zl_ui_image_set_zoom(o, ${I('fit', 0) ? 0 : Math.trunc(I('zoom', 100) * 256 / 100)});   ${ccom(I('fit', 0) ? 'as big as the widget' : '256 = 100 %')}`);
+		};
 		if (ir.fonts.images.includes(S('src', ''))) {
 			const n = S('src', ''), many = ir.design.assets.images.find((x) => x.id === n).frames.length;
 			add(`o = zl_ui_image_create(scr, ${many > 1 ? '' : '&'}ui_img_${n});`);
 			if (many > 1) add(`zl_ui_image_set_frames(o, ui_img_${n}, ui_img_${n}_ms, ${many}, true);`);
+			turn();
 			break;
 		}
 		use.image = true;
 		add('o = zl_ui_image_create(scr, &ui_sample_image);   ' + ccom('64x64 sample picture; put yours in with zl_ui_image_create / your own zl_ui_image_dsc'));
+		turn();
 		break;
+	}
 	case 'icon':
 		add(`o = zl_ui_icon_create(scr, ${cstr(S('symbol', ''))}, ${iconFont(ir, S('symbol', ''), w.h)});`);
 		add('zl_ui_set_text_color(o, th->primary);');
@@ -205,8 +225,10 @@ function widget(w, use, ir) {
 	case 'avatar': add(`o = zl_ui_avatar_create(scr, ${cstr(S('text', 'AA'))}, ${hex6(cColor(p.color, 0x7c3aed))});`); break;
 	case 'line': {
 		const xy = [0, w.h - 1, Math.trunc(w.w / 3), 0, Math.trunc(w.w * 2 / 3), w.h - 1, w.w - 1, 0].map((n) => ((n << 16) >> 16));
-		add(`static const zl_coord xy[8] = { ${xy.join(', ')} };`);
-		add(`o = zl_ui_line_create(scr, xy, 4, ${I('width', 2)});`);
+		const k = I('width', 2), W = w.w - k, H = w.h - k, m = Math.trunc, two = { flat: [0, m(H / 2), W, m(H / 2)], upright: [m(W / 2), 0, m(W / 2), H], falling: [0, 0, W, H], rising: [0, H, W, 0] }[S('shape', 'zigzag')] || xy;
+		add(`static const zl_coord xy[${two.length}] = { ${two.join(', ')} };`);
+		add(`o = zl_ui_line_create(scr, xy, ${two.length / 2}, ${k});`);
+		if (I('dash', 0)) add(`zl_ui_line_set_dash(o, ${I('dash', 0)}, ${I('gap', 6)});`);
 		break;
 	}
 	/* 2. Values */
@@ -295,12 +317,18 @@ function widget(w, use, ir) {
 		break;
 	/* 7. Charts and data (sample data as in the preview; give it yours with zl_ui_chart_set) */
 	case 'chart': {
-		use.wave = true;
 		const pts = I('points', 12), ns = I('series', 1);
-		add(`o = zl_ui_chart_create(scr, ${CHART[pick(S('kind', 'line'), ['line', 'bar', 'area'], 0)]}, ${pts});`);
+		add(`o = zl_ui_chart_create(scr, ${CHART[pick(S('kind', 'line'), ['line', 'bar', 'area', 'curve', 'stacked', 'scatter'], 0)]}, ${pts});`);
+		const own = lines(S('data', '')).map((l) => l.split(',').map((x) => ((cInt(x.trim(), 0) << 16) >> 16)).slice(0, pts));
+		if (!S('data', '')) use.wave = true;
 		add('{ const zl_color col[4] = { ZL_UI_COLOR_PRIMARY, th->success, th->warning, th->danger };');
 		add(`  for (int s = 0; s < ${ns} && s < 4; s++) {`);
 		add('    int id = zl_ui_chart_series(o, col[s]);');
+		if (S('data', '')) {
+			const n = Math.max(1, ...own.map((l) => l.length)), rows = Array.from({ length: Math.min(4, ns) }, (_, q) => (S('data', '').split('\n')[q] ? own[q] : []) || []);
+			add(`    static const int16_t v[${rows.length}][${n}] = { ${rows.map((l) => `{ ${l.length ? l.join(', ') : 0} }`).join(', ')} }; static const int16_t len[${rows.length}] = { ${rows.map((l) => l.length).join(', ')} };`);
+			add('    for (int i = 0; i < len[s]; i++) zl_ui_chart_set(o, id, i, v[s][i]);');
+		} else
 		add(`    for (int i = 0; i < ${pts}; i++) zl_ui_chart_set(o, id, i, (int16_t)(ui_sample_wave[(i + s * 5) % 16] - s * 12));   ${ccom('sample data')}`);
 		add('  }');
 		add('}');
@@ -334,9 +362,17 @@ function widget(w, use, ir) {
 		const r = I('rows', 4), c = I('cols', 3);
 		add(`o = zl_ui_table_create(scr, ${r}, ${c});`);
 		lines(S('header', '')).slice(0, Math.max(0, c)).forEach((h, i) => add(`zl_ui_table_set(o, 0, ${i}, ${cstr(h)});`));
+		const each = (k, f) => S(k, '') && lines(S(k, '')).forEach(f), colr = (x) => (/#[0-9a-f]{6}/i.test(x || '') ? '0x' + /#([0-9a-f]{6})/i.exec(x)[1] : 'ZL_UI_COLOR_PRIMARY'), int = (x) => cInt(String(x ?? '').trim(), 0);
+		each('cells', (l, i) => i + 1 < r && l.split('|').slice(0, c).forEach((x, q) => x && add(`zl_ui_table_set(o, ${i + 1}, ${q}, ${cstr(x)});`)));
+		each('merge', (l) => { const [a, b, n] = l.split(',').map(int); if (n > 1) add(`zl_ui_table_merge(o, ${a}, ${b}, ${n});`); });
+		each('cell_colors', (l) => { const [a, b, x, y] = l.split(','); add(`zl_ui_table_cell_color(o, ${int(a)}, ${int(b)}, ${colr(x)}, ${colr(y)});`); });
+		each('widths', (l, i) => i < c && int(l) > 0 && add(`zl_ui_table_col_width(o, ${i}, ${int(l) & 255});`));
+		if (I('clickable', 0)) add('zl_ui_table_set_clickable(o, true);   ' + ccom('VALUE_CHANGED: zl_ui_table_selected(o) = row * columns + column'));
 		break;
 	}
-	case 'calendar': add(`o = zl_ui_calendar_create(scr, ${I('year', 2026)}, ${I('month', 12)}, ${I('day', 27)});`); break;
+	case 'calendar': add(`o = zl_ui_calendar_create(scr, ${I('year', 2026)}, ${I('month', 12)}, ${I('day', 27)});`);
+		for (const l of lines(S('marks', ''))) { const q = /^\s*(-?\d+)-(\d+)-(\d+)\s*(#[0-9a-f]{6})?/i.exec(l); if (q) add(`zl_ui_calendar_mark(o, ${+q[1]}, ${+q[2]}, ${+q[3]}, ${q[4] ? '0x' + q[4].slice(1) : 'th->primary'});`); }
+		break;
 	/* 8. Gauges and indicators */
 	case 'gauge': add(`o = zl_ui_gauge_create(scr, ${I('min', 0)}, ${I('max', 200)}, ${I('value', 60)}, ${cstr(S('unit', ''))});`); break;
 	case 'scale': add(`o = zl_ui_scale_create(scr, ${I('min', 0)}, ${I('max', 100)}, ${I('major', 5)}, ${I('minor', 4)}, ${I('vertical', 0) ? 'true' : 'false'});`); break;

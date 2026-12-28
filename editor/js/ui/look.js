@@ -45,7 +45,7 @@ export function lookForm(app, w) {
 /* put(before, after): one undo step */
 export function bindLook(app, el, w, put) {
 	const box = el.querySelector('[data-fold-look]'); if (!box) return;
-	box.ontoggle = () => { ui.open = box.open; };
+	box.querySelector('summary').addEventListener('click', () => { ui.open = !box.open; });   /* not "toggle": that comes late, and the panel may be new by then */
 	const was = w.look, clean = (look) => { const o = {}; for (const [k, v] of Object.entries(look)) if (k === 'ms' ? v : Object.keys(v).length) o[k] = v; return Object.keys(o).some((k) => k !== 'ms') ? o : undefined; };
 	const make = (f) => { const n = JSON.parse(JSON.stringify(was || {})), l = (n[ui.state] ||= {}); f(l, n); return clean(n); };
 	const save = (f) => { w.look = was; put({ look: was }, { look: make(f) }); }, q = (s) => box.querySelectorAll(s);

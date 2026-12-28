@@ -46,6 +46,9 @@ async function work(name, page, shot, phone) {
 	const st = (f, a) => page.evaluate(f, a), tap = (s) => page.locator(s).first().click(), wait = (ms) => page.waitForTimeout(ms);
 	const rows = {}; rows.start = await places(page); await shot('1-start');
 	if (!phone) {
+		/* Studio's own scrollbar: shown under the mouse, can be dragged */
+		const pal = await page.locator('.item').nth(5).boundingBox(); await page.mouse.move(pal.x + 20, pal.y + 20); await wait(60); const sb = await page.locator('.sb').first().boundingBox(); assert.equal(Math.round(sb.width), 7);
+		await page.mouse.move(sb.x + 3, sb.y + 10); await page.mouse.down(); await page.mouse.move(sb.x + 3, sb.y + 90, { steps: 4 }); await page.mouse.up(); assert.ok((await page.locator('.item').nth(5).boundingBox()).y < pal.y - 100, 'dragging the bar scrolls'); await st(() => { for (const e of document.querySelectorAll('*')) if (e.scrollTop) e.scrollTop = 0; }); await page.mouse.move(700, 400);
 		/* dropdown by keyboard: theme */
 		await page.locator('button#none, .dd[aria-label="Theme"]').first().focus(); await page.keyboard.press('Enter'); await wait(80); await shot('2-dropdown');
 		await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await wait(150);

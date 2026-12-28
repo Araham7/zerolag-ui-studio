@@ -796,7 +796,9 @@ dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 2
 /* exact letter widths: without it Chrome rounds them to whole pixels */
 :root { text-rendering: geometricPrecision; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 button, input, textarea { text-rendering: inherit; }
-* { -webkit-tap-highlight-color: transparent; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+* { -webkit-tap-highlight-color: transparent; scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+.sb { position: fixed; z-index: 350; border-radius: 9px; background: var(--muted); opacity: .45; touch-action: none; } .sb:hover, .sb:active { opacity: .8; }
 input, textarea { appearance: none; -webkit-appearance: none; border-radius: 0; }
 input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 input::-webkit-outer-spin-button, input::-webkit-inner-spin-button, input::-webkit-search-decoration, input::-webkit-search-cancel-button { appearance: none; -webkit-appearance: none; margin: 0; display: none; }

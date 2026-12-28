@@ -36,7 +36,7 @@ export function openPop(anchor, box, { key, done, width } = {}) {
 }
 export function closePop(focus) { if (!pop) return; const p = pop; pop = null; p.box.remove(); p.anchor.setAttribute('aria-expanded', 'false'); p.done?.(); if (focus && p.anchor.isConnected) p.anchor.focus({ preventScroll: true }); }
 
-addEventListener('pointerdown', (e) => { if (pop && !pop.box.contains(e.target)) { const own = pop.anchor.contains(e.target); closePop(); if (own) skip = true; } }, true);
+addEventListener('pointerdown', (e) => { if (pop && !pop.box.contains(e.target) && !e.target.classList?.contains('sb')) { const own = pop.anchor.contains(e.target); closePop(); if (own) skip = true; } }, true);
 let skip = false;   /* the press that closed a list must not open it again */
 addEventListener('click', (e) => { if (skip) { skip = false; if (e.target.closest?.('.dd, .cc')) { e.preventDefault(); e.stopPropagation(); } } }, true);
 addEventListener('resize', () => { if (pop && !pop.box.contains(document.activeElement)) closePop(); });
@@ -137,7 +137,31 @@ function tooltips() {
 	document.addEventListener('pointerleave', hide);
 }
 
+/* -------------------------------------------------------- scrollbars
+ * The browser's own ones are hidden (each system has another width). One thin
+ * bar per direction lies over the part that is scrolled or under the mouse. */
+
+function scrollbars() {
+	const bars = ['y', 'x'].map((ax) => { const b = el('div', 'sb'); b.setAttribute('aria-hidden', 'true'); return { ax, b, box: null, off: 0, drag: null }; });
+	const N = { y: ['scrollHeight', 'clientHeight', 'scrollTop', 'top', 'height', 'clientY', 'overflowY'], x: ['scrollWidth', 'clientWidth', 'scrollLeft', 'left', 'width', 'clientX', 'overflowX'] };
+	const can = (e, ax) => e[N[ax][0]] > e[N[ax][1]] + 1 && /auto|scroll/.test(getComputedStyle(e)[N[ax][6]]);
+	const place = (B) => {
+		const e = B.box, [full, view, at, , size] = N[B.ax]; if (!e?.isConnected || !can(e, B.ax)) { B.box = null; return B.b.remove(); }
+		const r = e.getBoundingClientRect(), V = e[view] - 6, L = Math.max(28, (V * e[view]) / e[full]), p = 3 + ((V - L) * e[at]) / (e[full] - e[view]), host = e.closest('dialog') || document.body; if (B.b.parentNode !== host) host.append(B.b);
+		B.step = (e[full] - e[view]) / Math.max(1, V - L);
+		B.b.style.cssText = B.ax === 'y' ? `top:${r.top + e.clientTop + p}px;left:${r.left + e.clientLeft + e.clientWidth - 9}px;width:7px;${size}:${L}px` : `left:${r.left + e.clientLeft + p}px;top:${r.top + e.clientTop + e.clientHeight - 9}px;height:7px;${size}:${L}px`;
+	};
+	const show = (from, ms) => { for (const B of bars) { if (B.drag) continue; let e = from; while (e && e.nodeType === 1 && !can(e, B.ax)) e = e.parentElement; B.box = e?.nodeType === 1 && e !== document.documentElement ? e : null; place(B); clearTimeout(B.off); if (B.box && ms) B.off = setTimeout(() => { B.box = null; B.b.remove(); }, ms); } };
+	addEventListener('scroll', (e) => { if (e.target.nodeType === 1) show(e.target, 1200); }, { capture: true, passive: true });
+	addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !e.buttons && !e.target.classList?.contains('sb')) show(e.target); }, { passive: true });
+	for (const B of bars) {
+		B.b.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); B.b.setPointerCapture(e.pointerId); clearTimeout(B.off); B.drag = { p: e[N[B.ax][5]], s: B.box[N[B.ax][2]] }; };
+		B.b.onpointermove = (e) => { if (B.drag && B.box) { B.box[N[B.ax][2]] = B.drag.s + (e[N[B.ax][5]] - B.drag.p) * B.step; place(B); } };
+		B.b.onpointerup = B.b.onpointercancel = () => { B.drag = null; };
+	}
+}
+
 export function startControls() {
-	upgrade(document.body); tooltips();
+	upgrade(document.body); tooltips(); scrollbars();
 	new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) upgrade(n); }).observe(document.body, { childList: true, subtree: true });
 }

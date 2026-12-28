@@ -791,6 +791,9 @@ dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 2
 /* ================================================= Studio's own controls
  * Drawn here and in js/ui/controls.js, not by the browser. */
 
+/* exact letter widths: without it Chrome rounds them to whole pixels */
+:root { text-rendering: geometricPrecision; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+button, input, textarea { text-rendering: inherit; }
 * { -webkit-tap-highlight-color: transparent; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 input, textarea { appearance: none; -webkit-appearance: none; border-radius: 0; }
 input[type="number"] { appearance: textfield; -moz-appearance: textfield; }

@@ -25,12 +25,12 @@ Everything happens **on your device**. No picture is sent anywhere.
 |---|---|
 | File | **Images → Open a picture or PDF** |
 | Drag and drop | drop a file anywhere on Studio |
-| Paste | **Paste**, or Ctrl V (a screenshot, a copied picture, SVG code, a C array) |
+| Paste | **Paste** opens a box to paste into, or press Ctrl V (a screenshot, a copied picture, SVG code, a C array) |
 | PDF | pick the page in the small preview; a PDF with a password asks for it |
 | SVG | stays sharp: **Size** draws it again at the new size, as long as you made no other change |
 | Empty | **Empty picture**, any size up to 4096 |
 
-It reads JPG, PNG, WebP, AVIF, GIF (animated), SVG and SVGZ, PDF, BMP, ICO, TIFF, PSD (the merged picture), TGA, QOI, PBM / PGM / PPM, XBM and C arrays (`.h`, `.c`, `.ino`: 1-bit, RGB565, RGB332, RGB888, gray, palette). HEIC photos open only in a browser that can read them (Safari). A picture larger than 4096 pixels is made smaller.
+It reads JPG, PNG, WebP, AVIF, GIF (animated), SVG and SVGZ, PDF, BMP, ICO, TIFF, PSD (the merged picture), TGA, QOI, PBM / PGM / PPM, XBM and C arrays (`.h`, `.c`, `.ino`: 1-bit, RGB565, RGB332, RGB888, gray, palette). HEIC photos of an iPhone open too. Studio reads every type itself, so the same file gives the same pixels in Chrome, Edge, Firefox and Safari. A picture larger than 4096 pixels is made smaller.
 
 ## Change it
 
@@ -41,7 +41,7 @@ It reads JPG, PNG, WebP, AVIF, GIF (animated), SVG and SVGZ, PDF, BMP, ICO, TIFF
 | **Turn** | 90°, 180°, flip ↔ and ↕, **any angle with the gauge**, slant |
 | **Colour** | brightness, contrast, exposure, gamma, shadows, highlights, saturation, hue, warmth, red, green, blue, opacity |
 | **Effects** | 30 of them, each with a small preview: *Enhance, Auto levels, Sharpen, Remove noise, Negative, Grayscale, Black and white, Scan to black and white, Edge lines, Soft edges, Emboss, Pencil, Cartoon, Blur, Pixelate, Round corners, Circle, Remove background, Border...* |
-| **Draw** | pen, eraser, line, box, circle, fill, clear a colour, pick a colour, text in any language, mirror |
+| **Draw** | pen, eraser, line, box, circle, fill, clear a colour, pick a colour, text in any language, mirror; every colour with the [colour wheel](editor.md#colours), also half see-through |
 | **Select** | copy, cut, paste, move, make bigger or smaller, turn a part; pictures can be pasted onto each other |
 | **Save** | see below |
 
@@ -102,7 +102,7 @@ The file says in a comment how to call the library. *High byte first* swaps the 
 
 Icons in texts and buttons are kept at 16, 24, 32 and 48 pixels, so another size is fitted into those. To have your drawing on the board at exactly your size, press **Use at 40 × 20** (it becomes a picture, 16 colours, see-through), or take the C code under **Save**.
 
-An icon has one colour, the colour of its text. For a drawing with more colours use **Empty picture**.
+**Colours.** You can draw in any colours, but **Save icon** keeps the shape only: an icon has one colour, that of its text. When the drawing has colours, Studio says so and offers **Use as a picture**, which keeps them.
 
 ## In the code
 
@@ -117,15 +117,17 @@ The MCP server has `addImage`, `addImageFile`, `editImage`, `convertImage`, `rem
 - One picture: 4096 x 4096 in the editor, 6 MB of board pixels in a design; the preview takes 8 MB of own fonts, icons and pictures together.
 - A design keeps the picture as the board has it. Until you close the tab, **Edit** goes back to the first picture; later it edits the saved one, so keep your original file.
 - The board does not read JPG, PNG or GIF files from an SD card: pictures are built into the program.
+- The **Text** tool writes Latin, Greek, Cyrillic, Hindi, Marathi, Bangla, Urdu, Arabic, Punjabi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Thai and Hebrew. Chinese, Japanese and Korean are not in it (their fonts are many megabytes): paste such a text as a picture.
+- Hindi, Urdu and similar **text inside an SVG file** can have its signs in the wrong place: turn the text into paths in the drawing program first.
 - Checked on the PC and in the browser, pixel for pixel; no picture test was made on a real display yet.
 
 ## Who made what
 
-The editor, the effects and all readers and writers for BMP, GIF, QOI, TIFF, PSD, TGA, PNM, XBM and C code are Studio's own code (`editor/js/image/`). JPG, PNG, WebP, AVIF, ICO and SVG are read by the browser. PDF pages are drawn by **[pdf.js](https://mozilla.github.io/pdf.js/)** 6.5.438, © Mozilla Foundation and contributors, Apache License 2.0, kept unchanged in `editor/vendor/` with its license files and loaded only when you open a PDF. The MCP server reads JPG with pdf.js's decoder.
+The editor, the effects, the pen and all readers and writers for PNG, BMP, GIF, QOI, TIFF, PSD, TGA, PNM, ICO, XBM and C code are Studio's own code (`editor/js/image/`). For the hard formats Studio brings open source libraries as WebAssembly, unchanged and loaded only when a file needs them: resvg (SVG), PDFium (PDF), libwebp, libavif, MozJPEG and pdf.js's JPG decoder, libheif (HEIC, LGPL-3.0), HarfBuzz (text). All of them with versions and licenses: [editor/vendor/README.md](../editor/vendor/README.md). The MCP server uses the same ones, and none of them is part of an export.
 
 ## Tests
 
-`node tests/image.test.mjs`: every change, effect, pixel format, dithering, file writer and reader, and the C code of every library read back to the same pixels. `tests/wasm.test.mjs` and `tests/export.test.mjs` compare pictures in all formats between the preview, zerolag-ui's simulator and the exported code.
+`node tests/image.test.mjs`: every change, effect, pixel format, dithering, file writer and reader, and the C code of every library read back to the same pixels. `tests/wasm.test.mjs` and `tests/export.test.mjs` compare pictures in all formats between the preview, zerolag-ui's simulator and the exported code. `tests/browsers.test.mjs` opens, draws and saves pictures in Chromium, Firefox and WebKit and compares every byte.
 
 ---
 <sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>

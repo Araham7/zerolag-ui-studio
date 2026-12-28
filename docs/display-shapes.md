@@ -62,9 +62,9 @@ Every add, move and remove is one undo step. Snap to grid works for points too (
 Press **Import SVG**. Paste the SVG code into the box (handy on a phone), or press **Choose file** for a `.svg` file (at most 2 MB).
 
 - Studio takes the **first** `path`, `polygon`, `polyline`, `circle`, `ellipse` or `rect` in the file. A path with several parts uses its first part only.
-- It follows the outline with the browser's own SVG geometry, so curves (`C`, `Q`, `A`...) work. A `transform` on that element is applied.
+- It follows the outline with Studio's own SVG code (the same points in every browser), so curves (`C`, `Q`, `A`...) work. A `transform` on that element is applied.
 - The outline is **fitted into the screen** (aspect kept, centred) and simplified to at most 128 points, with an error under about half a pixel. Then you can change it with Edit points.
-- Nothing in the file is run: only the geometry of that one element is copied into a hidden SVG to measure it. Scripts, styles and links are never added to the page.
+- Nothing in the file is run: only the numbers of that one outline are read. Scripts, styles and links are never added to the page.
 
 The points are saved as **fractions of the screen** (0 to 1), so the shape keeps its look when you change the screen size.
 

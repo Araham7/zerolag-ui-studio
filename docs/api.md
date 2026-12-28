@@ -57,7 +57,8 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `editImage` | `id`, `steps`?, `format`?... | Change a picture of the design. |
 | `convertImage` | `id`, `data` or `code`, `to`, `library`?, `format`?, `steps`?... | A picture as C code (7 libraries) or as a PNG, GIF, BMP, QOI, TGA, PPM, PGM, PBM or XBM file. The design does not change. |
 | `removeImage` | `id` | Remove a picture. |
-| `drawIcon` | `name`, `rows` | An own icon from rows of `#` and `.`, 4 to 48 pixels. |
+| `drawIcon` | `name`, `rows`, `colours`? | An own icon from rows of `#` and `.`, 4 to 48 pixels. With `colours` (letter -> any colour code) a small picture in these colours. |
+| `convertColor` | `colour`? | A colour in every notation (hex, rgb, hsl, hwb, lab, lch, oklab, oklch, name, RGB565, RGB888) and what the display shows. Without `colour`: all HTML names. |
 | `listScreens` | none | Screens of the design: id, name and how many widgets. "current" is the screen that new widgets go on. |
 | `listWidgets` | `screen`? | Widgets of one screen in drawing order (the last is on top), with position, size and settings. |
 | `newDesign` | `name`?, `board` | Start a new, empty design for a board (clears undo). Use listBoards for the ids. |
@@ -86,7 +87,7 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `estimate` | none | Flash and RAM estimate of the design on its toolkit's reference chip (measured per widget with the real compiler). |
 | `renderPreview` | `screen`?, `scale`? | A PNG picture of a screen as zerolag-ui draws it (the same pixels as on the board). Use it to check your work. |
 
-Widget settings (`props`) are checked against the widget's own settings from `listWidgetTypes`: numbers in their range, `true` / `false`, a colour as `#rrggbb`, one of the listed choices, and lists as text with one item per line (`"Low\nMid\nHigh"`).
+Widget settings (`props`) are checked against the widget's own settings from `listWidgetTypes`: numbers in their range, `true` / `false`, a colour in any HTML / CSS notation (kept as `#rrggbb`), one of the listed choices, and lists as text with one item per line (`"Low\nMid\nHigh"`).
 
 ## Tests
 

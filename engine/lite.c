@@ -18,14 +18,35 @@ static char logs[ZS_MAX_WIDGETS][21 * 8];
 
 static const uint8_t wave[16] = { 40, 52, 61, 57, 45, 38, 44, 60, 72, 69, 58, 50, 55, 67, 80, 74 };
 
+/* an own icon: "#" + hex of its bytes, size bytes long */
+static uint8_t own_px[16384];
+static unsigned own_n;
+static int hexv(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; }
+static const uint8_t *own_icon(const char *n, unsigned size)
+{
+	uint8_t *o = own_px + own_n;
+	if (*n++ != '#' || own_n + size > sizeof own_px) return NULL;
+	for (unsigned i = 0; i < size; i++, n += 2) {
+		int a = hexv(n[0]), b = a < 0 ? -1 : hexv(n[1]);
+		if (b < 0) return NULL;
+		o[i] = (uint8_t)(a << 4 | b);
+	}
+	own_n += size;
+	return o;
+}
+
 static const uint8_t *icon16(const char *n)
 {
+	const uint8_t *o = own_icon(n, 32);
+	if (o) return o;
 	if (!strcmp(n, "settings")) n = "gear";      /* the name of older designs */
 	for (unsigned i = 0; i < sizeof lite_icon16 / sizeof lite_icon16[0]; i++) if (!strcmp(lite_icon16[i].n, n)) return lite_icon16[i].p;
 	return zll_i16_home;
 }
 static const uint8_t *icon8(const char *n)
 {
+	const uint8_t *o = own_icon(n, 8);
+	if (o) return o;
 	for (unsigned i = 0; i < sizeof lite_icon8 / sizeof lite_icon8[0]; i++) if (!strcmp(lite_icon8[i].n, n)) return lite_icon8[i].p;
 	return zll_i8_home;
 }
@@ -96,8 +117,8 @@ static void make(const zs_widget *w, int i)
 	else if (IS("button")) zll_button(o, x, y, ww, S("text", "OK"), 0, NULL);
 	else if (IS("frame")) zll_frame(o, x, y, ww, hh, S("title", ""), 0);
 	else if (IS("separator")) { zll_separator(o, y); o->x = x; o->w = ww; }
+	else if (IS("icon") && I("px", 16) == 8) zll_icon(o, x, y, icon8(S("symbol", "home")), 8, 8);
 	else if (IS("icon")) zll_icon(o, x, y, icon16(S("symbol", "home")), 16, 16);
-	else if (IS("icon8")) zll_icon(o, x, y, icon8(S("symbol", "home")), 8, 8);      /* Studio's icon picker only */
 	else if (IS("icon_big")) zll_icon_big(o, x, y, icon16(S("symbol", "home")), 16, 16, u8(I("scale", 2)));
 	else if (IS("symbol")) zll_symbol(o, x, y, sym(S("symbol", "home")));
 	else if (IS("check")) zll_check(o, x, y, S("text", ""), 0, I("checked", 1), NULL);
@@ -206,6 +227,7 @@ void zs_lite_build(const zs_scene *s)
 {
 	scr.first = NULL;
 	n_made = s->n;
+	own_n = 0;
 	for (int i = 0; i < s->n; i++) { objs[i].fn = NULL; make(&s->wd[i], i); }
 	zll_show(&scr);
 }

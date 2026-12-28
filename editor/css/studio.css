@@ -498,7 +498,7 @@ body > .panel { display: none; } /* until the layout puts it in a dock */
 	background: var(--pane);
 	font-size: 13px;
 }
-.btn:hover:not(:disabled) { background: var(--pane2); }
+.btn:hover:not(:disabled):not(.primary) { background: var(--pane2); }
 .btn.danger { color: var(--danger); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .btn svg.i { width: 16px; height: 16px; }
@@ -663,3 +663,53 @@ dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 2
 .own-list li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .own-list b { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .own-list code { font: 11.5px var(--mono); color: var(--muted); }
+
+/* ---------------------------------- Icons and Fonts panels (ui/assets.js) */
+.dock.left.tabbed > #panel-layers { border-top: 1px solid var(--line); flex: 0 0 38%; }
+.dock.left.tabbed:has(> #panel-icons:not([hidden])) > #panel-layers, .dock.left.tabbed:has(> #panel-fonts:not([hidden])) > #panel-layers { flex-basis: 24%; }
+.dock.left #fonts .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.dock.left #fonts .chips button { flex: none; }
+.dock.left.tabbed > #panel-layers .panel-head { display: flex; }
+.dock.left.tabbed > #panel-layers .panel-body { padding-top: 0; }
+.seg { display: grid; grid-template-columns: repeat(3, auto); gap: 2px; padding: 3px; border-radius: 10px; background: var(--pane2); }
+.seg button { padding: 7px 4px; border-radius: 8px; font-size: 12.5px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.seg button[aria-selected="true"] { background: var(--pane); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
+.seg small { font-weight: 400; color: var(--muted); }
+.as-main > .search { margin-top: 0; }
+.as-list { min-height: 40px; }
+.as-list section[hidden], .as-main .ip-grid button[hidden] { display: none; }
+.as-main h3, .as-list h3 { margin: 12px 0 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.as-main .hint .btn { margin-top: 6px; }
+.ip-grid i { width: 24px; height: 24px; }
+.mine { position: relative; display: grid; }
+.mine .x { position: absolute; right: 0; top: 0; padding: 5px; background: none; border: 0; color: var(--muted); }
+.mine .x svg, .own-fonts .x svg { width: 15px; height: 15px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.chips button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; color: var(--text); background: var(--pane); }
+.chips button svg { width: 15px; height: 15px; }
+.chips button[aria-pressed="true"], .own-fonts button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.own-fonts { display: grid; gap: 5px; margin: 8px 0 10px; }
+.own-fonts > button, .own-fonts span > button:first-child { width: 100%; padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; text-align: left; font-size: 13px; }
+.own-fonts span { display: flex; align-items: center; gap: 4px; }
+.own-fonts .x { padding: 9px; color: var(--muted); }
+.gf { min-height: 60px; }
+.gf-row { border-bottom: 1px solid var(--line); }
+.gf-name { display: grid; gap: 1px; width: 100%; min-height: 58px; padding: 8px 4px; text-align: left; align-content: center; }
+.gf-name span { font-size: 21px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .35; }
+.gf-row.ok .gf-name span { opacity: 1; }
+.gf-name small { font-size: 11.5px; color: var(--muted); }
+.gf-name[aria-expanded="true"] span { color: var(--accent); }
+.gf-w { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 4px 12px; }
+.as-note { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--pane2); font-size: 13px; }
+.as-note p { color: var(--muted); margin: 6px 0 12px; }
+.out-bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 14px; font-size: 13px; color: #ff6b73; background: rgba(232, 17, 35, .1); border-bottom: 1px solid rgba(232, 17, 35, .3); flex: none; }
+.out-bar[hidden] { display: none; }
+.out-bar span { flex: 1; min-width: 0; }
+@media (max-width: 767px), (max-height: 520px) {
+	.tabbar button { font-size: 10.5px; min-width: 0; }
+	.sheet.open:has(#panel-icons.active), .sheet.open:has(#panel-fonts.active) { height: min(58dvh, 560px); }
+}
+
+/* a small widget (an icon): one resize handle beside it, so it stays visible and can be dragged */
+.sel.tiny .h:not([data-d="se"]) { display: none; }
+.sel.tiny .h[data-d="se"] { transform: translate(60%, 60%); }

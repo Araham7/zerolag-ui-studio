@@ -3,6 +3,7 @@
 // (undo / redo). Run: node tests/core.test.mjs  (no packages needed)
 import assert from 'node:assert/strict';
 import { EventBus } from '../editor/js/core/events.js';
+import { reactIcon, reactIconsIn } from '../editor/js/core/react-icons.js';
 import * as TX from '../editor/js/core/text.js';
 import { Model, createDesign, migrate, validate, normalize, isCName, VERSION } from '../editor/js/core/model.js';
 import * as C from '../editor/js/core/commands.js';
@@ -315,6 +316,32 @@ test('migrate a version 3 design: no own fonts or icons', () => {
 	assert.equal(d.version, VERSION);
 	assert.deepEqual(d.assets, { fonts: [], icons: [] });
 	assert.deepEqual(validate(d), []);
+});
+
+test('own icons on zerolag-ui lite: 1-bit pictures', () => {
+	const a = new Uint8Array(48 * 48); for (let y = 0; y < 48; y++) for (let x = 0; x < 24; x++) a[y * 48 + x] = 255;
+	const d = { assets: { fonts: [], icons: [{ id: 'half', px: { 48: TX.b64(TX.pack4(a, 48, 48)) } }] } };
+	assert.equal(TX.liteIcon('half', d, 8), '#ffffffff00000000');
+	assert.equal(TX.liteIcon('half', d, 16), '#' + ('ff'.repeat(8) + '00'.repeat(8)).repeat(2));
+	assert.equal(TX.liteIcon('home', d, 8), 'home');
+});
+
+test('React Icons names', () => {
+	const id = (n) => reactIcon(n).tries;
+	for (const [n, want] of [['LuHouse', 'lucide:house'], ['FaGear', 'fa6-solid:gear'], ['FaRegHeart', 'fa6-regular:heart'], ['MdWifi', 'ic:baseline-wifi'], ['MdOutlineWifi', 'ic:outline-wifi'], ['BsFillXSquareFill', 'bi:x-square-fill'],
+		['HiOutlineHome', 'heroicons:home'], ['AiFillHome', 'ant-design:home-filled'], ['IoIosArrowBack', 'ion:ios-arrow-back'], ['VscSettingsGear', 'codicon:settings-gear'], ['LuAlarmClock2', 'lucide:alarm-clock-2']]) assert.ok(id(n).includes(want), n + ' -> ' + id(n));
+	assert.equal(reactIcon('pump'), null);
+	assert.equal(reactIcon('Find'), null);
+	assert.deepEqual(reactIconsIn("import { LuHouse, FaGear } from 'react-icons/lu'; <MdWifi size={24}/>").map((x) => x.name), ['LuHouse', 'FaGear', 'MdWifi']);
+});
+
+test('widgets outside a rectangle, and the way back in', () => {
+	const D = { w: 128, h: 64, shape: { type: 'rect' } }, ws = [{ id: 'a', x: 100, y: 40, w: 60, h: 20 }, { id: 'b', x: 200, y: 200, w: 300, h: 90 }, { id: 'c', x: 0, y: 0, w: 128, h: 64 }, { id: 'h', x: 900, y: 0, w: 9, h: 9, hidden: true }];
+	assert.deepEqual([...S.outsideWidgets(D, { widgets: ws }, shapes)], [['a', 'partial'], ['b', 'out']]);
+	assert.deepEqual(S.fitInside(D, shapes, ws[0]), { x: 68, y: 40, w: 60, h: 20 });
+	assert.deepEqual(S.fitInside(D, shapes, ws[1]), { x: 0, y: 0, w: 128, h: 64 });
+	const round = { w: 240, h: 240, shape: { type: 'circle' } }, b = S.fitInside(round, shapes, { x: 230, y: 230, w: 60, h: 30 });
+	assert.equal(S.place(round, shapes)(b), 'in');
 });
 
 console.log(n + ' tests passed');

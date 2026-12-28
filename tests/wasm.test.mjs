@@ -124,6 +124,8 @@ const lite = toolkits['zerolag-ui-lite'];
 	const l16 = LITE16.map((n, i) => ({ id: 'l' + i, type: 'icon', x: (i % 8) * 16, y: (Math.floor(i / 8) % 4) * 16, w: 16, h: 16, props: { symbol: n } }));
 	for (let i = 0; i < l16.length; i += 32) await check('lite-icons-' + i, { display: { w: 128, h: 64, color: 'mono' } }, l16.slice(i, i + 32), lite, lite.themes[0]);
 	await check('lite-icons8', { display: { w: 128, h: 64, color: 'mono' } }, [0, 1, 2, 3, 4].map((r) => ({ id: 'b' + r, type: 'iconbar', x: 0, y: r * 12, w: 128, h: 12, props: { icons: LITE8.slice(r * 10, r * 10 + 10).join('\n'), selected: r } })), lite, lite.themes[0]);
+	await check('lite-own-icons', { display: { w: 128, h: 64, color: 'mono' }, assets: ownAssets() }, [{ id: 'o1', type: 'icon', x: 2, y: 2, w: 16, h: 16, props: { symbol: 'my_logo' } }, { id: 'o2', type: 'icon', x: 22, y: 2, w: 8, h: 8, props: { symbol: 'my_logo', px: '8' } }, { id: 'o3', type: 'icon', x: 34, y: 2, w: 8, h: 8, props: { symbol: 'wifi', px: '8' } },
+		{ id: 'o4', type: 'icon_big', x: 50, y: 2, w: 32, h: 32, props: { symbol: 'my_logo' } }, { id: 'o5', type: 'tile', x: 86, y: 2, w: 40, h: 31, props: { icon: 'my_logo' } }, { id: 'o6', type: 'iconbar', x: 0, y: 50, w: 128, h: 12, props: { icons: 'home\nmy_logo\nfan' } }], lite, lite.themes[0]);
 	console.log(`ok ${ICONS.length} icons, ${LITE16.length} + ${LITE8.length} lite icons, ${Object.keys(TEXTS).length} languages in 5 sizes, own fonts and icons`);
 }
 

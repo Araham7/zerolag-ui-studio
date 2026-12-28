@@ -72,6 +72,8 @@ The points are saved as **fractions of the screen** (0 to 1), so the shape keeps
 
 A widget that is not fully inside the shape gets a **red box** on the canvas: dashed = partly outside, solid = fully outside. It also gets a ⚠ in the layers list, and Properties says how much is outside ("the cut part will not show on the board"). The Display shape section counts them. Studio also tells you in a short message when a new shape or a new board leaves widgets outside.
 
+The same goes for a normal rectangular screen, for example when a design for 240 x 320 moves to a 128 x 64 OLED. A bar above the canvas then says how many widgets are outside, with **Bring inside**: it moves them in, and when the design is much bigger than the screen it makes the whole layout smaller. It is one undo step. Widgets can lie on each other after that; a 128 x 64 screen has no room for a big layout.
+
 The check looks at points every 2 pixels along the widget's edges and at the outline's corners inside the widget, so it also finds a thin part of a custom shape that cuts into a widget. A pixel counts by its centre, so a widget that ends exactly on the edge is inside.
 
 ## Circular layout helper

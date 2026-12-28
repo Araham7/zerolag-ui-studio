@@ -60,7 +60,7 @@ export function buildIR(design, reg) {
 			for (const q of def?.props || []) p[q.key] = q.default;
 			Object.assign(p, w.props || {});
 			const S = {};
-			for (const [k, v] of Object.entries(p)) S[k] = valText(resolveProp(def?.props?.find((q) => q.key === k), v, design, tk.mono));
+			for (const [k, v] of Object.entries(p)) S[k] = valText(resolveProp(def?.props?.find((q) => q.key === k), v, design, tk.mono, p));
 			return {
 				id: w.id, type: w.type, known: known.has(w.type), name: def?.name || w.type,
 				x: Math.round(w.x), y: Math.round(w.y), w: Math.round(w.w), h: Math.round(w.h),

@@ -77,7 +77,7 @@ flowchart TD
 | `fonts.urdu` | text | `naskh` or `nastaliq`. |
 | `fonts.oneSize` | true / false | Only one font size per language (less flash). |
 | `assets.fonts[]` | list | Own fonts: `id`, `name`, `license`, and `sizes`: for 12, 14, 16, 20, 28 and 40 px a glyph set `{ px, line_h, base, count, data }`. |
-| `assets.icons[]` | list | Own icons: `id`, `name`, `license`, and `px`: the 16, 24, 32 and 48 px pictures as base64. |
+| `assets.icons[]` | list | Own icons: `id`, `name`, `license`, `src` (where it came from, for example `lucide:house`), and `px`: the 16, 24, 32 and 48 px pictures as base64. |
 
 `data` is base64 of `count` code points (32-bit), `count` glyphs of 12 bytes (offset, advance, width, height, x, y) and the 4-bit pixels, two in a byte: zerolag-ui's own `zl_ui_font` layout (`editor/js/core/text.js`). Icon settings hold the icon's name (`"pump"`); texts hold it as `:pump:`.
 

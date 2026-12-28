@@ -13,6 +13,8 @@ import { WasmRenderer, loadEngine, ENGINES } from './render/wasm.js';
 import { Storage, parse } from './storage.js';
 import { CanvasView } from './ui/canvas.js';
 import { Palette } from './ui/palette.js';
+import { IconsPanel, FontsPanel } from './ui/assets.js';
+import { fitInside } from './core/shape.js';
 import { Layers } from './ui/layers.js';
 import { Props } from './ui/props.js';
 import { icon } from './ui/icons.js';
@@ -40,6 +42,8 @@ class App {
 		this.storage = new Storage(this);
 		this.canvas = new CanvasView(this);
 		this.palette = new Palette(this);
+		this.panels = { icons: new IconsPanel(this), fonts: new FontsPanel(this) };
+		$('out-fix').onclick = () => this.bringInside();
 		this.layers = new Layers(this);
 		this.props = new Props(this);
 		this.toolbar();
@@ -161,7 +165,8 @@ class App {
 
 	/* --------------------------------------------------------- actions */
 
-	addWidget(type, at) {
+	/* set: settings other than the defaults, size: other than the default size */
+	addWidget(type, at, set = {}, size = 0) {
 		const def = this.def(type);
 		if (!def) return;
 		const d = this.model.design, { w: W, h: H } = d.display, g = d.grid.snap ? this.gridStep() : 1;
@@ -169,6 +174,7 @@ class App {
 		let w = Math.min(Math.round(def.w * k), W), h = Math.min(Math.round(def.h * k), H);
 		if (def.fullWidth || def.fullScreen) w = W;
 		if (def.fullScreen) h = H;
+		if (size) w = h = size;
 		let c = at || this.canvas.visibleCenter();
 		if (!at) {
 			/* tap-to-add: do not stack new widgets exactly on top of each other */
@@ -180,6 +186,7 @@ class App {
 		const y = Math.max(0, Math.min(H - h, snap(c.y - h / 2)));
 		const props = {};
 		for (const p of def.props || []) props[p.key] = p.default;
+		Object.assign(props, set);
 		const widget = { id: this.model.uniqueId(type), type, x, y, w, h, props, hidden: false, disabled: false };
 		this.run(addWidgets(this.state.screen, [widget]));
 		/* on a phone, close the sheet so the new widget is seen at full size */
@@ -219,6 +226,25 @@ class App {
 			return { id: w.id, before: { x: w.x, y: w.y }, after: { x, y } };
 		}).filter((c) => c.before.x !== c.after.x || c.before.y !== c.after.y);
 		if (changes.length) this.run(updateWidgets(this.state.screen, changes, 'Move'));
+	}
+
+	/* every widget that is off the display comes back in, one undo step */
+	bringInside() {
+		const d = this.model.design, { w: W, h: H } = d.display, changes = [], all = this.screen().widgets.filter((w) => !w.hidden);
+		/* a design made for a much bigger screen is scaled as a whole, so the
+		 * widgets keep their places to each other; a stray one only moves */
+		const X = Math.max(...all.map((w) => w.x + w.w)), Y = Math.max(...all.map((w) => w.y + w.h));
+		const scale = this.canvas.outside.size > 1 && Math.max(X / W, Y / H) > 1.25, sx = scale ? Math.min(1, W / X) : 1, sy = scale ? Math.min(1, H / Y) : 1;
+		for (const w of all) {
+			if (!scale && !this.canvas.outside.has(w.id)) continue;
+			const before = { x: w.x, y: w.y, w: w.w, h: w.h };
+			const box = { x: Math.round(w.x * sx), y: Math.round(w.y * sy), w: Math.max(1, Math.round(w.w * sx)), h: Math.max(1, Math.round(w.h * sy)) };
+			const after = fitInside(d.display, this.reg.shapes, box);
+			if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ id: w.id, before, after });
+		}
+		if (!changes.length) return;
+		this.run(updateWidgets(this.state.screen, changes, 'Bring inside'));
+		this.toast(changes.length === 1 ? 'The widget is inside now' : 'All widgets are inside now. Move the ones that lie on each other.');
 	}
 
 	align(how) {
@@ -299,8 +325,8 @@ class App {
 		this.canvas.fit = true;
 		this.run(updateDesign(before, after, 'Board'));
 		this.canvas.render();
-		if (big.length) this.toast(big.length + ' widgets are outside the new screen. Move them in.');
-		else if (this.canvas.outside?.size) this.toast(this.canvas.outside.size + ' widgets are outside the display shape (red box). Move them in.');
+		if (big.length) this.toast(big.length + ' widgets are outside the new screen. Tap "Bring inside".');
+		else if (this.canvas.outside?.size) this.toast(this.canvas.outside.size + ' widgets are outside the display shape. Tap "Bring inside".');
 	}
 
 	syncPickers() {
@@ -433,12 +459,13 @@ class App {
 	 * layers) and right (properties); tablet = left (widgets) and right
 	 * tabs (properties, layers); phone = bottom sheet with a tab bar. */
 	layout() {
-		const panels = { palette: $('panel-palette'), layers: $('panel-layers'), props: $('panel-props') };
+		const LEFT = ['palette', 'icons', 'fonts'];
+		const panels = { palette: $('panel-palette'), icons: $('panel-icons'), fonts: $('panel-fonts'), layers: $('panel-layers'), props: $('panel-props') };
 		const left = $('dock-left'), right = $('dock-right'), sheet = $('sheet'), tabbar = $('tabbar');
 		const phoneQ = matchMedia('(max-width: 767px), (max-height: 520px)');
 		const tabletQ = matchMedia('(max-width: 1180px)');
 		let mode = '';
-		this.active = this.active || { right: 'props', sheet: 'palette' };
+		this.active = this.active || { left: 'palette', right: 'props', sheet: 'palette' };
 
 		const tabs = (dock, names, key) => {
 			const bar = dock.querySelector('.dock-tabs');
@@ -460,12 +487,14 @@ class App {
 				const b = dock.querySelector('.dock-tabs').children[i];
 				if (b) b.setAttribute('aria-selected', n === cur);
 			});
+			this.panels[cur]?.shown();
 		};
 		const sheetShow = (n, open) => {
 			this.active.sheet = n;
 			sheet.classList.toggle('open', open);
 			for (const k of Object.keys(panels)) panels[k].classList.toggle('active', k === n);
 			for (const b of tabbar.children) b.setAttribute('aria-selected', open && b.dataset.p === n);
+			if (open) this.panels[n]?.shown();
 		};
 
 		const apply = () => {
@@ -474,21 +503,19 @@ class App {
 			mode = m;
 			document.body.dataset.layout = m;
 			if (m === 'desktop') {
-				left.append(panels.palette, panels.layers);
+				left.append(...LEFT.map((n) => panels[n]), panels.layers);
 				right.append(panels.props);
-				tabs(left, [], 'left');
-				left.classList.remove('tabbed');
+				tabs(left, LEFT, 'left');
 				tabs(right, ['props'], 'right');
-				for (const p of Object.values(panels)) p.classList.add('active');
+				panels.layers.classList.add('active');
 			} else if (m === 'tablet') {
-				left.append(panels.palette);
+				left.append(...LEFT.map((n) => panels[n]));
 				right.append(panels.props, panels.layers);
-				tabs(left, ['palette'], 'left');
-				panels.palette.classList.add('active');
+				tabs(left, LEFT, 'left');
 				tabs(right, ['props', 'layers'], 'right');
 			} else {
-				sheet.append(panels.palette, panels.layers, panels.props);
-				tabbar.innerHTML = ['palette', 'layers', 'props'].map((n) => `<button data-p="${n}" role="tab">${icon(panels[n].dataset.icon)}<span>${panels[n].dataset.title}</span></button>`).join('');
+				sheet.append(...Object.values(panels));
+				tabbar.innerHTML = Object.keys(panels).map((n) => `<button data-p="${n}" role="tab">${icon(panels[n].dataset.icon)}<span>${panels[n].dataset.title}</span></button>`).join('');
 				for (const b of tabbar.children) b.onclick = () => sheetShow(b.dataset.p, !(sheet.classList.contains('open') && this.active.sheet === b.dataset.p));
 				sheetShow(this.active.sheet, false);
 			}
@@ -499,7 +526,8 @@ class App {
 		sheet.addEventListener('transitionend', () => this.canvas.fit && this.canvas.render());
 		this.openPanel = (n) => {
 			if (mode === 'phone') sheetShow(n, true);
-			else if (mode === 'tablet' && n !== 'palette') { this.active.right = n; show(right, ['props', 'layers'], 'right'); }
+			else if (LEFT.includes(n)) { this.active.left = n; show(left, LEFT, 'left'); }
+			else if (mode === 'tablet') { this.active.right = n; show(right, ['props', 'layers'], 'right'); }
 		};
 		this.sheetOpen = (n, open = true) => mode === 'phone' && sheetShow(n, open);
 		phoneQ.addEventListener('change', apply);

@@ -65,6 +65,7 @@ The core knows nothing about any one widget, board or library. It has these part
 | Design model | `editor/js/core/model.js` | The design as one JSON object. Has a `format` and a `version`. `migrate()` brings old files up to the current version, so old designs always open. `validate()` checks a file before it is opened. See [design-format.md](design-format.md). |
 | Command bus | `editor/js/core/commands.js` | Every change (add, delete, move, resize, set a property, reorder, add a screen, change board or theme) is a command with `do` and `undo`. The bus keeps the undo and redo lists. A drag shows live and becomes **one** command when it ends. |
 | Event bus | `editor/js/core/events.js` | Parts talk through events (`design:changed`, `selection:changed`, `screen:changed`...), so the canvas, layers and properties panels do not depend on each other. |
+| Icons and Fonts panels | `editor/js/ui/assets.js` | The two panels. `core/react-icons.js` turns a React Icons name into Iconify names; `data/google-fonts.json` is the font list, made by `tools/make-font-list.mjs`. |
 | Icons, languages, fonts | `editor/js/core/text.js` | Turns icon names into characters, finds the scripts in the texts, and says which fonts the preview and the code must add. Holds the format of own fonts and icons. See [fonts-and-icons.md](fonts-and-icons.md). |
 | Plugin loader | `editor/js/core/plugins.js` | Reads each plugin's `manifest.json`, checks `apiVersion`, loads its JS module and registers what it gives. Keeps the license and credit of every plugin for the About page. |
 

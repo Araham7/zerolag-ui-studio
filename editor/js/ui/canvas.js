@@ -149,9 +149,9 @@ export class CanvasView {
 		m.setAttribute('width', W); m.setAttribute('height', H);
 		m.setAttribute('viewBox', `0 0 ${W} ${H}`);
 		const custom = d.display.shape?.type === 'custom';
-		if (isRect(d.display) && !this.shapeEdit) { m.innerHTML = ''; this.outside = new Map(); return; }
-		const pts = outlineOf(d.display, this.app.reg.shapes), shown = pts.length >= 3 && !(custom && (d.display.shape.points || []).length < 3);
-		this.outside = shown ? outsideWidgets(d.display, this.s, this.app.reg.shapes) : new Map();
+		const rect = isRect(d.display) && !this.shapeEdit, pts = rect ? [] : outlineOf(d.display, this.app.reg.shapes), shown = pts.length >= 3 && !(custom && (d.display.shape.points || []).length < 3);
+		this.outside = outsideWidgets(d.display, this.s, this.app.reg.shapes);
+		this.outBar();
 		let html = '';
 		if (shown) {
 			const path = svgPath(pts, z);
@@ -167,6 +167,13 @@ export class CanvasView {
 			P.forEach(([x, y], i) => { html += `<circle class="pt${i === 0 ? ' first' : ''}${this.drag?.mode === 'point' && this.drag.i === i ? ' on' : ''}" cx="${x * z}" cy="${y * z}" r="${matchMedia('(pointer: coarse)').matches ? 8 : 5.5}"/>`; });
 		}
 		m.innerHTML = html;
+	}
+
+	/* the bar over the canvas: how many widgets are off the screen, and a way back */
+	outBar() {
+		const el = $('out-bar'), n = this.shapeEdit ? 0 : this.outside.size;
+		el.hidden = !n;
+		if (n) el.querySelector('span').textContent = `⚠ ${n} widget${n === 1 ? ' is' : 's are'} outside the screen`;
 	}
 
 	/* The grid is a CSS background on the overlay (an SVG tile from the
@@ -196,7 +203,8 @@ export class CanvasView {
 		for (const w of this.s.widgets) {
 			if (this.shapeEdit || !sel.includes(w.id)) continue;
 			const tagBelow = w.y * z < 22;
-			html += `<div class="sel${one ? '' : ' multi'}" style="left:${w.x * z}px;top:${w.y * z}px;width:${w.w * z}px;height:${w.h * z}px">`;
+			const tiny = Math.min(w.w, w.h) * z < (matchMedia('(pointer: coarse)').matches ? 64 : 30);
+			html += `<div class="sel${one ? '' : ' multi'}${tiny ? ' tiny' : ''}" style="left:${w.x * z}px;top:${w.y * z}px;width:${w.w * z}px;height:${w.h * z}px">`;
 			if (one) {
 				html += `<span class="tag${tagBelow ? ' below' : ''}">${w.id}</span>`;
 				for (const dir of DIRS) {

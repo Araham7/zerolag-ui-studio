@@ -16,7 +16,7 @@ import { engineDraw } from '../render/wasm.js';
 import { icon } from './icons.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const GROUPS = { nav: 'Navigation', action: 'Actions', status: 'Status', files: 'Files, people, time', media: 'Media', device: 'Devices and connections', house: 'House', weather: 'Weather and nature', industry: 'Machines and measuring', life: 'Transport and daily life' };
+export const GROUPS = { nav: 'Navigation', action: 'Actions', status: 'Status', files: 'Files, people, time', media: 'Media', device: 'Devices and connections', house: 'House', weather: 'Weather and nature', industry: 'Machines and measuring', life: 'Transport and daily life' };
 const assetsOf = (d) => ({ fonts: d.assets?.fonts || [], icons: d.assets?.icons || [] });
 const cId = (s, taken) => {
 	let n = String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^[_0-9]+|_+$/g, '').slice(0, 24) || 'item';
@@ -44,11 +44,11 @@ function iconPictures(app, set) {
 		return c;
 	};
 	if (set) {
-		const lite = app.reg.toolkits.get('zerolag-ui-lite'), names = set === 'lite8' ? LITE8 : LITE16, s = set === 'lite8' ? 8 : 16, per = (128 / s) * (64 / s);
+		const lite = app.reg.toolkits.get('zerolag-ui-lite'), names = [...(set === 'lite8' ? LITE8 : LITE16), ...assetsOf(d).icons.map((i) => i.id)], s = set === 'lite8' ? 8 : 16, per = (128 / s) * (64 / s);
 		for (let k = 0; k < names.length; k += per) {
 			const part = names.slice(k, k + per), at = (i) => [(i % (128 / s)) * s, Math.floor(i / (128 / s)) * s];
-			const fd = { display: { w: 128, h: 64, color: 'mono' }, screens: [] };
-			const scr = { widgets: part.map((n, i) => ({ type: s === 8 ? 'icon8' : 'icon', x: at(i)[0], y: at(i)[1], w: s, h: s, props: { symbol: n } })) };
+			const fd = { display: { w: 128, h: 64, color: 'mono' }, screens: [], assets: d.assets };
+			const scr = { widgets: part.map((n, i) => ({ type: 'icon', x: at(i)[0], y: at(i)[1], w: s, h: s, props: { symbol: n, px: String(s) } })) };
 			const img = engineDraw(x, buildScene(fd, scr, lite, lite.themes[0]));
 			if (img) part.forEach((n, i) => out.set(n, cut(img, i, ...at(i), s, 0)));
 		}
@@ -84,7 +84,7 @@ export function iconPicture(app, name, set = '') {
 /* The icon picker. Resolves to a name, '' for "no icon", or null when closed. */
 export async function pickIcon(app, { set = '', none = false, current = '' } = {}) {
 	const d = app.model.design, own = assetsOf(d).icons.map((i) => i.id);
-	const groups = set ? [['zerolag-ui lite', set === 'lite8' ? LITE8 : LITE16]]
+	const groups = set ? [...(own.length ? [['Your icons', own]] : []), ['zerolag-ui lite', set === 'lite8' ? LITE8 : LITE16]]
 		: [...(own.length ? [['Your icons', own]] : []), ...Object.entries(GROUPS).map(([g, t]) => [t, ICONS.filter((i) => i[1] === g).map((i) => i[0])])];
 	const dlg = document.getElementById('dlg');
 	dlg.classList.add('wide');
@@ -92,7 +92,7 @@ export async function pickIcon(app, { set = '', none = false, current = '' } = {
 	const p = app.dialog('Pick an icon', `<input class="search" type="search" id="ip-q" placeholder="Search icons" aria-label="Search icons">
 		<div class="ip" id="ip">${groups.map(([t, l]) => `<section><h3>${esc(t)}</h3><div class="ip-grid">${l.map((n) => `<button type="button" data-n="${n}" title="${n}"${n === current ? ' class="on"' : ''}><i></i><small>${n.replace(/_/g, ' ')}</small></button>`).join('')}</div></section>`).join('')}</div>
 		${set ? '' : '<p class="hint">You can write an icon in any text too: <code>:save: Save</code></p>'}`,
-	[['cancel', 'Cancel'], ...(none ? [['none', 'No icon']] : []), ...(set ? [] : [['svg', 'Add your own (SVG)…']])]);
+	[['cancel', 'Cancel'], ...(none ? [['none', 'No icon']] : []), ['svg', 'Add your own (SVG)…']]);
 	const box = document.getElementById('ip'), q = document.getElementById('ip-q');
 	for (const b of box.querySelectorAll('button')) { const c = iconPicture(app, b.dataset.n, set); if (c) b.firstChild.replaceWith(c); }
 	q.oninput = () => {
@@ -166,31 +166,28 @@ async function putFont(app, name, license, buffer, extra = {}) {
 	const d = app.model.design, A = assetsOf(d), sizes = await rasterizeFont(buffer);
 	const id = cId(name, new Set(A.fonts.map((f) => f.id)));
 	const font = { id, name, license, ...extra, sizes };
-	app.run(updateDesign({ assets: A, fonts: d.fonts || FONTS_DEFAULT }, { assets: { ...A, fonts: [...A.fonts, font] }, fonts: { ...FONTS_DEFAULT, ...d.fonts, app: id } }, 'Add font ' + name));
-	app.toast(name + ' is now the font of the app');
+	app.run(updateDesign({ assets: A, fonts: d.fonts || FONTS_DEFAULT }, { assets: { ...A, fonts: [...A.fonts, font] }, fonts: { ...FONTS_DEFAULT, ...d.fonts } }, 'Add font ' + name));
 	return id;
 }
 
-export async function googleFont(app) {
-	const r = await app.dialog('Google Font', `
-		<div class="f"><span>Name</span><input type="text" name="name" list="gf-list" placeholder="Poppins" required spellcheck="false"></div>
-		<datalist id="gf-list">${['Poppins', 'Roboto', 'Inter', 'Montserrat', 'Open Sans', 'Lato', 'Oswald', 'Raleway', 'Nunito', 'Rubik', 'Bebas Neue', 'Orbitron', 'Exo 2', 'JetBrains Mono', 'Pacifico', 'Playfair Display'].map((n) => `<option>${n}</option>`).join('')}</datalist>
-		<div class="f"><span>Weight</span><select name="w"><option value="400">400 Regular</option><option value="500">500 Medium</option><option value="600">600 Semibold</option><option value="700">700 Bold</option><option value="300">300 Light</option></select></div>
-		<p class="hint">The name as on <a href="https://fonts.google.com" target="_blank" rel="noopener">fonts.google.com</a>. The font is downloaded from Google to your browser and turned into pictures at 12 to 40 px (Latin letters, digits, signs). Hindi, Urdu, Bangla and other languages keep zerolag-ui's own fonts.</p>`,
-	[['cancel', 'Cancel'], ['ok', 'Add font', 'primary']]);
-	if (r.button !== 'ok') return;
-	const name = r.data.name.trim().replace(/\s+/g, ' '), w = r.data.w;
-	app.toast('Downloading ' + name + '…');
+/* -> the font's id in the design, or null */
+export async function addGoogleFont(app, name, w) {
+	w = String(w);
+	const title = w === '400' ? name : `${name} ${w}`, have = assetsOf(app.model.design).fonts.find((x) => x.source === 'google' && x.family === name && String(x.weight) === w);
+	if (have) return have.id;
+	app.toast('Downloading ' + title + '…');
 	try {
 		const css = await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(name).replace(/%20/g, '+')}:wght@${w}&text=${encodeURIComponent(TEXT)}`)
 			.catch(() => { throw new Error('no internet, or Google Fonts is blocked here. You can add a font file instead.'); });
-		if (!css.ok) throw new Error(`Google Fonts has no "${name}" in weight ${w}. Check the name, or try weight 400.`);
+		if (!css.ok) throw new Error(`Google Fonts did not send "${name}" in weight ${w}. Try another weight.`);
 		const url = /url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/.exec(await css.text())?.[1];
 		if (!url) throw new Error('Google Fonts gave no file.');
 		const file = await fetch(url);
 		if (!file.ok) throw new Error('the font file did not load');
-		await putFont(app, w === '400' ? name : `${name} ${w}`, `Google Fonts, see the license at https://fonts.google.com/specimen/${encodeURIComponent(name).replace(/%20/g, '+')} (most are SIL Open Font License 1.1)`, await file.arrayBuffer(), { source: 'google', family: name, weight: Number(w) });
-	} catch (e) { app.toast('Font not added: ' + e.message, true); }
+		return await putFont(app, title,
+			`Google Fonts, see the license at https://fonts.google.com/specimen/${encodeURIComponent(name).replace(/%20/g, '+')} (most are SIL Open Font License 1.1)`,
+			await file.arrayBuffer(), { source: 'google', family: name, weight: Number(w) });
+	} catch (e) { app.toast('Font not added: ' + e.message, true); return null; }
 }
 
 const pickFile = (accept) => new Promise((res) => {
@@ -203,9 +200,9 @@ const pickFile = (accept) => new Promise((res) => {
 
 export async function fontFile(app) {
 	const f = await pickFile('.ttf,.otf,.woff,.woff2');
-	if (!f) return;
-	try { await putFont(app, f.name.replace(/\.\w+$/, '').replace(/[-_]+/g, ' '), 'your font file ' + f.name + ': its own license applies', await f.arrayBuffer(), { source: 'file' }); }
-	catch (e) { app.toast('Font not added: ' + e.message, true); }
+	if (!f) return null;
+	try { return await putFont(app, f.name.replace(/\.\w+$/, '').replace(/[-_]+/g, ' '), 'your font file ' + f.name + ': its own license applies', await f.arrayBuffer(), { source: 'file' }); }
+	catch (e) { app.toast('Font not added: ' + e.message, true); return null; }
 }
 
 /* ------------------------------------------------------------- own icons */
@@ -241,12 +238,11 @@ export async function rasterizeSvg(text) {
 	} finally { URL.revokeObjectURL(url); }
 }
 
-async function putIcon(app, name, license, svg) {
+async function putIcon(app, name, license, svg, extra = {}) {
 	const px = await rasterizeSvg(svg), d = app.model.design, A = assetsOf(d);
-	const taken = new Set([...ICONS.map((i) => i[0]), 'settings', ...A.icons.map((i) => i.id)]);
+	const taken = new Set([...ICONS.map((i) => i[0]), ...LITE8, ...LITE16, 'settings', ...A.icons.map((i) => i.id)]);
 	const id = cId(name, taken);
-	app.run(updateDesign({ assets: A }, { assets: { ...A, icons: [...A.icons, { id, name, license, px }] } }, 'Add icon ' + id));
-	app.toast(`Icon added. Write it in any text as :${id}:`);
+	app.run(updateDesign({ assets: A }, { assets: { ...A, icons: [...A.icons, { id, name, license, ...extra, px }] } }, 'Add icon ' + id));
 	return id;
 }
 
@@ -256,83 +252,78 @@ export async function addSvgIcon(app) {
 		<div class="f"><span>Name</span><input type="text" name="name" placeholder="my_logo" spellcheck="false"></div>
 		<div class="f stack"><span>SVG code</span><textarea name="svg" rows="6" spellcheck="false" placeholder="&lt;svg ...&gt;...&lt;/svg&gt;"></textarea></div>
 		<p class="hint">The icon takes the colour of its text, so a picture with several colours becomes one shape. A square drawing on an empty background works best.</p>`,
-	[['cancel', 'Cancel'], ['search', 'Search online…'], ['file', 'Choose file'], ['ok', 'Add', 'primary']]);
+	[['cancel', 'Cancel'], ['file', 'Choose file'], ['ok', 'Add', 'primary']]);
 	try {
 		if (r.button === 'ok') return r.data.svg.trim() ? await putIcon(app, r.data.name || 'icon', 'your SVG', r.data.svg) : null;
 		if (r.button === 'file') { const f = await pickFile('.svg,image/svg+xml'); return f ? await putIcon(app, r.data.name || f.name.replace(/\.svg$/i, ''), 'your file ' + f.name, await f.text()) : null; }
-		if (r.button === 'search') return await searchIcon(app);
 	} catch (e) { app.toast('Icon not added: ' + e.message, true); }
 	return null;
 }
 
-/* Material, Lucide, Tabler, Font Awesome, Bootstrap... (the packs of React Icons) through Iconify */
-async function searchIcon(app) {
-	const API = 'https://api.iconify.design/', dlg = document.getElementById('dlg');
-	dlg.classList.add('wide');
-	let got = null, info = {};
-	const p = app.dialog('Search icons online', `<div class="ip-search"><input class="search" type="search" id="is-q" placeholder="pump, wifi, robot…" aria-label="Search word"><button class="btn primary" type="button" id="is-go">Search</button></div>
-		<div class="ip" id="is"></div>
-		<p class="hint">Icons of Material Design, Lucide, Tabler, Font Awesome, Bootstrap and more, from <a href="https://iconify.design" target="_blank" rel="noopener">Iconify</a>. Only your search word is sent. Each pack has its own license; Studio writes it into the exported code.</p>`, [['cancel', 'Cancel']]);
-	const box = document.getElementById('is'), q = document.getElementById('is-q');
-	const go = async () => {
-		if (!q.value.trim()) return;
-		box.textContent = 'Searching…';
-		try {
-			const j = await (await fetch(`${API}search?query=${encodeURIComponent(q.value.trim())}&limit=96`)).json();
-			info = j.collections || {};
-			box.innerHTML = j.icons?.length ? `<div class="ip-grid">${j.icons.map((n) => `<button type="button" data-n="${esc(n)}" title="${esc(n)}"><img src="${API}${esc(n.replace(':', '/'))}.svg?height=24" width="24" height="24" alt="" loading="lazy"><small>${esc(n)}</small></button>`).join('')}</div>` : 'Nothing found. Try another English word.';
-		} catch { box.textContent = 'No answer. Check the internet connection, or paste an SVG instead.'; }
-	};
-	document.getElementById('is-go').onclick = go;
-	q.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
-	box.onclick = (e) => { const b = e.target.closest('[data-n]'); if (b) { got = b.dataset.n; dlg.close('pick'); } };
-	await p;
-	dlg.classList.remove('wide');
-	if (!got) return null;
-	const [pack, name] = got.split(':');
+/* Icons by name or by a word, from Iconify (it has the packs of React Icons).
+ * names: reactIconsIn(q). -> { icons: [{ id: 'lucide:house', img, react }], info, missing } */
+const API = 'https://api.iconify.design/';
+const getJSON = async (path) => { const r = await fetch(API + path); if (!r.ok) throw new Error('no answer from Iconify'); return r.json(); };
+const picture = (id) => `${API}${id.replace(':', '/')}.svg?height=24`;
+
+export async function findOnline(q, names) {
+	const icons = [], info = {}, missing = [];
+	if (names.length) {
+		/* ask each pack once for every spelling of every name */
+		const want = new Map();
+		for (const n of names.slice(0, 40)) for (const t of n.tries) { const [p, i] = t.split(':'); if (!want.has(p)) want.set(p, new Set()); want.get(p).add(i); }
+		const got = new Map(await Promise.all([...want].map(async ([p, set]) => [p, await getJSON(`${p}.json?icons=${[...set].join(',')}`).catch(() => null)])));
+		if (![...got.values()].some(Boolean)) throw new Error('no answer');
+		for (const n of names) {
+			const id = n.tries.find((t) => { const [p, i] = t.split(':'), j = got.get(p); return j?.icons?.[i] || j?.aliases?.[i]; });
+			if (id) icons.push({ id, img: picture(id), react: n.name }); else missing.push(n.name);
+		}
+		if (icons.length) Object.assign(info, await getJSON('collections?prefixes=' + [...new Set(icons.map((x) => x.id.split(':')[0]))].join(',')).catch(() => ({})));
+	}
+	const word = missing.length ? names.find((n) => n.name === missing[0]).word : names.length ? '' : q;
+	if (word) {
+		const j = await getJSON(`search?query=${encodeURIComponent(word)}&limit=96`);
+		Object.assign(info, j.collections || {});
+		for (const id of j.icons || []) if (!icons.some((x) => x.id === id)) icons.push({ id, img: picture(id) });
+	}
+	return { icons, info, missing };
+}
+
+/* puts an icon of findOnline() into the design -> its name */
+export async function addOnlineIcon(app, it, info) {
+	const have = assetsOf(app.model.design).icons.find((x) => x.src === it.id);
+	if (have) return have.id;
+	const [pack, name] = it.id.split(':');
 	/* the JSON answer, the same way the search works: some networks refuse a script that reads the .svg file */
-	const res = await fetch(`${API}${pack}.json?icons=${name}`).catch(() => null), j = res?.ok ? await res.json() : null;
-	const real = j?.icons?.[name] ? name : j?.aliases?.[name]?.parent, ic = j?.icons?.[real];
-	if (!ic) throw new Error('the icon did not load. Try again, or paste its SVG');
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${ic.left ?? j.left ?? 0} ${ic.top ?? j.top ?? 0} ${ic.width ?? j.width ?? 16} ${ic.height ?? j.height ?? 16}">${ic.body}</svg>`;
-	const lic = info[pack]?.license;
-	return putIcon(app, name, `${info[pack]?.name || pack} "${name}"${info[pack]?.author?.name ? ' by ' + info[pack].author.name : ''}, license ${lic?.title || 'see iconify.design'}${lic?.url ? ' ' + lic.url : ''}`, svg);
+	const j = await getJSON(`${pack}.json?icons=${name}`).catch(() => null);
+	const real = j?.icons?.[name] ? name : j?.aliases?.[name]?.parent, ic = j?.icons?.[real], al = j?.aliases?.[name] || {};
+	if (!ic) throw new Error('it did not load. Try again, or add its SVG');
+	const x = ic.left ?? j.left ?? 0, y = ic.top ?? j.top ?? 0, w = ic.width ?? j.width ?? 16, h = ic.height ?? j.height ?? 16;
+	const turn = (al.rotate || 0) * 90, flip = `${al.hFlip ? -1 : 1} ${al.vFlip ? -1 : 1}`, cx = x + w / 2, cy = y + h / 2;
+	const body = turn || al.hFlip || al.vFlip ? `<g transform="translate(${cx} ${cy}) rotate(${turn}) scale(${flip}) translate(${-cx} ${-cy})">${ic.body}</g>` : ic.body;
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}">${body}</svg>`, c = info[pack], lic = c?.license;
+	return putIcon(app, name, `${c?.name || pack} "${name}"${c?.author?.name ? ' by ' + c.author.name : ''}, license ${lic?.title || 'see iconify.design'}${lic?.url ? ' ' + lic.url : ''}`, svg, { src: it.id });
 }
 
 /* ------------------------------------------------- the part in Properties */
 
 export function fontsForm(app) {
 	const d = app.model.design, tk = app.toolkit();
-	if (tk.mono) return '';
+	const go = `<div class="row-btns"><button class="btn" type="button" data-go="icons">${icon('star')} Icons</button><button class="btn" type="button" data-go="fonts">${icon('font')} Fonts</button></div>`;
+	if (tk.mono) return '<h3>Icons and fonts</h3>' + go;
 	const A = assetsOf(d), f = { ...FONTS_DEFAULT, ...d.fonts }, plan = fontPlan(d, tk);
 	const opt = (v, l, c) => `<option value="${esc(v)}"${v === c ? ' selected' : ''}>${esc(l)}</option>`;
-	const row = (kind, x) => `<li><span${kind === 'icons' ? ` data-ownicon="${esc(x.id)}"` : ''}></span><b>${esc(x.name)}</b><code>${kind === 'icons' ? ':' + esc(x.id) + ':' : ''}</code><button class="mini" type="button" data-del-${kind}="${esc(x.id)}" title="Remove ${esc(x.name)}">${icon('trash')}</button></li>`;
-	return `<h3>Fonts, languages, icons</h3>
-		<div class="f"><span>App font</span><select data-fo="app">${opt('', 'zerolag-ui (DejaVu Sans)', f.app)}${A.fonts.map((x) => opt(x.id, x.name, f.app)).join('')}</select></div>
-		<div class="row-btns"><button class="btn" type="button" data-act="gfont">${icon('new')} Google Font</button><button class="btn" type="button" data-act="ffont">${icon('open')} Font file</button></div>
-		${A.fonts.length ? `<ul class="own-list">${A.fonts.map((x) => row('fonts', x)).join('')}</ul>` : ''}
+	return `<h3>Icons, fonts, languages</h3>${go}
+		<div class="f" style="margin-top:10px"><span>App font</span><select data-fo="app">${opt('', 'zerolag-ui (DejaVu Sans)', f.app)}${A.fonts.map((x) => opt(x.id, x.name, f.app)).join('')}</select></div>
 		<p class="hint">${plan.scripts.length ? 'Languages in your texts: <b>' + plan.scripts.map((k) => esc(SCRIPTS[k].name)).join('; ') + '</b>. The export adds their fonts.' : 'Write Hindi, Urdu, Bangla or another language in any text: the fonts are added by themselves.'}</p>
 		${plan.scripts.includes('arab') ? `<div class="f"><span>Urdu style</span><select data-fo="urdu">${opt('naskh', 'Naskh', f.urdu)}${opt('nastaliq', 'Nastaliq', f.urdu)}</select></div>` : ''}
-		${plan.scripts.length ? `<div class="f"><span>One size only</span><input type="checkbox" data-fo="oneSize"${f.oneSize ? ' checked' : ''} title="Less flash: every text in these languages has the same size"></div>` : ''}
-		<div class="row-btns"><button class="btn" type="button" data-act="svgicon">${icon('new')} Add icon (SVG)</button></div>
-		${A.icons.length ? `<ul class="own-list">${A.icons.map((x) => row('icons', x)).join('')}</ul>` : ''}`;
+		${plan.scripts.length ? `<div class="f"><span>One size only</span><input type="checkbox" data-fo="oneSize"${f.oneSize ? ' checked' : ''} title="Less flash: every text in these languages has the same size"></div>` : ''}`;
 }
 
 export function bindFonts(app, el) {
-	const d = app.model.design, A = assetsOf(d), f = { ...FONTS_DEFAULT, ...d.fonts };
+	const f = { ...FONTS_DEFAULT, ...app.model.design.fonts };
 	for (const x of el.querySelectorAll('[data-fo]')) x.onchange = () => app.run(updateDesign({ fonts: f }, { fonts: { ...f, [x.dataset.fo]: x.type === 'checkbox' ? x.checked : x.value } }, 'Fonts'));
-	const on = (a, fn) => { const b = el.querySelector(`[data-act="${a}"]`); if (b) b.onclick = () => fn(app); };
-	on('gfont', googleFont); on('ffont', fontFile); on('svgicon', addSvgIcon);
-	for (const s of el.querySelectorAll('[data-ownicon]')) { const c = iconPicture(app, s.dataset.ownicon); if (c) s.replaceWith(c); }
-	for (const b of el.querySelectorAll('[data-del-fonts]')) b.onclick = () => {
-		const id = b.dataset.delFonts;
-		app.run(updateDesign({ assets: A, fonts: f }, { assets: { ...A, fonts: A.fonts.filter((x) => x.id !== id) }, fonts: { ...f, app: f.app === id ? '' : f.app } }, 'Remove font'));
-	};
-	for (const b of el.querySelectorAll('[data-del-icons]')) b.onclick = () => {
-		const id = b.dataset.delIcons;
-		app.run(updateDesign({ assets: A }, { assets: { ...A, icons: A.icons.filter((x) => x.id !== id) } }, 'Remove icon'));
-		app.toast('Icon removed. Widgets that used :' + id + ': need another one (undo brings it back).');
-	};
+	for (const b of el.querySelectorAll('[data-go]')) b.onclick = () => app.openPanel(b.dataset.go);
 }
 
-export const iconOk = (name, design, set) => (set ? (set === 'lite8' ? LITE8 : LITE16).includes(name === 'settings' ? 'gear' : name) : !!iconChar(name, design));
+export const iconOk = (name, design, set) => (set ? (set === 'lite8' ? LITE8 : LITE16).includes(name === 'settings' ? 'gear' : name) || (design?.assets?.icons || []).some((i) => i.id === name) : !!iconChar(name, design));

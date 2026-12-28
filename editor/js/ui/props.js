@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 import { updateWidgets, updateScreen, updateDesign } from '../core/commands.js';
 import { isCName } from '../core/model.js';
 import { UNITS, GRID_DEFAULTS, clampSpacing, convertSpacing, dpiOf, gridStep } from '../core/grid.js';
-import { outlineOf, classify, isRect, withDefaults, simplifyClosed, toFraction, shapeCenter, arrangeOnCircle } from '../core/shape.js';
+import { outlineOf, place, isRect, withDefaults, simplifyClosed, toFraction, shapeCenter, arrangeOnCircle } from '../core/shape.js';
 import { fontsForm, bindFonts, pickIcon, iconPicture } from './fonts.js';
 import { svgToPoints } from './svg-import.js';
 
@@ -54,12 +54,11 @@ export class Props {
 	/* red note when a widget goes outside a round / polygon display */
 	shapeWarning(w) {
 		const d = this.app.model.design;
-		if (isRect(d.display) || w.hidden) return '<div id="shape-warn" hidden></div>';
-		const pts = outlineOf(d.display, this.app.reg.shapes);
-		const c = pts.length >= 3 && !(d.display.shape.type === 'custom' && (d.display.shape.points || []).length < 3) ? classify(pts, w) : 'in';
+		if (w.hidden) return '<div id="shape-warn" hidden></div>';
+		const c = place(d.display, this.app.reg.shapes)(w), rect = isRect(d.display);
 		if (c === 'in') return '<div id="shape-warn" hidden></div>';
-		const name = (this.app.reg.shapes.get(d.display.shape.type)?.name || 'shaped').split(' (')[0].toLowerCase();
-		return `<div class="shape-warn" id="shape-warn">⚠ ${c === 'out' ? 'This widget is fully outside' : 'Part of this widget is outside'} the ${esc(name)} display. ${c === 'out' ? 'It will not show on the board.' : 'The cut part will not show on the board.'} Move it in or make it smaller.</div>`;
+		const name = (this.app.reg.shapes.get(d.display.shape?.type)?.name || 'shaped').split(' (')[0].toLowerCase();
+		return `<div class="shape-warn" id="shape-warn">⚠ ${c === 'out' ? 'This widget is fully outside' : 'Part of this widget is outside'} the ${rect ? '' : esc(name) + ' '}screen. ${c === 'out' ? 'It will not show on the board.' : 'The cut part will not show on the board.'} Move it in or make it smaller.</div>`;
 	}
 
 	/* ------------------------------------------------------- one widget */
@@ -165,7 +164,7 @@ export class Props {
 		switch (p.kind) {
 		case 'bool': return `<div class="f">${lab}<input type="checkbox" data-key="${k}"${v ? ' checked' : ''}></div>`;
 		case 'number': return `<div class="f">${lab}<input type="number" data-key="${k}" data-kind="number" value="${esc(v)}"${p.min !== undefined ? ` min="${p.min}"` : ''}${p.max !== undefined ? ` max="${p.max}"` : ''} step="any"></div>`;
-		case 'icon': return `<div class="f">${lab}<button class="btn icon-pick" type="button" data-icon="${p.key}" data-set="${p.set || ''}"><i></i>${esc(v || 'none')}</button></div>`;
+		case 'icon': return `<div class="f">${lab}<button class="btn icon-pick" type="button" data-icon="${p.key}" data-set="${p.set && w.props.px === '8' ? 'lite8' : p.set || ''}"><i></i>${esc(v || 'none')}</button></div>`;
 		case 'font': {
 			const own = this.app.model.design.assets?.fonts || [];
 			return own.length ? `<div class="f">${lab}<select data-key="${k}"><option value="">(app font)</option>${own.map((f) => `<option value="${esc(f.id)}"${f.id === v ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>` : '';
@@ -393,7 +392,7 @@ export class Props {
 			const outs = app.canvas.outside?.size || 0;
 			html += `<p class="hint">The framebuffer is still ${d.display.w} × ${d.display.h} pixels; the dimmed part is what the panel does not show. The export writes this shape as a table, so zerolag-ui on the board does not draw or send the dimmed part.</p>`;
 			if (outs) html += `<div class="shape-warn">⚠ ${outs} widget${outs === 1 ? ' is' : 's are'} outside the shape on this screen (red box).</div>`;
-		}
+		} else if (app.canvas.outside?.size) html += `<div class="shape-warn">⚠ ${app.canvas.outside.size} widget${app.canvas.outside.size === 1 ? ' is' : 's are'} outside the screen (red box). Tap <b>Bring inside</b> above the canvas.</div>`;
 		return html;
 	}
 

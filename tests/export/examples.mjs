@@ -90,6 +90,11 @@ export function examples(reg) {
 			LW('pump', 'toggle', 100, 16, 22, 10), LW('speed', 'slider', 0, 42, 90, 10, { value: 60 }), LW('go_set', 'button', 94, 52, 34, 12, { text: 'Set' })] },
 		{ id: 'setup', name: 'Setup', widgets: [LW('menu', 'list', 0, 0, 128, 52, { items: 'Speed\nTimer\nAbout' }), LW('back', 'button', 0, 52, 40, 12, { text: 'Back' })] },
 	], 'Pump panel') });
+	/* own icons (from React Icons or an SVG) as 1-bit pictures */
+	const lo = base('zerolag-ui-lite', 'uno-ssd1306-128x64', 128, 64, 'mono', 'oled_white', [{ id: 'main', name: 'Main', widgets: [{ id: 'o1', type: 'icon', x: 2, y: 2, w: 16, h: 16, props: { symbol: 'my_logo' } }, { id: 'o2', type: 'icon', x: 22, y: 2, w: 8, h: 8, props: { symbol: 'my_logo', px: '8' } }, { id: 'o3', type: 'icon', x: 34, y: 2, w: 8, h: 8, props: { symbol: 'wifi', px: '8' } },
+		{ id: 'o4', type: 'icon_big', x: 50, y: 2, w: 32, h: 32, props: { symbol: 'my_logo' } }, { id: 'o5', type: 'tile', x: 86, y: 2, w: 40, h: 31, props: { icon: 'my_logo' } }, { id: 'o6', type: 'iconbar', x: 0, y: 50, w: 128, h: 12, props: { icons: 'home\nmy_logo\nfan' } }] }], 'Lite own icons');
+	lo.assets = ownAssets();
+	out.push({ name: 'lite-own-icons', design: lo });
 	out.push({ name: 'lite-tricky', design: base('zerolag-ui-lite', 'mega-sh1106-128x64', 128, 64, 'mono', 'oled_white', [{ id: 'main', name: 'Main', widgets: [
 		{ id: 'a', type: 'label', x: 0, y: 0, w: 128, h: 10, props: { text: 'Say "hi" \\', align: 'center', inverted: true } },
 		{ id: 'n', type: 'number', x: 0, y: 12, w: 128, h: 10, props: { text: 'Temp', value: -3.25, unit: 'C' } },

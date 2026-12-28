@@ -35,9 +35,28 @@ export function iconChar(name, design) {
 /* ":save: Save" -> icon character + " Save"; words that are not icon names stay */
 export const expandIcons = (s, design) => (s.includes(':') ? s.replace(/:([a-z][a-z0-9_]*):/g, (m, n) => iconChar(n, design) || m) : s);
 
+/* zerolag-ui lite: an own icon as "#" + hex of the 1-bit picture that zll_icon()
+ * takes (rows of 8 pixels, lowest bit on top); other names stay as they are */
+export function liteIcon(name, design, size) {
+	const ic = (design?.assets?.icons || []).find((x) => x.id === name), from = ic?.px?.[48] ? 48 : 16;
+	if (!ic?.px?.[from]) return name;
+	const u = unb64(ic.px[from]), row = (from + 1) >> 1, k = from / size, out = new Uint8Array(size * size / 8);
+	for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+		let a = 0;
+		for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) { const X = x * k + i, b = u[(y * k + j) * row + (X >> 1)]; a += X & 1 ? b & 15 : b >> 4; }
+		if (a >= 6 * k * k) out[(y >> 3) * size + x] |= 1 << (y & 7);
+	}
+	return '#' + Array.from(out, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /* a setting's value the way zerolag-ui gets it */
-export function resolveProp(def, v, design, mono) {
-	if (mono || !def) return v;
+export function resolveProp(def, v, design, mono, props) {
+	if (!def) return v;
+	if (mono) {
+		if (def.kind === 'icon') return liteIcon(String(v ?? ''), design, props?.px === '8' ? 8 : def.set === 'lite8' ? 8 : 16);
+		if (def.icons) return String(v ?? '').split('\n').map((n) => liteIcon(n, design, 8)).join('\n');
+		return v;
+	}
 	if (def.kind === 'icon') return iconChar(String(v ?? ''), design);
 	if (def.kind === 'text' || def.kind === 'lines') return expandIcons(String(v ?? ''), design);
 	return v;

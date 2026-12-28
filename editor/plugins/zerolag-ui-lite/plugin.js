@@ -20,7 +20,7 @@ const widgets = [
 	W('button', 'Button', 'Text and basics', 'zll_button', 50, 14, 'button', 546, [T('text', 'Text', 'OK'), S('kind', 'Kind', 'outline', ['outline'])]),
 	W('frame', 'Frame', 'Text and basics', 'zll_frame', 80, 40, 'window', 408, [T('title', 'Title', 'Frame'), B('back', 'Back mark', false)]),
 	W('separator', 'Separator', 'Text and basics', 'zll_separator', 100, 1, 'divider', 164),
-	W('icon', 'Icon', 'Text and basics', 'zll_icon', 16, 16, 'icon', 246, [I('symbol', 'Icon', 'home')]),
+	W('icon', 'Icon', 'Text and basics', 'zll_icon', 16, 16, 'icon', 246, [I('symbol', 'Icon', 'home'), S('px', 'Size', '16', ['16', '8'])]),
 	W('icon_big', 'Big icon', 'Text and basics', 'zll_icon_big', 32, 32, 'icon', 800, [I('symbol', 'Icon', 'home'), N('scale', 'Scale', 2, 2, 4)]),
 	W('symbol', 'Symbol', 'Text and basics', 'zll_symbol', 8, 8, 'icon', 160, [S('symbol', 'Symbol', 'star', ['home', 'settings', 'wifi', 'bell', 'heart', 'star', 'power', 'play'])]),
 

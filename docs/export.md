@@ -101,7 +101,8 @@ On a phone the dialog shows the files under each other:
 | Lite: small panel (2 screens), hard texts | 2 | 3 | same pixels |
 | Hindi, Urdu (Naskh, Nastaliq), Bangla, Tamil, Thai, Japanese, Korean... with icons in the texts | 4 | 11 | same pixels |
 | Own font for the app and own icons | 1 | 3 | same pixels |
-| **Total** | **38** | **375 screens, 45.6 million pixels** | **0 pixels differ** |
+| Own icons as 1-bit pictures on lite (16x16, 8x8, big icon, tile, icon bar) | 1 | 1 | same pixels |
+| **Total** | **39** | **376 screens, 45.6 million pixels** | **0 pixels differ** |
 
 - The exported files are built with `-Wall -Wextra -Werror`.
 - The pool the native build uses is exactly `UI_POOL_SIZE` from `ui_gen.h`, so the test also shows that Studio's pool size is enough.

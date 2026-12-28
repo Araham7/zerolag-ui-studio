@@ -12,8 +12,14 @@ import { cstr, ccom, genHeader } from './c.js';
 const enc = new TextEncoder();
 const u8 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
 const i16 = (v) => ((v | 0) << 16) >> 16;
-const i16pic = (n) => 'zll_i16_' + (n === 'settings' ? 'gear' : LITE16.includes(n) ? n : 'home');
-const i8pic = (n) => 'zll_i8_' + (LITE8.includes(n) ? n : 'home');
+/* the design's own icons: "#" + hex (core/text.js liteIcon), each one array in flash */
+let ownPics = null;
+const ownPic = (n) => {
+	if (!ownPics.has(n)) ownPics.set(n, `ui_icon_${ownPics.size + 1}`);
+	return ownPics.get(n);
+};
+const i16pic = (n) => n[0] === '#' ? ownPic(n) : 'zll_i16_' + (n === 'settings' ? 'gear' : LITE16.includes(n) ? n : 'home');
+const i8pic = (n) => n[0] === '#' ? ownPic(n) : 'zll_i8_' + (LITE8.includes(n) ? n : 'home');
 const SYM8 = { home: 'ZLL_SYM_HOME', settings: 'ZLL_SYM_GEAR', wifi: 'ZLL_SYM_WIFI', bell: 'ZLL_SYM_BELL', heart: 'ZLL_SYM_HEART', play: 'ZLL_SYM_PLAY',
 	/* not in lite's 8x8 symbols: the nearest one that is (as in the preview) */
 	star: 'ZLL_SYM_OK', power: 'ZLL_SYM_BOLT' };
@@ -93,7 +99,7 @@ function widget(w, data) {
 	case 'button': add(`zll_button(${o}, ${x}, ${y}, ${ww}, ${T(S('text', 'OK'))}, UI_PGM, ${cb});`); break;
 	case 'frame': add(`zll_frame(${o}, ${x}, ${y}, ${ww}, ${hh}, ${T(S('title', ''))}, UI_PGM);`); break;
 	case 'separator': add(`zll_separator(${o}, ${y});`, ); add(`ui_${w.id}.x = ${x}; ui_${w.id}.w = ${ww};`); break;
-	case 'icon': add(`zll_icon(${o}, ${x}, ${y}, ${i16pic(S('symbol', 'home'))}, 16, 16);`); break;
+	case 'icon': add(S('px', '16') === '8' ? `zll_icon(${o}, ${x}, ${y}, ${i8pic(S('symbol', 'home'))}, 8, 8);` : `zll_icon(${o}, ${x}, ${y}, ${i16pic(S('symbol', 'home'))}, 16, 16);`); break;
 	case 'icon_big': add(`zll_icon_big(${o}, ${x}, ${y}, ${i16pic(S('symbol', 'home'))}, 16, 16, ${u8(I('scale', 2))});`); break;
 	case 'symbol': add(`zll_symbol(${o}, ${x}, ${y}, ${SYM8[S('symbol', 'home')] || 'ZLL_SYM_HOME'});`); break;
 	case 'check': case 'toggle': case 'radio': {
@@ -206,6 +212,7 @@ export function emitLite(ir) {
 	const events = known.filter((w) => LITE_EVENTS.has(w.type));
 	const SID = (s) => 'UI_SCREEN_' + s.id.toUpperCase();
 	const data = [];
+	ownPics = new Map();
 	const builds = ir.screens.map((s) => {
 		const out = [`/* screen "${s.name.replace(/\*\//g, '* /')}" */`, `static void build_${s.id}(void)`, '{'];
 		for (const w of s.widgets) {
@@ -240,7 +247,8 @@ export function emitLite(ir) {
 		'#ifdef __AVR__', '#define UI_T(s) PSTR(s)          /* texts in flash: no RAM used */', '#define UI_PGM ZLL_PGM', '#else', '#define UI_T(s) (s)', '#define UI_PGM 0', '#endif',
 		'#if defined(__GNUC__) || defined(__clang__)', '#define UI_WEAK __attribute__((weak))', '#else', '#define UI_WEAK', '#endif', '',
 		...ir.screens.map((s) => `zll_screen ui_scr_${s.id};`),
-		...known.map((w) => `zll_obj ui_${w.id};`), '', ...data, data.length ? '' : null,
+		...known.map((w) => `zll_obj ui_${w.id};`), '',
+		...[...ownPics].map(([hex, n]) => `static const uint8_t ${n}[${(hex.length - 1) / 2}] ZLL_PROGMEM = { ${hex.slice(1).match(/../g).map((h) => '0x' + h).join(', ')} };   /* your own icon */`), ...data, data.length ? '' : null,
 		'static int ui_cur = -1;', '',
 		'UI_WEAK void ui_user_init(void) {}',
 		...events.flatMap((w) => [`UI_WEAK void ui_on_${w.id}(zll_obj *o, uint8_t ev) { (void)o; (void)ev; }`,

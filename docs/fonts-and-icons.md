@@ -1,8 +1,43 @@
 # Fonts, languages and icons
 
-Everything on this page is under **Properties → Fonts, languages, icons** (tap an empty place on the screen first) and in the settings of each widget.
+Studio has an **Icons** and a **Fonts** panel. On a phone they are in the bar at the bottom, on a tablet or a computer they are tabs next to **Widgets**.
 
-| A design in Hindi | The icon picker | On a phone |
+| Icons | React icons | Fonts | Icons on an Arduino Uno |
+|---|---|---|---|
+| <img src="screens/panel-icons-phone.png" width="200" alt="The Icons panel with zerolag-ui's icons"> | <img src="screens/panel-react-phone.png" width="200" alt="Icons found from a React Icons import line"> | <img src="screens/panel-fonts-phone.png" width="200" alt="The Fonts panel, each font in its own letters"> | <img src="screens/panel-icons-uno.png" width="200" alt="A React icon as 16 by 16 dots on an OLED"> |
+
+## Import a React icon
+
+1. Open **Icons → React icons**.
+2. Type the name from [react-icons](https://react-icons.github.io/react-icons/), for example `LuHouse`. Or paste a whole import line: `import { LuHouse, FaGear } from "react-icons/lu"`. A plain word like `pump` works too.
+3. Press **Find** and tap the icon. It is on the screen now. If a widget with an icon setting is selected (tile, app bar, settings row...), that widget gets the icon.
+
+The icon is also in **Yours** now. In any text write its name between colons: `:house: Home`.
+
+```mermaid
+flowchart LR
+    N["LuHouse"] --> R["react-icons.js<br/>pack + name:<br/>lucide:house"]
+    R --> I["Iconify<br/>the SVG of that icon"]
+    I --> D["Studio draws it<br/>16, 24, 32, 48 px"]
+    D --> P["Preview"]
+    D --> E["Export: C array<br/>UI_ICON_HOUSE"]
+```
+
+A microcontroller has no React, so Studio does not import the `react-icons` package. It finds the same drawing in [Iconify](https://iconify.design) and makes a small picture for your C code. This finds about 99 of 100 names. Not found: Themify (`Tfi...`), and some names that a pack has changed since; then Studio shows icons with a similar name. You can also paste the SVG yourself: **Yours → Add an SVG**.
+
+## Import a Google Font
+
+1. Open **Fonts**. The list has all 1891 fonts of Google Fonts; each name is drawn in its own letters. Search, or pick a kind (Sans, Serif, Display, Handwriting, Code).
+2. Tap a font, then tap a weight (400 = normal, 700 = bold).
+3. The whole app uses it now. For one text only, select that label or marquee first.
+
+**Font file** takes a `.ttf`, `.otf`, `.woff` or `.woff2` from your device. The first row (zerolag-ui) goes back to the built-in font.
+
+Google Fonts need a colour screen (ESP32, STM32, RP2040, Raspberry Pi). An Arduino Uno, Nano or Mega with an OLED has one 5 x 7 font, and the panel says so.
+
+## In a design
+
+| A design in Hindi | The icon picker of a widget | On a phone |
 |---|---|---|
 | ![Pump station in Hindi](screens/pump-hindi-laptop.png) | ![Icon picker](screens/icon-picker.png) | <img src="screens/pump-hindi-phone.png" width="220" alt="Studio on a phone"> |
 
@@ -44,14 +79,13 @@ flowchart LR
 
 ### Your own icon
 
-**Add icon (SVG)**: paste SVG code, choose a file, or **Search online** for an icon by a word (Material Design, Lucide, Tabler, Font Awesome, Bootstrap and more, through [Iconify](https://iconify.design)). Studio draws it at 16, 24, 32 and 48 px and keeps the pictures in your design. Use it like the others: `:my_logo:`. In your own C code it is `UI_ICON_MY_LOGO`.
+**Icons → Yours → Add an SVG**: paste SVG code or choose a file. Studio draws it at 16, 24, 32 and 48 px and keeps the pictures in your design. Use it like the others: `:my_logo:`. In your own C code it is `UI_ICON_MY_LOGO`.
 
 An icon takes the colour of its text, so a picture with several colours becomes one shape.
 
-## Your own font
+**On an Arduino Uno, Nano or Mega** your own icons and React icons work too: they become 16x16 or 8x8 dots (setting **Size**), in the icon, tile, big icon and icon bar widgets, and `PROGMEM` arrays `ui_icon_1`, `ui_icon_2`... in the code. Thin line icons (Lucide, Tabler) lose detail at that size; filled ones (`FaGear`, `MdWifi`) look better.
 
-- **Google Font**: type the name from [fonts.google.com](https://fonts.google.com) and pick a weight.
-- **Font file**: a `.ttf`, `.otf`, `.woff` or `.woff2` file from your device.
+## Your own font
 
 The new font becomes the **app font**: every widget uses it. A label or a marquee can also have its own font (setting **Own font**).
 
@@ -65,7 +99,12 @@ Your browser draws the letters once at the sizes that zerolag-ui's themes use (1
 
 ## What goes over the internet
 
-Only when you ask for it: the font name goes to Google Fonts, or your search word to Iconify. Your design never leaves your device.
+Your design never leaves your device. Only these go out:
+
+- **Fonts panel open:** Google gets the names of the fonts you scroll past, to draw them in their own letters.
+- **React icons:** Iconify gets the word or the icon names when you press Find.
+
+The pictures are then saved in the design, so the export and the board need no internet.
 
 ## Licenses
 

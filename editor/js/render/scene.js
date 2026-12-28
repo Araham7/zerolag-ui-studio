@@ -27,7 +27,7 @@ export function buildScene(design, screen, tk, theme) {
 		for (const p of def?.props || []) props[p.key] = p.default;
 		Object.assign(props, w.props);
 		const f = [clean(w.type), Math.round(w.x), Math.round(w.y), Math.round(w.w), Math.round(w.h), (w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)];
-		for (const [k, v] of Object.entries(props)) f.push(clean(k), val(resolveProp(def?.props?.find((p) => p.key === k), v, design, tk.mono)));
+		for (const [k, v] of Object.entries(props)) f.push(clean(k), val(resolveProp(def?.props?.find((p) => p.key === k), v, design, tk.mono, props)));
 		recs.push(f.join(FS));
 	}
 	return recs.join(RS);

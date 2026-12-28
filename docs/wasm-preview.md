@@ -53,7 +53,8 @@ Same text = same picture, so a screen that did not change is not drawn again.
 | 19 texts (Hindi, Bangla, Urdu Naskh and Nastaliq, Chinese, mixed...) in 5 sizes | 19 | same |
 | Own font and own icons | 2 | same |
 | All 51 lite widgets, 3 OLED colors, 128 x 64, and 128 x 32 | 85 | same |
-| **Total** | **380 screens, 47 million pixels** | **0 pixels differ** |
+| Own icons on lite, 1-bit | 1 | same |
+| **Total** | **381 screens, 47 million pixels** | **0 pixels differ** |
 
 The test runs in GitHub Actions on every push, before the site is put online.
 

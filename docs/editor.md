@@ -46,14 +46,14 @@ flowchart LR
     end
     subgraph PH["Phone (and phone sideways)"]
         direction TB
-        B3["Canvas"] --- S3["Bottom sheet<br/>Widgets / Layers / Properties"] --- T3["Tab bar"]
+        B3["Canvas"] --- S3["Bottom sheet<br/>Widgets / Icons / Fonts / Layers / Properties"] --- T3["Tab bar"]
     end
 ```
 
-- **PC and laptop:** widget list and layers on the left, canvas in the middle, properties on the right.
+- **PC and laptop:** widgets, icons and fonts as tabs on the left with the layers below, canvas in the middle, properties on the right.
 - **Tablet held sideways** (768 to 1180 px wide): the same three columns, narrower; properties and layers share the right column as tabs.
 - **Tablet held upright:** canvas on top at full width, widget list and properties / layers side by side below.
-- **Phone:** the canvas fills the screen. The tab bar at the bottom opens a sheet with Widgets, Layers or Properties. Tap the open tab again (or the small bar on top of the sheet) to close it. Board, theme, New, Open, Save and Export are in Properties (with nothing selected) and in the ⋯ menu.
+- **Phone:** the canvas fills the screen. The tab bar at the bottom opens a sheet with Widgets, Icons, Fonts, Layers or Properties. Tap the open tab again (or the small bar on top of the sheet) to close it. Board, theme, New, Open, Save and Export are in Properties (with nothing selected) and in the ⋯ menu.
 
 ## What you can do
 
@@ -185,7 +185,9 @@ What the code looks like and how it is checked: [export.md](export.md).
 
 ## Icons, languages and fonts
 
-See [fonts-and-icons.md](fonts-and-icons.md): the icon picker, `:save: Save` in any text, Hindi / Urdu / Bangla and more, Google Fonts, font files, your own SVG icons.
+See [fonts-and-icons.md](fonts-and-icons.md): the **Icons** panel (zerolag-ui's icons, React icons by name, your own SVG), the **Fonts** panel (all Google Fonts, font files), `:save: Save` in any text, Hindi / Urdu / Bangla and more.
+
+![The Icons panel on a laptop](screens/panel-icons-laptop.png)
 
 ![Widgets for app screens and machines, on a 240 x 320 and a 320 x 480 screen](screens/new-widgets.png)
 

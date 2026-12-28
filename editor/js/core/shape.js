@@ -139,17 +139,43 @@ export function classify(pts, box) {
 }
 
 /* Widgets of a screen that are not fully inside the shape:
- * Map id -> 'partial' | 'out'. Empty for a rectangle. */
+ * Map id -> 'partial' | 'out'. On a rectangle: not fully on the screen. */
 export function outsideWidgets(display, screen, types) {
 	const res = new Map();
-	if (isRect(display)) return res;
-	const pts = outlineOf(display, types);
+	const at = place(display, types);
 	for (const w of screen.widgets) {
 		if (w.hidden) continue;
-		const c = classify(pts, w);
+		const c = at(w);
 		if (c !== 'in') res.set(w.id, c);
 	}
 	return res;
+}
+
+/* box -> 'in' | 'partial' | 'out' for a display of any shape */
+export function place(display, types) {
+	const { w: W, h: H } = display;
+	const custom = display.shape?.type === 'custom' && (display.shape.points || []).length < 3;
+	const pts = isRect(display) || custom ? null : outlineOf(display, types);
+	return (b) => {
+		if (pts) return classify(pts, b);
+		if (b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H) return 'in';
+		return b.x >= W || b.y >= H || b.x + b.w <= 0 || b.y + b.h <= 0 ? 'out' : 'partial';
+	};
+}
+
+/* The nearest box inside the display for a widget that is outside: first the
+ * shortest way in, then towards the middle, then smaller. */
+export function fitInside(display, types, b) {
+	const { w: W, h: H } = display, at = place(display, types);
+	for (let k = 1; k > 0.05; k *= 0.9) {
+		const w = Math.max(1, Math.round(Math.min(b.w, W) * k)), h = Math.max(1, Math.round(Math.min(b.h, H) * k));
+		const x0 = Math.max(0, Math.min(W - w, b.x)), y0 = Math.max(0, Math.min(H - h, b.y));
+		for (let i = 0; i <= 16; i++) {
+			const x = Math.round(x0 + ((W - w) / 2 - x0) * i / 16), y = Math.round(y0 + ((H - h) / 2 - y0) * i / 16);
+			if (at({ x, y, w, h }) === 'in') return { x, y, w, h };
+		}
+	}
+	return { x: b.x, y: b.y, w: b.w, h: b.h };
 }
 
 /* SVG path for the outline (closed). */

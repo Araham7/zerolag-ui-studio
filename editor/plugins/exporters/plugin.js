@@ -17,7 +17,12 @@ const sketchName = (ir) => { let n = slug(ir.name); if (/^[0-9]/.test(n)) n = 'u
 
 /* the design's own fonts and icons, with the license noted when they were added */
 function own(ir) {
-	const A = ir.design.assets || {}, f = (A.fonts || []).filter((x) => ir.fonts.fonts.includes(x.id)), i = ir.fonts.icons.length ? A.icons : [];
+	const A = ir.design.assets || {};
+	if (ir.edition !== 'full') {
+		const used = new Set(ir.design.screens.flatMap((s) => s.widgets.flatMap((w) => Object.values(w.props || {}).flatMap((v) => String(v).split('\n')))));
+		return (A.icons || []).filter((x) => used.has(x.id)).map((x) => `- **Icon ${x.name}** (${x.id}, as a picture in ui_gen.c): ${x.license}`);
+	}
+	const f = (A.fonts || []).filter((x) => ir.fonts.fonts.includes(x.id)), i = ir.fonts.icons.length ? A.icons : [];
 	return [...f.map((x) => `- **Font ${x.name}** (as pictures in ui_gen.c): ${x.license}`), ...i.map((x) => `- **Icon ${x.name}** (:${x.id}:, as a picture in ui_gen.c): ${x.license}`)];
 }
 
@@ -30,7 +35,7 @@ function notices(ir) {
 		...ir.credits.map((c) => `- **${c.name} ${c.version || ''}**: ${c.credit}. License: ${c.license}. ${c.homepage || ''}`),
 		`- **zerolag-ui** (the C library this code calls), by Araham Abeddin: ${ZL_GIT} (tested with commit ${ZEROLAG_UI_REF.slice(0, 7)}). License: Apache License 2.0. If you pass the project or a product with it on, keep zerolag-ui's LICENSE and NOTICE (credit to Araham Abeddin) with it.`,
 		...(ir.edition === 'full' ? ['- **Fonts in zerolag-ui**: DejaVu Sans (Bitstream Vera license)' + (ir.fonts.scripts.length ? ' and Noto fonts by Google / Noto Sans CJK by Adobe and Google (SIL Open Font License 1.1)' : '') + '. Texts: `src/fonts/LICENSE-*.txt` in zerolag-ui.'] : []),
-		...(ir.edition === 'full' ? own(ir) : []),
+		...own(ir),
 		''].join('\n');
 }
 

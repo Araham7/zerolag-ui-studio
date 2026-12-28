@@ -94,6 +94,9 @@ const full = toolkits['zerolag-ui'];
 	/* hidden and disabled */
 	const ws = screens[0].map((w, i) => ({ ...w, hidden: i % 3 === 1, disabled: i % 3 === 2 }));
 	await check('full-hidden-disabled', { display: { w: W, h: H, color: 'rgb565' } }, ws, full, full.themes[1]);
+	/* every widget that has a text colour, in that colour; and it must change the picture */
+	const colored = pack({ widgets: full.widgets.filter((d) => d.props.some((p) => p.key === 'text_color')) }, W, H, 6), tint = (c) => colored.map((ws) => ws.map((w) => ({ ...w, props: { ...w.props, text_color: c } })));
+	for (const th of [full.themes[0], full.themes[1]]) for (const [i, ws] of tint('#ff00ff').entries()) await check(`full-textcolor-${th.key}-${i}`, { display: { w: W, h: H, color: 'rgb565' } }, ws, full, th);
 	console.log('ok full edition: 76 widgets, 20 themes, RGB565 + XRGB8888');
 }
 

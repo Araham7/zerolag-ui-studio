@@ -114,7 +114,7 @@ convertColor {"colour":"#ff8800"}                          -> hsl, oklch, RGB565
 
 `steps` are `crop`, `trim`, `resize`, `rotate` (any angle), `flip`, `adjust` and `effect` (30 effects: `enhance`, `edges`, `negative`, `nobg`...). The same code as in the [image editor](images.md) does the work. The server alone reads every type the editor reads: JPG, PNG, WebP, AVIF, HEIC, GIF, SVG, PDF (`page`, `password`), BMP, ICO, TIFF, PSD, TGA, QOI, PBM / PGM / PPM, XBM and C arrays; `convertImage` writes JPG and WebP too, with a `quality`.
 
-**Colours:** every colour field (widget settings, `background`, effect values, `drawIcon`) takes any code of HTML and CSS: `#f80`, `#ff8800`, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, the 148 names, and `0xFC40` (RGB565). The design keeps it as `#rrggbb`. Widget colours can not be see-through.
+**Colours:** every colour field (widget settings, `background`, effect values, `drawIcon`) takes any code of HTML and CSS: `#f80`, `#ff8800`, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, the 148 names, and `0xFC40` (RGB565). The design keeps it as `#rrggbb`. Widget colours can not be see-through. `text_color` gives a text its own colour, `""` = the theme's: `setProps {"id":"title","props":{"text_color":"tomato"}}`.
 
 `getDesign` leaves the picture data out; `saveDesign` writes the whole file.
 

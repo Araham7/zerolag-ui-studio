@@ -857,3 +857,4 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 .shape-warn svg.i, .out-tag svg.i, .out-bar svg.i { width: 15px; height: 15px; vertical-align: -3px; }
 /* not the browser's own idea of a field's width */
 @media (max-width: 767px), (max-height: 520px) { .topbar .design-name { width: 0; flex: 1 1 0; } }
+.own-color { display: flex; align-items: center; gap: 8px; min-width: 0; } .own-color small { color: var(--muted); font-size: 12px; }

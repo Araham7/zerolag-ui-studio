@@ -61,7 +61,7 @@ function checkProps(def, props, design) {
 		if (p.kind === 'number' && ((p.min !== undefined && v < p.min) || (p.max !== undefined && v > p.max))) fail(`${def.type}.${k} must be between ${p.min ?? '-∞'} and ${p.max ?? '∞'}.`);
 		if (p.kind === 'bool' && typeof v !== 'boolean') fail(`${def.type}.${k} must be true or false.`);
 		if ((p.kind === 'text' || p.kind === 'lines' || p.kind === 'color') && typeof v !== 'string') fail(`${def.type}.${k} must be text${p.kind === 'lines' ? ' (one item per line, split with \\n)' : ''}.`);
-		if (p.kind === 'color') {   /* any colour code; the design keeps #rrggbb */
+		if (p.kind === 'color' && !(p.optional && v === '')) {   /* any colour code; the design keeps #rrggbb */
 			const q = parseColor(v);
 			if (!q) fail(`${def.type}.${k}: "${v}" is not a colour. ${COLOR_HELP}`);
 			if (q.a < 1) fail(`${def.type}.${k} can not be see-through (${v}). Give a colour without opacity.`);
@@ -106,7 +106,7 @@ export const COMMANDS = {
 			const tk = a.toolkit ? c.reg.toolkits.get(a.toolkit) : tkOf(c);
 			return { toolkit: tk.id, lite: !!tk.mono, themes: tk.themes.map((t) => t.key), groups: tk.groups,
 				widgets: tk.widgets.map((d) => ({ type: d.type, name: d.name, group: d.group, w: d.w, h: d.h,
-					props: (d.props || []).map((p) => ({ key: p.key, label: p.label, kind: p.kind, default: p.default, ...(p.options ? { options: p.options } : {}), ...(p.min !== undefined ? { min: p.min } : {}), ...(p.max !== undefined ? { max: p.max } : {}) })) })) };
+					props: (d.props || []).map((p) => ({ key: p.key, label: p.label, kind: p.kind, default: p.default, ...(p.optional ? { note: 'empty text = the colour of the theme' } : {}), ...(p.options ? { options: p.options } : {}), ...(p.min !== undefined ? { min: p.min } : {}), ...(p.max !== undefined ? { max: p.max } : {}) })) })) };
 		},
 	},
 	listIcons: {

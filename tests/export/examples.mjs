@@ -85,6 +85,7 @@ export function examples(reg) {
 	const pics = base('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'light', [{ id: 'main', name: 'Main', widgets: [...imageWidgets(), X('no_pic', 'image', 4, 200, 64, 64)] }], 'Own pictures');
 	pics.assets = ownAssets();
 	out.push({ name: 'full-pictures', design: pics });
+	out.push({ name: 'full-text-colours', design: base('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'dark', [{ id: 'main', name: 'Main', widgets: [X('c_label', 'label', 4, 4, 110, 24, { text: 'Tomato', text_color: '#ff6347' }), X('c_btn', 'button', 120, 4, 110, 36, { text_color: '#ffd700' }), X('c_list', 'list', 4, 44, 110, 120, { text_color: '#38bdf8' }), X('c_clock', 'clock', 120, 44, 110, 110, { text_color: '#22c55e' }), X('c_seg', 'segment_display', 4, 170, 140, 50, { text_color: '#ff8800' }), X('c_tile', 'tile', 4, 230, 110, 56, { text_color: '#ffffff' })] }], 'Text colours') });
 	for (const th of lite.themes) out.push({ name: 'lite-' + th.key, design: base('zerolag-ui-lite', 'uno-ssd1306-128x64', 128, 64, 'mono', th.key, pack(lite, 128, 64, 1, 'p'), 'Lite ' + th.name) });
 	out.push({ name: 'lite-128x32', design: base('zerolag-ui-lite', 'nano-ssd1306-128x32', 128, 32, 'mono', 'oled_white', pack(lite, 128, 32, 1, 'q'), 'Lite 128x32') });
 	/* a small 2-screen panel that fits an Arduino Uno (all 51 lite widgets need a Mega) */

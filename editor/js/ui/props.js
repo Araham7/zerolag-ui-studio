@@ -128,12 +128,12 @@ export class Props {
 				return f.value;
 			};
 			if (kind === 'bool' || f.tagName === 'SELECT' || f.type === 'color') {
-				let was;
+				let was; const shown = f.value;
 				/* the colour wheel is open: show it at once, one undo step when it closes */
 				if (f.type === 'color') f.oninput = () => { was ??= get(key) ?? def?.props.find((p) => 'props.' + p.key === key)?.default; set(key, read()); app.canvas.render(); };
 				f.onchange = () => {
 					const before = was ?? get(key) ?? (def?.props.find((p) => 'props.' + p.key === key)?.default);
-					const after = read(); was = undefined;
+					const same = 'optional' in f.dataset && !before && read() === shown, after = same ? before : read(); was = undefined;   /* nothing chosen: stays the theme's */
 					set(key, after);
 					commit(key, before, after, 'Change ' + key.replace('props.', ''));
 				};
@@ -157,6 +157,7 @@ export class Props {
 			};
 			f.onkeydown = (e) => { if (e.key === 'Enter' && f.tagName !== 'TEXTAREA') f.blur(); };
 		}
+		for (const b of this.el.querySelectorAll('[data-theme-color]')) b.onclick = () => { const key = b.dataset.themeColor, old = get(key); set(key, ''); commit(key, old, '', 'Colour of the theme'); };
 		for (const b of this.el.querySelectorAll('[data-img]')) b.onclick = () => (b.dataset.img === 'open' ? app.images.pick((id) => app.images.use(id)) : app.images.edit(w.props.src));
 		this.el.querySelector('[data-act="dup"]').onclick = () => app.duplicate();
 		this.el.querySelector('[data-act="del"]').onclick = () => app.deleteSelected();
@@ -178,11 +179,14 @@ export class Props {
 			return own.length ? `<div class="f">${lab}<select data-key="${k}"><option value="">(app font)</option>${own.map((f) => `<option value="${esc(f.id)}"${f.id === v ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>` : '';
 		}
 		case 'select': return `<div class="f">${lab}<select data-key="${k}">${p.options.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
-		case 'color': return `<div class="f">${lab}<input type="color" data-key="${k}" value="${esc(v)}"></div>`;
+		case 'color': if (p.optional) return `<div class="f">${lab}<div class="own-color"><input type="color" data-key="${k}" data-optional value="${esc(v || this.themeText())}" aria-label="${esc(p.label)}">${v ? `<button class="mini" type="button" data-theme-color="${k}" title="Use the theme's colour again">${icon('close')}</button>` : '<small>Theme</small>'}</div></div>`;
+			return `<div class="f">${lab}<input type="color" data-key="${k}" value="${esc(v)}"></div>`;
 		case 'lines': return `<div class="f stack">${lab}<textarea data-key="${k}" rows="${Math.min(6, String(v).split('\n').length + 1)}" spellcheck="false">${esc(v)}</textarea>${this.insertBtn(p)}</div>`;
 		default: return `<div class="f">${lab}<div class="with-ins"><input type="text" data-key="${k}" value="${esc(v)}" spellcheck="false">${this.insertBtn(p)}</div></div>`;
 		}
 	}
+
+	themeText() { const t = this.app.toolkit().themes, k = this.app.model.design.theme; return (t.find((x) => x.key === k) || t[0]).c.text; }
 
 	/* small button that puts an icon into a text */
 	insertBtn(p) {

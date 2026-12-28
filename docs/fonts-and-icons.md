@@ -9,7 +9,7 @@ Studio has an **Icons** and a **Fonts** panel. On a phone they are in the bar at
 ## Import a React icon
 
 1. Open **Icons → React icons**.
-2. Type the name from [react-icons](https://react-icons.github.io/react-icons/), for example `LuHouse`. Or paste a whole import line: `import { LuHouse, FaGear } from "react-icons/lu"`. A plain word like `pump` works too.
+2. Type the name from [react-icons](https://react-icons.github.io/react-icons/), for example `LuHouse`. Or paste a whole import line: `import { LuHouse, FaGear } from "react-icons/lu"`. A plain word like `pump` works too. In the line that the React Icons page shows, `import { IconName } from "react-icons/bi"`, `IconName` stands for the icon's own name: use the name written under the icon, for example `BiAnchor`.
 3. Press **Find** and tap the icon. It is on the screen now. If a widget with an icon setting is selected (tile, app bar, settings row...), that widget gets the icon.
 
 The icon is also in **Yours** now. In any text write its name between colons: `:house: Home`.

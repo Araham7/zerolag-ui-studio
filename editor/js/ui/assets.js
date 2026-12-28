@@ -155,7 +155,7 @@ export class IconsPanel {
 
 	react() {
 		this.main.innerHTML = `<form class="ip-search"><input class="search" type="search" value="${esc(this.word)}" placeholder="LuHouse, FaGear, or a word" aria-label="React icon name or a word" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn primary">Find</button></form>
-			<p class="hint">Type a name from <a href="https://react-icons.github.io/react-icons/" target="_blank" rel="noopener">React Icons</a>, paste its import line, or just a word like "pump". Then tap the icon.</p>
+			<p class="hint">Type a name from <a href="https://react-icons.github.io/react-icons/" target="_blank" rel="noopener">React Icons</a>, for example <b>BiAnchor</b> (the name under the icon there), or just a word like "pump". Then tap the icon.</p>
 			<div class="chips">${['LuHouse', 'FaGear', 'MdWifi', 'TbRobot', 'pump', 'battery'].map((x) => `<button type="button">${x}</button>`).join('')}</div>
 			<div class="as-list" id="react-out"></div>
 			<p class="hint">The icons come from <a href="https://iconify.design" target="_blank" rel="noopener">Iconify</a>; only your word is sent. Each pack has its own license, and the export names it.</p>`;
@@ -168,8 +168,10 @@ export class IconsPanel {
 	async search() {
 		const q = this.word, out = $('react-out');
 		if (!q || !out) return;
-		out.textContent = 'Looking…';
 		const names = reactIconsIn(q);
+		/* the sample line of the React Icons page: IconName stands for the icon's own name */
+		if (!names.length && /\bIconName\b|react-icons\//.test(q)) { this.found = null; out.innerHTML = '<p class="hint"><b>IconName</b> is only a placeholder. Type the name written under the icon you want, for example <b>BiAnchor</b>.</p>'; return; }
+		out.textContent = 'Looking…';
 		try { this.found = await findOnline(q, names); }
 		catch { this.found = null; out.textContent = 'No answer. Check the internet connection and try again, or add an SVG file under "Yours".'; return; }
 		this.results();

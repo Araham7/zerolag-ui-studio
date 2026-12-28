@@ -43,6 +43,7 @@ export class CanvasRenderer {
 			const props = {};
 			for (const p of def?.props || []) props[p.key] = p.default;
 			Object.assign(props, w.props);
+			P.c = props.text_color ? { ...t.c, text: props.text_color } : t.c;
 			ctx.save();
 			ctx.translate(Math.round(w.x), Math.round(w.y));
 			ctx.beginPath(); ctx.rect(-1, -1, w.w + 2, w.h + 2); ctx.clip();

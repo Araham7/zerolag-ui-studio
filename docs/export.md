@@ -70,7 +70,7 @@ If the picture is mirrored, set `lcd.mirror = 1`. If a GC9A01 or ST7796S module 
 
 A design with a round or other shaped display also gets the table of the rows the glass shows (`ui_visible_rows`), and every main program sets `disp.visible = UI_VISIBLE_ROWS;` before `zl_ui_init()`. For a rectangle it is `NULL`. See [display-shapes.md](display-shapes.md#option-b-the-shape-in-exported-code).
 
-The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`33873fd`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
+The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`838b8d8`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
 
 ## The three ways to save an export
 
@@ -103,7 +103,8 @@ On a phone the dialog shows the files under each other:
 | Own font for the app and own icons | 1 | 3 | same pixels |
 | Own icons as 1-bit pictures on lite (16x16, 8x8, big icon, tile, icon bar) | 1 | 1 | same pixels |
 | Own pictures in the zerolag-ui formats, one of them an animation | 1 | 1 | same pixels |
-| **Total** | **40** | **377 screens, 45.7 million pixels** | **0 pixels differ** |
+| Texts with their own colour (label, button, list, clock, 7-segment, tile) | 1 | 1 | same pixels |
+| **Total** | **41** | **378 screens, 45.7 million pixels** | **0 pixels differ** |
 
 - The exported files are built with `-Wall -Wextra -Werror`.
 - The pool the native build uses is exactly `UI_POOL_SIZE` from `ui_gen.h`, so the test also shows that Studio's pool size is enough.
@@ -121,11 +122,11 @@ The Export dialog shows how much flash and RAM the design needs, next to the boa
 
 | Design | Real flash | Estimate | | Real RAM | Estimate |
 |---|---|---|---|---|---|
-| All 76 widgets and the icons (Cortex-M4F) | 317,481 | 316,751 | -0.2% | 105,448 | 105,448 |
-| Studio's starter (Cortex-M4F) | 192,101 | 185,166 | -3.6% | 15,996 | 15,996 |
-| Hard texts and an icon (Cortex-M4F) | 252,389 | 246,315 | -2.4% | 15,972 | 15,972 |
+| All 76 widgets and the icons (Cortex-M4F) | 317,865 | 317,135 | -0.2% | 105,448 | 105,448 |
+| Studio's starter (Cortex-M4F) | 192,101 | 185,302 | -3.5% | 15,996 | 15,996 |
+| Hard texts and an icon (Cortex-M4F) | 252,453 | 246,466 | -2.4% | 15,972 | 15,972 |
 | A page in Hindi, 4 sizes (Cortex-M4F) | 653,448 | 652,817 | -0.1% | 44,376 | 44,381 |
-| Own font and icons (Cortex-M4F) | 303,661 | 307,166 | 1.2% | 24,312 | 24,312 |
+| Own font and icons (Cortex-M4F) | 303,725 | 307,477 | 1.2% | 24,312 | 24,312 |
 | All 52 lite widgets (128 KB chip) | 34,970 | 34,708 | -0.7% | 1,566 | 1,530 |
 | Lite hard texts (ATmega328P) | 6,208 | 6,205 | 0.0% | 281 | 285 |
 

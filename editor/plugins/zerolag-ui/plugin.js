@@ -145,6 +145,14 @@ const themes = [
 	P(19, 'mint', 'Mint', 0, [0xecfaf5, 0xffffff, 0xd3f2e7, 0x0ca678, 0xffffff, 0x0f2e25, 0x55806f, 0xb8e5d5, 0x0ca678, 0xe0a21b, 0xe03131, 0x0f2e25]),
 ];
 
+/* widgets with text: its own colour, '' = the theme's (zl_ui_set_text_color; the lit
+ * parts of a 7-segment display are its accent) */
+const TEXT_COLOR = 'label button checkbox radio badge chip card icon avatar progress_ring spinbox segmented textarea keyboard buttons list dropdown roller accordion tooltip tabview statusbar menu msgbox toast pie table calendar gauge scale clock segment_display compass marquee bignum alert appbar bottomnav settings_row tile shade pin swipe alarms log scope drive'.split(' ');
+for (const d of widgets) if (TEXT_COLOR.includes(d.type)) {
+	const at = d.props.findIndex((p) => p.key === 'size');
+	d.props.splice(at < 0 ? d.props.length : at + 1, 0, { key: 'text_color', label: d.type === 'icon' ? 'Colour' : d.type === 'segment_display' ? 'Digit colour' : 'Text colour', kind: 'color', default: '', optional: true });
+}
+
 /* these follow the theme's size class: on a bigger screen they start bigger */
 for (const d of widgets) if (['Readings and notices', 'App shell', 'Machine panels'].includes(d.group) && d.type !== 'scrollbar') d.scales = true;
 

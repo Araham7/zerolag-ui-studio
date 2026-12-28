@@ -73,6 +73,7 @@ static int pick(const char *v, const char *const *names, int n, int def)
 	return def;
 }
 
+#define NO_COLOR 0xFFFFFFFFu
 #define S(k, d) zs_s(w, k, d)
 #define I(k, d) zs_i(w, k, d)
 #define IS(t) (!strcmp(type, t))
@@ -374,6 +375,8 @@ void zs_full_build(const zs_scene *s)
 		zl_ui_obj *o = make(w, scr);
 		made[n_made++] = o;
 		if (!o) continue;
+		uint32_t tc = zs_c(w, "text_color", NO_COLOR);       /* the widget's own text colour, empty = the theme's */
+		if (tc != NO_COLOR) { if (!strcmp(w->type, "segment_display")) zl_ui_set_accent(o, tc); else zl_ui_set_text_color(o, tc); }
 		if (strcmp(w->type, "shade")) {          /* the shade always covers the whole screen */
 			zl_ui_set_pos(o, (zl_coord)w->x, (zl_coord)w->y);
 			zl_ui_set_size(o, (zl_coord)w->w, (zl_coord)w->h);

@@ -65,6 +65,12 @@ async function work(name, page, shot, phone) {
 	const box = page.locator('.cw-code input'); await box.fill('hsl(32 100% 50%)'); assert.equal(await color(), '#ff8800'); await page.locator('.cw-kinds button', { hasText: 'RGB565' }).click(); assert.equal(await box.inputValue(), '0xFC40');
 	await box.fill('gold'); assert.equal(await color(), '#ffd700'); await page.keyboard.press('Enter'); await wait(100); assert.equal(await page.locator('.cw').count(), 0);
 	await st(() => zlStudio.cmds.undo()); assert.equal(await color(), '#ff6347', 'one undo step for the whole choice');
+	/* a label's own text colour: the theme's until one is chosen, and back again */
+	await st(async () => { const a = zlStudio, { addWidgets } = await import('/editor/js/core/commands.js'); a.run(addWidgets(a.screen().id, [{ id: 'note', type: 'label', x: 20, y: 4, w: 90, h: 24, props: { text: 'Note' }, hidden: false, disabled: false }])); a.select(['note']); }); await wait(200);
+	const tc = () => st(() => zlStudio.model.design.screens.flatMap((s) => s.widgets).find((w) => w.id === 'note').props.text_color || ''), field = page.locator('.own-color .cc');
+	await field.scrollIntoViewIfNeeded(); await field.click(); await wait(100); await page.keyboard.press('Enter'); await wait(100); assert.equal(await tc(), '', 'opened and closed: still the colour of the theme');
+	await field.click(); await wait(100); await page.locator('.cw-code input').fill('tomato'); assert.equal(await tc(), '#ff6347'); await page.keyboard.press('Enter'); await wait(150); await shot('3b-text-colour');
+	await page.locator('[data-theme-color]').click(); await wait(100); assert.equal(await tc(), ''); await st(() => { zlStudio.cmds.undo(); }); assert.equal(await tc(), '#ff6347');
 	/* Icon Maker: draw in colour, close asks in Studio's own box */
 	await st(() => zlStudio.images.drawIcon()); await wait(500);
 	const ink = () => st(() => { const m = zlStudio.images.editor.frame; let n = 0; for (let i = 3; i < m.d.length; i += 4) n += m.d[i] > 0; return n; });

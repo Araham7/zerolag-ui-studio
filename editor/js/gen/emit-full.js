@@ -469,6 +469,8 @@ export function emitFull(ir) {
 			out.push(`\t/* ${w.id}: ${w.name} */`);
 			out.push('\t{');
 			for (const l of body) out.push('\t\t' + l);
+			const tc = cColor(w.p.text_color, null);   /* '' = the theme's */
+			if (tc !== null) out.push(`\t\t${w.type === 'segment_display' ? 'zl_ui_set_accent' : 'zl_ui_set_text_color'}(o, ${hex6(tc)});`);
 			out.push(`\t\t${w.type === 'shade' ? 'ui_flags(o' : `ui_place(o, ${w.x}, ${w.y}, ${w.w}, ${w.h}`}, ${(w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)});`);
 			if (FULL_EVENTS.has(w.type)) out.push(`\t\tzl_ui_set_cb(o, cb_${w.id}, NULL);`);
 			out.push(`\t\tui_${w.id} = o;`);

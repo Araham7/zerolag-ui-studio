@@ -128,6 +128,14 @@ Every colour in Studio opens the same colour wheel.
 - **Code box:** type or paste any HTML / CSS colour: `#f80`, `#ff8800`, `#ff8800cc`, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, a name like `tomato`, or C code like `0xFC40` (RGB565) and `0xFF8800`. The buttons below show the colour in another notation, **Copy** takes it.
 - **All 148 HTML colour names** opens the list; the first letters in the code box search it. The colours you used last stay in the row above.
 
+### Text colour
+
+Every widget with text has **Text colour** in Properties: label, button, checkbox, list, menu, table, calendar, clock, app bar, machine panels... (**Colour** for an icon, **Digit colour** for a 7-segment display). It starts with *Theme*: the text follows the design's theme. Pick a colour and it stays with this widget in every theme; the × beside it goes back to the theme. The code gets one line, `zl_ui_set_text_color(o, 0xff6347);`. Small gray texts and warnings keep the theme's colours. Your program can change it at any time: `zl_ui_set_text_color(ui_title, 0x22c55e);`. If your program switches the theme while it runs, set the colour again after that. A one-colour OLED (Uno, Nano, Mega) has no text colour.
+
+<img src="screens/text-colour.png" width="720" alt="Texts in their own colours, and the Text colour setting">
+
+### In the wheel
+
 The widget changes while you turn; **Done** makes one undo step, **Cancel** puts the old colour back.
 
 ## How the code is split

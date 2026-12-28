@@ -86,7 +86,7 @@ export function designTexts(d, tk) {
 	const add = (t, where) => { if (typeof t === 'string' && /\p{L}/u.test(t.replace(/:[a-z0-9_]+:/g, '').replace(RE, '')) && !out.has(t)) out.set(t, where); };
 	for (const s of d.screens) for (const o of [s, ...s.widgets]) {
 		const def = o !== s && tk.widgets.find((x) => x.type === o.type);
-		for (const q of (def && def.props) || []) if ((q.kind === 'text' || q.kind === 'lines') && !['qrcode', 'barcode'].includes(o.type) && !['data', 'merge', 'cell_colors', 'widths', 'marks', 'map'].includes(q.key)) add(o.props[q.key] ?? q.default, o.id);
+		for (const q of (def && def.props) || []) if ((q.kind === 'text' || q.kind === 'lines') && !['qrcode', 'barcode'].includes(o.type) && !['data', 'merge', 'cell_colors', 'widths', 'marks', 'map', 'file'].includes(q.key)) add(o.props[q.key] ?? q.default, o.id);
 		for (const a of o.actions || []) if (a.do === 'text') add(a.value, o.id);
 	}
 	return [...out].map(([text, where]) => ({ text, where }));

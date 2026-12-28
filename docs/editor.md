@@ -174,7 +174,7 @@ Select several widgets: **Arrange in a grid** puts them into equal cells, row by
 
 ![Turned pictures, text on a circle, dashed lines, charts, table, calendar](screens/more-widgets.png)
 
-- **Image**: turn, zoom, or as big as the widget; two fingers can zoom and turn it in the app. **Picture button**: other pictures while it is pressed or on.
+- **Image**: turn, zoom, or as big as the widget; two fingers can zoom and turn it in the app. **File on the board** reads a PNG, JPG, BMP or GIF from the SD card when the app runs; the picture you chose is shown in Studio, and when there is no such file. **Picture button**: other pictures while it is pressed or on.
 - **Text on a circle**: at any place, also Hindi and other scripts.
 - **Line**: five shapes, and dashes.
 - **Chart**: line, curve, area, bars, stacked bars, dots; write your own values, one line for each series.

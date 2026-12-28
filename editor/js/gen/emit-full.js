@@ -206,6 +206,10 @@ function widget(w, use, ir) {
 	}
 	case 'image': {
 		const turn = () => {
+			if (S('file', '')) {
+				add(`{ static zl_ui_image_dsc f;   ${ccom('PNG, JPG, BMP or GIF from the SD card; the picture above stays when it can not be read')}`);
+				add(`  if (f.data || zl_ui_pic_load(${rawc(S('file', ''))}, ZL_UI_PIC_AUTO, &f)) zl_ui_image_set_src(o, &f); }`);
+			}
 			if (I('pinch', 0)) add(`zl_ui_image_set_pinch(o, true);   ${ccom('your touch driver calls zl_ui_touch() with two fingers')}`);
 			if (I('angle', 0)) add(`zl_ui_image_set_angle(o, ${I('angle', 0) * 10});   ${ccom('tenths of a degree; zl_ui_anim() can turn it')}`);
 			if (I('fit', 0) || I('zoom', 100) !== 100) add(`zl_ui_image_set_zoom(o, ${I('fit', 0) ? 0 : Math.trunc(I('zoom', 100) * 256 / 100)});   ${ccom(I('fit', 0) ? 'as big as the widget' : '256 = 100 %')}`);

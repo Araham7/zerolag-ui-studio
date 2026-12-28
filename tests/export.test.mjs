@@ -42,7 +42,7 @@ function lib(name, srcs, inc) {
 	return a;
 }
 const ls = (d, re) => execFileSync('sh', ['-c', `ls ${d}`]).toString().trim().split('\n').filter((f) => re.test(f)).map((f) => join(d, f));
-const fullSrc = [...ls(join(ZL, 'src'), /^zl_ui_(core|draw|mem|shape|text|theme|thai|thai_words|unidata)\.c$|^w_.*\.c$/), ...ls(join(ZL, 'src/fonts'), /\.c$/), join(ZL, 'ports/sim/zl_ui_sim.c')];
+const fullSrc = [...ls(join(ZL, 'src'), /^zl_ui_(core|draw|mem|pic|shape|text|theme|thai|thai_words|time|ttf|unidata)\.c$|^w_.*\.c$/), ...ls(join(ZL, 'src/fonts'), /\.c$/), join(ZL, 'ports/sim/zl_ui_sim.c')];
 const liteSrc = [...ls(join(ZL, 'lite/src'), /\.c$/), join(ZL, 'lite/sim/zll_sim.c')];
 const fullInc = ['-I' + join(ZL, 'src'), '-I' + join(ZL, 'ports/sim')];
 const liteInc = ['-I' + join(ZL, 'lite/src'), '-I' + join(ZL, 'lite/sim')];

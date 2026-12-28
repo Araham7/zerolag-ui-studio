@@ -756,6 +756,18 @@ export const drawers = {
 		for (let i = 1; i < 5; i++) P.line(4, (h * i) / 5, w - 4, (h * i) / 5, P.c.border);
 		lines(p.traces).filter(Boolean).slice(0, 4).forEach((s, i) => { const col = [P.c.primary, P.c.success, P.c.warning, P.c.danger][i]; P.poly(wave(40, 1 + i * 0.4).map((v, k) => [6 + (k * (w - 12)) / 39, h * (0.95 - v * 0.8)]), col, 2); P.text(plain(s), 8 + i * 50, 10, { size: 'small', color: col }); });
 	},
+	qrcode(P, w, h, p) {
+		const s = Math.min(w, h) / 33, x0 = (w - 25 * s) / 2, y0 = (h - 25 * s) / 2, B = (x, y, n, c) => P.rr(x0 + x * s, y0 + y * s, n * s, n * s, 0, c);
+		P.rr(0, 0, w, h, 0, '#ffffff');
+		for (const [x, y] of [[0, 0], [18, 0], [0, 18]]) { B(x, y, 7, '#000000'); B(x + 1, y + 1, 5, '#ffffff'); B(x + 2, y + 2, 3, '#000000'); }
+		let r = [...String(p.text)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+		for (let y = 0; y < 25; y++) for (let x = 0; x < 25; x++) { r = (r * 1103515245 + 12345) >>> 0; if ((x < 8 && (y < 8 || y > 16)) || (x > 16 && y < 8)) continue; if (r >>> 16 & 1) B(x, y, 1, '#000000'); }
+	},
+	barcode(P, w, h, p) {
+		P.rr(0, 0, w, h, 0, '#ffffff');
+		let r = 7; for (let x = 10; x < w - 10; x += 2) { r = (r * 1103515245 + 12345) >>> 0; if (r >>> 16 & 1) P.rr(x, 4, 2, h - (p.show_text === false ? 8 : 22), 0, '#000000'); }
+		if (p.show_text !== false) P.text(p.text, w / 2, h - 9, { align: 'center', size: 'small', color: '#000000' });
+	},
 	drive(P, w, h, p) {
 		P.box(0.5, 0.5, w - 1, h - 1, P.c.surface, P.c.border);
 		P.text(plain(p.name), 10, 16); P.text('No data', w - 10, 16, { align: 'right', color: P.c.muted });

@@ -1,6 +1,6 @@
 // © 2026 Araham Abeddin. Licensed under the Apache License 2.0.
 // Checks EXPORTED code against the preview. For example designs that use every
-// widget (full: all 76 widgets in all 20 themes; lite: all 51 widgets in the 3
+// widget (full: all 78 widgets in all 20 themes; lite: all 51 widgets in the 3
 // OLED colors, 128x64 and 128x32), Studio's generator writes ui_gen.c /
 // ui_gen.h / ui_user.c, the PC's C compiler builds them with zerolag-ui's own
 // simulator ports, and every screen must have the same pixels as the
@@ -18,6 +18,7 @@ import { createHeadless, loadRenderer } from '../editor/js/api/headless.js';
 import { generate } from '../editor/js/gen/generate.js';
 import { examples } from './export/examples.mjs';
 import { fontPlan } from '../editor/js/core/text.js';
+import { Player } from '../editor/js/render/player.js';
 import { visibleRows } from '../editor/js/core/shape.js';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -120,6 +121,28 @@ for (const ex of examples(studio.reg)) {
 	r = buildExport('events-lite', g, 'lite', false);
 	const ll = execFileSync(join(r.d, 'harness_ev'), []).toString().trim();
 	assert.equal(ll, 'events ok', 'lite events: ' + ll);
+	/* events without code: the exported code and the Play mode do the same */
+	const act = mk('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'dark',
+		[{ ...W('plus', 'button', 20, 40, 100, 40, { text: '+5' }), actions: [{ when: 'click', do: 'add', to: 'sp', value: 5 }] }, W('sp', 'slider', 20, 100, 200, 24, { value: 10 }),
+			{ ...W('sw', 'switch', 170, 150, 52, 28, { checked: false }), actions: [{ when: 'change', do: 'toggle', to: 'note' }] }, W('note', 'label', 20, 150, 120, 24, { text: 'Note', size: 'title' }), { ...W('led', 'led', 180, 200, 24, 24), actions: [{ when: 'double', do: 'theme', to: 'light' }] },
+			{ ...W('off', 'label', 20, 190, 90, 24, { text: 'All off' }), actions: [{ when: 'click', do: 'set', to: 'sw', value: 0 }] }],
+		[{ ...W('back', 'button', 10, 10, 100, 40, { text: 'Back' }), actions: [{ when: 'click', do: 'back', anim: 'move_right', ms: 200 }] }]);
+	act.screens[0].actions = [{ when: 'swipe_left', do: 'screen', to: 'more', anim: 'move_left', ms: 200 }];
+	act.screens[1].id = 'more';
+	act.screens.unshift({ id: 'splash', name: 'Splash', widgets: [W('logo', 'label', 60, 100, 100, 30, { text: 'Logo' })], actions: [{ when: 'open', after: 800, do: 'screen', to: 'main', anim: 'fade', ms: 200 }] });
+	const af = generate(act, studio.reg).files;
+	af['ui_user.c'] = readFileSync(join(root, 'tests/export/events_actions.c'), 'utf8');
+	r = buildExport('events-actions', af, 'full', false);
+	const al = execFileSync(join(r.d, 'harness_ev'), [join(r.d, 'end.raw')]).toString().trim();
+	assert.equal(al, 'events ok', 'actions: ' + al);
+	const p = new Player(await render.fresh(0), act, studio.reg.toolkits.get('zerolag-ui')); let t = 0;
+	const tick = (ms) => { for (let i = 0; i < ms; i += 10) p.tick(t += 10); }, tap = (x, y) => { p.pointer(x, y, true); tick(60); p.pointer(x, y, false); tick(40); };
+	p.start(); tick(1100); assert.equal(p.screen.id, 'main'); tap(70, 60); tap(70, 60); tap(190, 164); tap(40, 200);
+	p.pointer(200, 280, true); for (let k = 1; k <= 8; k++) { tick(10); p.pointer(200 - 15 * k, 280, true); } p.pointer(80, 284, false); tick(420); assert.equal(p.screen.id, 'more');
+	tap(60, 30); tick(1900); tap(192, 212); tap(192, 212); tick(1500); assert.equal(p.value('sp'), 20);
+	const A = p.pixels(), B = new Uint32Array(new Uint8Array(readFileSync(join(r.d, 'end.raw'))).buffer);
+	for (let i = 0; i < B.length; i++) if (B[i] !== (A[4 * i] << 16 | A[4 * i + 1] << 8 | A[4 * i + 2])) assert.fail('play and board differ at pixel ' + i);
+	console.log('ok events without code: splash, swipe, back, add, set, toggle; the board and the Play mode end with the same pixels');
 	/* names the generated code needs itself are refused with a clear message */
 	full.screens[0].widgets[0].id = 'go';
 	assert.throws(() => generate(full, studio.reg), /Widget id "go" gives the C name ui_go/);

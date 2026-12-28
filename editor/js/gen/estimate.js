@@ -44,12 +44,15 @@ export function estimate(ir) {
 	/* full: the object pool holds the widgets of the screen that is shown */
 	let pool = 0;
 	if (ir.edition === 'full') {
-		let most = 0;
+		const acts = ir.screens.flatMap((s) => [...s.actions, ...s.widgets.flatMap((w) => w.actions)]);
+		const two = acts.some((a) => (a.do === 'screen' || a.do === 'back') && (a.anim || 'none') !== 'none');   /* both screens are there while they move */
+		let most = 0, second = 0;
 		for (const s of ir.screens) {
 			let p = S.poolBase;
 			for (const w of s.widgets) if (w.known) p += S.pool[w.type] ?? S.poolUnknown;
-			most = Math.max(most, p);
+			if (p > most) { second = most; most = p; } else second = Math.max(second, p);
 		}
+		if (two) most += second;
 		pool = Math.ceil(most * 1.25 / 1024) * 1024;   /* 25% room for text you set later */
 		pool = Math.max(pool, 8192);
 		/* the measuring program's own pool and line buffer out, this design's in */

@@ -1,5 +1,5 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* zerolag-ui toolkit plugin: the 76 widgets of zerolag-ui (names, groups,
+/* zerolag-ui toolkit plugin: the 78 widgets of zerolag-ui (names, groups,
  * create functions and main settings taken from zerolag-ui's docs/widgets.md)
  * and its 20 ready themes (colors from zerolag-ui's theme presets). */
 
@@ -20,7 +20,7 @@ const RANGE = (v = 50, lo = 0, hi = 100) => [N('min', 'Min', lo), N('max', 'Max'
 const W = (type, name, group, c, w, h, props = [], extra = {}) => ({ type, name, group, c, w, h, props, ...extra });
 
 const widgets = [
-	/* 1. Basic (15) */
+	/* 1. Basic (17; zerolag-ui lists the two codes as their own group) */
 	W('container', 'Container', 'Basic', 'zl_ui_obj_create', 120, 80, [S('layout', 'Layout', 'none', ['none', 'row', 'column'])]),
 	W('label', 'Label', 'Basic', 'zl_ui_label_create', 100, 24, [T('text', 'Text', 'Label'), S('align', 'Align', 'left', ['left', 'center', 'right']), S('size', 'Font', 'normal', ['small', 'normal', 'large', 'title', 'huge']), S('mode', 'Long text', 'wrap', ['wrap', 'clip', 'dots', 'scroll']), F()]),
 	W('button', 'Button', 'Basic', 'zl_ui_button_create', 100, 40, [T('text', 'Text', 'Button'), S('kind', 'Kind', 'filled', ['filled', 'outline', 'text', 'danger', 'round'])]),
@@ -34,6 +34,8 @@ const widgets = [
 	W('card', 'Card', 'Basic', 'zl_ui_card_create', 160, 100, [T('title', 'Title', 'Card')]),
 	W('image', 'Image', 'Basic', 'zl_ui_image_create', 64, 64, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }]),
 	W('icon', 'Icon', 'Basic', 'zl_ui_icon_create', 28, 28, [I('symbol', 'Icon', 'home')]),
+	W('qrcode', 'QR code', 'Basic', 'zl_ui_qrcode_create', 120, 120, [T('text', 'Text or link', 'https://araham7.github.io/zerolag-ui/'), S('level', 'May be damaged (low 7 %, high 30 %)', 'medium', ['low', 'medium', 'quarter', 'high'])]),
+	W('barcode', 'Barcode', 'Basic', 'zl_ui_barcode_create', 230, 80, [S('kind', 'Kind', 'code128', ['code128', 'ean13', 'ean8', 'code39']), T('text', 'Text or number', 'Zerolag-42'), B('show_text', 'Show the text', true)]),
 	W('avatar', 'Avatar', 'Basic', 'zl_ui_avatar_create', 40, 40, [T('text', 'Initials', 'AA'), C('color', 'Color', '#7c3aed')]),
 	W('line', 'Line', 'Basic', 'zl_ui_line_create', 120, 40, [N('width', 'Line width', 2, 1, 16)]),
 

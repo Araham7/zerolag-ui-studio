@@ -24,6 +24,8 @@ const P = {
 	fliph: '<path d="M12 3v18M9 7v10H3zM15 7v10h6z"/>',
 	flipv: '<path d="M3 12h18M7 9h10V3zM7 15h10v6z"/>',
 	shape: '<circle cx="12" cy="12" r="8"/><path d="M3 3h18v18H3z" stroke-dasharray="2 2.5"/>',
+	play: '<path d="M7 4.5v15l12-7.5z"/>',
+	stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
 	multi: '<rect x="3" y="7" width="10" height="10" rx="1.5"/><rect x="11" y="3" width="10" height="10" rx="1.5"/><path d="m14 8 2 2 3-3.5"/>',
 	ring: '<circle cx="12" cy="12" r="8" stroke-dasharray="1.5 3"/><circle cx="12" cy="4" r="1.6"/><circle cx="19" cy="15" r="1.6"/><circle cx="5" cy="15" r="1.6"/>',
 	point: '<path d="M4 18 9 6l7 4 4 9z"/><circle cx="9" cy="6" r="1.8"/><circle cx="16" cy="10" r="1.8"/>',

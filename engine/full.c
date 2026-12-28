@@ -1,11 +1,12 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* full.c: builds a design with the 76 widgets of zerolag-ui (full edition).
+/* full.c: builds a design with the 78 widgets of zerolag-ui (full edition).
  * Every widget is made with the same zerolag-ui call that Studio's code
  * generator writes, then placed at the design's x, y, w, h. Widgets that need
  * data from your app (charts, canvas, image, heatmap) get fixed sample data,
  * so the preview is not empty. */
 #include "zs.h"
 #include "zl_ui.h"
+#include "zl_ui_int.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -358,14 +359,44 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		zl_ui_drive_set_timeout(o, (uint32_t)I("timeout", 1000));
 	}
 	else if (IS("canvas")) o = zl_ui_canvas_create(scr, 160, 120, canvas_px);
+	else if (IS("qrcode")) {
+		static const char *const L[] = { "low", "medium", "quarter", "high" };
+		o = zl_ui_qrcode_create(scr, S("text", ""));
+		zl_ui_qrcode_set_level(o, (uint8_t)pick(S("level", "medium"), L, 4, 1));
+	} else if (IS("barcode")) {
+		static const char *const K[] = { "code128", "ean13", "ean8", "code39" };
+		o = zl_ui_barcode_create(scr, (uint8_t)pick(S("kind", "code128"), K, 4, 0), S("text", ""));
+		if (!I("show_text", 1)) zl_ui_barcode_show_text(o, false);
+	}
 	return o;
 }
 
-void zs_full_build(const zs_scene *s)
+static const zs_scene *shown;
+
+zl_ui_obj *zs_full_obj(int i) { return i >= 0 && i < n_made ? made[i] : NULL; }
+static int one_of(const char *t, const char *list)          /* list: " a b c " */
 {
-	make_samples();
-	n_made = 0;
-	zs_fonts(s);
+	size_t n = strlen(t);
+	for (const char *p = list; (p = strstr(p, t)); p += n) if (p[-1] == ' ' && p[n] == ' ') return 1;
+	return 0;
+}
+int zs_full_kind(int i)
+{
+	if (!zs_full_obj(i) || !shown || i >= shown->n) return 0;
+	const char *t = shown->wd[i].type;
+	if (zl_ui_is_value(made[i])) return 1;
+	if (one_of(t, " checkbox radio switch tile settings_row ")) return 2;
+	if (one_of(t, " segmented dropdown roller tabview ")) return 3;
+	return !strcmp(t, "led") ? 4 : 0;
+}
+int zs_full_get(int i)
+{
+	int k = zs_full_kind(i);
+	return k == 1 ? (int)zl_ui_get_value(made[i]) : k == 2 ? zl_ui_is_checked(made[i]) : k == 3 ? zl_ui_get_selected(made[i]) : 0;
+}
+
+void zs_full_theme(const zs_scene *s)
+{
 	zl_ui_use_theme((uint8_t)(s->theme >= 0 && s->theme < ZL_UI_THEME_COUNT ? s->theme : ZL_UI_THEME_DARK));
 	if (strchr(s->colors, '#')) {                                /* own colours in the theme */
 		zl_ui_theme t = *zl_ui_theme_get();
@@ -378,7 +409,24 @@ void zs_full_build(const zs_scene *s)
 		zl_ui_set_theme(&t);
 	}
 	zs_app_font(s);
-	zl_ui_obj *scr = zl_ui_screen();
+}
+
+void zs_full_look(const zs_scene *s)
+{
+	make_samples();
+	zs_fonts(s);
+	zs_full_theme(s);
+}
+
+void zs_full_build(const zs_scene *s)
+{
+	zs_full_look(s);
+	zs_full_widgets(s, zl_ui_screen());
+}
+
+void zs_full_widgets(const zs_scene *s, zl_ui_obj *scr)
+{
+	n_made = 0; shown = s;
 	zl_ui_set_pad(scr, 0, 0);
 	zl_ui_set_flag(scr, ZL_UI_SCROLLABLE, false);
 	for (int i = 0; i < s->n; i++) {

@@ -56,6 +56,7 @@ export class CanvasView {
 		this.bar.innerHTML = `
 			<div class="screens" id="screen-tabs" role="tablist" aria-label="Screens"></div>
 			<button class="mini" id="add-screen" title="Add screen">${icon('plus')}</button>
+			<button class="mini go" id="tg-play" title="Play: use the design as a running app (P)">${icon('play')} Play</button>
 			<span class="sep"></span>
 			<button class="mini" id="zoom-out" title="Zoom out (Ctrl -)">${icon('minus')}</button>
 			<span class="zoomv" id="zoomv">100%</span>
@@ -66,6 +67,7 @@ export class CanvasView {
 			<button class="mini" id="tg-snap" title="Snap to grid (S). Hold Alt while dragging for free move.">${icon('snap')}</button>
 			<button class="mini" id="tg-multi" title="Select several: each tap adds or removes a widget (like Shift + click)">${icon('multi')}</button>
 			<span class="info" id="stage-info"></span>`;
+		$('tg-play').onclick = () => this.app.play.start();
 		$('zoom-in').onclick = () => this.setZoom(this.zoom * 1.25);
 		$('zoom-out').onclick = () => this.setZoom(this.zoom / 1.25);
 		$('zoom-fit').onclick = () => { this.fit = true; this.render(); };
@@ -132,6 +134,7 @@ export class CanvasView {
 		const cw = Math.max(1, Math.round(W * k)), ch = Math.max(1, Math.round(H * k));
 		if (this.cv.width !== cw || this.cv.height !== ch) { this.cv.width = cw; this.cv.height = ch; }
 		this.ctx.setTransform(k, 0, 0, k, 0, 0);
+		if (this.app.play?.on) return this.app.play.draw();
 		this.app.renderer.draw(this.ctx, d, this.s);
 		this.drawGrid();
 		this.drawMask();

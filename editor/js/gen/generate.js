@@ -16,7 +16,7 @@ export const EMITTERS = { 'zerolag-ui': emitFull, 'zerolag-ui-lite': emitLite };
 /* Names the generated code uses itself (ui_init, ui_show_..., ui_val_...). A
  * widget or screen id that would give the same C name is refused with a
  * message that says what to rename. */
-const RESERVED = new Set(['init', 'show', 'go', 'current', 'user_init', 'on_screen', 'place', 'forget', 'cur', 'next', 'go_timer', 'go_cb', 'flags']);
+const RESERVED = new Set(['init', 'show', 'go', 'current', 'user_init', 'on_screen', 'place', 'forget', 'cur', 'next', 'go_timer', 'go_cb', 'flags', 'go_anim', 'previous_screen', 'go_how', 'go_ms', 'go_hist', 'go_nhist', 'fill_screen', 'after_open', 'change_theme', 'theme_now']);
 const RESERVED_START = ['show_', 'on_', 'val_', 'lo_', 'hi_', 'scr_', 'text_', 'data_', 'sample_', 'font_', 'icons_'];
 export function nameProblems(design) {
 	const err = [], up = new Map();

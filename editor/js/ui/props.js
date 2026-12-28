@@ -11,6 +11,7 @@ import { isCName } from '../core/model.js';
 import { UNITS, GRID_DEFAULTS, clampSpacing, convertSpacing, dpiOf, gridStep } from '../core/grid.js';
 import { outlineOf, place, isRect, withDefaults, simplifyClosed, toFraction, shapeCenter, arrangeOnCircle } from '../core/shape.js';
 import { fontsForm, bindFonts, pickIcon, iconPicture } from './fonts.js';
+import { actionsForm, bindActions } from './actions.js';
 import { svgToPoints } from './svg-import.js';
 
 /* spacing in pixels before the 1 px floor */
@@ -81,14 +82,14 @@ export class Props {
 			const parts = def.props.filter((p) => p.part), own = parts.filter((p) => val(p)).length;
 			if (parts.length) html += `<details class="parts" data-fold="parts"${fold.parts ? ' open' : ''}><summary>Colours${own ? ` <small>${own} of your own</small>` : ''}</summary>${parts.map((p) => this.field(p, val(p))).join('')}${own ? '<div class="row-btns"><button class="btn" type="button" data-parts-back>All back to the theme</button></div>' : ''}</details>`;
 		}
+		if (def) html += actionsForm(app, app.screen(), w);
 		html += '<h3>State</h3>';
 		html += `<div class="f"><span>Hidden</span><input type="checkbox" data-key="hidden"${w.hidden ? ' checked' : ''}></div>`;
 		html += `<div class="f"><span>Disabled</span><input type="checkbox" data-key="disabled"${w.disabled ? ' checked' : ''}></div>`;
 		html += `<div class="row-btns">
 			<button class="btn" data-act="dup">${icon('copy')} Duplicate</button>
 			<button class="btn" data-act="front">${icon('front')} To front</button>
-			<button class="btn danger" data-act="del">${icon('trash')} Delete</button></div>
-			<p class="hint">Variables and events (no-code actions) come in a later step.</p>`;
+			<button class="btn danger" data-act="del">${icon('trash')} Delete</button></div>`;
 		this.el.innerHTML = html;
 
 		const commit = (key, before, after, label) => {
@@ -163,6 +164,7 @@ export class Props {
 			};
 			f.onkeydown = (e) => { if (e.key === 'Enter' && f.tagName !== 'TEXTAREA') f.blur(); };
 		}
+		bindActions(app, this.el, app.screen(), w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Events')));
 		this.bindFolds();
 		const back = this.el.querySelector('[data-parts-back]');
 		if (back) back.onclick = () => { const b = {}, a = {}; for (const p of def.props) if (p.part && w.props[p.key]) { b['props.' + p.key] = w.props[p.key]; a['props.' + p.key] = ''; } app.run(updateWidgets(sid, [{ id: w.id, before: b, after: a }], 'Colours of the theme')); };
@@ -353,6 +355,7 @@ export class Props {
 			<div class="f"><span>Name</span><input type="text" data-s="name" value="${esc(s.name)}"></div>
 			<div class="f"><span>C name</span><input type="text" data-s="id" value="${esc(s.id)}" spellcheck="false"></div>
 			<div class="err" id="sid-err" hidden></div>
+			${actionsForm(app, s, null)}
 			<h3>Design</h3>
 			<div class="f"><span>Board</span><select data-d="board">${boards.map((b) => `<option value="${b.id}"${b.id === d.board ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
 			<div class="f"><span>Toolkit</span><input type="text" value="${esc(tk.name)} (${tk.widgets.length} widgets)" readonly></div>
@@ -367,6 +370,7 @@ export class Props {
 			${fontsForm(app)}
 			${this.gridForm()}
 			<p class="hint">Select a widget on the screen to edit it.</p>`;
+		bindActions(app, this.el, s, null, (before, after) => app.run(updateScreen(s.id, before, after, 'Events')));
 		this.bindTheme();
 		this.bindGrid();
 		this.bindShape();

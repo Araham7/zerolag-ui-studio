@@ -861,3 +861,9 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 .parts { margin: 12px 0 6px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; } .parts[open] { padding-bottom: 10px; }
 .parts > summary { display: flex; align-items: center; gap: 8px; margin: 0 -10px; padding: 10px; font-size: 13px; font-weight: 600; cursor: pointer; } .parts > summary::before { content: ""; width: 6px; height: 6px; margin: 0 3px 0 2px; border: solid var(--muted); border-width: 0 1.8px 1.8px 0; transform: rotate(-45deg); } .parts[open] > summary::before { transform: rotate(45deg); }
 .parts > summary small { font-weight: 400; color: var(--accent); }
+.act { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 6px; } .act .hint { margin: 0; } .hint.bad { color: var(--danger, #d33); }
+.act-row { display: flex; align-items: center; gap: 8px; } .act-row > span { flex: 0 0 74px; font-size: 13px; color: var(--muted); } .act-row > select, .act-row > input, .act-row > .unit-in, .act-row > .zc { flex: 1 1 0; min-width: 0; }
+.mini.go { flex: none; width: auto; padding: 0 10px 0 7px; gap: 4px; display: inline-flex; align-items: center; font-weight: 600; color: var(--accent); }
+.play-layer { position: absolute; inset: 0; touch-action: none; cursor: pointer; } body.playing #overlay, body.playing #shape-mask .out, body.playing #out-bar, body.playing #stage-bar { display: none; }
+.play-bar { display: flex; align-items: center; gap: 12px; padding: 6px 12px; min-height: 44px; background: var(--accent); color: #fff; } .play-bar[hidden] { display: none; } .play-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.play-bar .btn { color: var(--text); flex: none; }

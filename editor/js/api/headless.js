@@ -59,7 +59,9 @@ export async function loadRenderer(base = new URL('../../wasm/', import.meta.url
 		return (got[level] = instance.exports);
 	};
 	await load(0);
-	return async (scene, design, plan) => engineDraw(await load(plan?.level || 0), scene, design, plan);
+	const render = async (scene, design, plan) => engineDraw(await load(plan?.level || 0), scene, design, plan);
+	render.fresh = async (level) => { got[level] = null; const x = await load(level); got[level] = null; return x; };   /* one of its own, for playSteps */
+	return render;
 }
 
 /* A core for the Command API (editor/js/api/commands.js) in Node. */
@@ -70,6 +72,7 @@ export async function createHeadlessStudio({ design, preview = true } = {}) {
 	core.load = (d) => { core.model.set(d); core.cmds.clear(); core.state.screen = d.screens[0].id; };
 	if (preview) {
 		core.render = await loadRenderer();
+		core.engine = core.render.fresh;
 		const { deflateSync } = await import('node:zlib');
 		core.deflate = async (b) => new Uint8Array(deflateSync(b));
 	}

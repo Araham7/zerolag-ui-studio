@@ -70,7 +70,7 @@ If the picture is mirrored, set `lcd.mirror = 1`. If a GC9A01 or ST7796S module 
 
 A design with a round or other shaped display also gets the table of the rows the glass shows (`ui_visible_rows`), and every main program sets `disp.visible = UI_VISIBLE_ROWS;` before `zl_ui_init()`. For a rectangle it is `NULL`. See [display-shapes.md](display-shapes.md#option-b-the-shape-in-exported-code).
 
-The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`dff127e`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
+The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`0f1d7e6`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
 
 ## The three ways to save an export
 
@@ -91,8 +91,8 @@ On a phone the dialog shows the files under each other:
 
 | What | Exports | Screens | Result |
 |---|---|---|---|
-| All 76 widgets in each of the 20 themes, RGB565 480 x 320 | 20 | 260 | same pixels |
-| All 76 widgets, XRGB8888 1024 x 600 | 1 | 5 | same pixels |
+| All 78 widgets in each of the 20 themes, RGB565 480 x 320 | 20 | 260 | same pixels |
+| All 78 widgets, XRGB8888 1024 x 600 | 1 | 5 | same pixels |
 | Hidden and disabled widgets | 1 | 1 | same pixels |
 | Hard texts (quotes, backslash, `*/`, UTF-8), changed settings, a widget type the toolkit does not have | 1 | 1 | same pixels |
 | Studio's starter (2 screens), the round watch, the AI-made fan controller | 3 | 6 | same pixels |
@@ -109,6 +109,7 @@ On a phone the dialog shows the files under each other:
 
 - The exported files are built with `-Wall -Wextra -Werror`.
 - The pool the native build uses is exactly `UI_POOL_SIZE` from `ui_gen.h`, so the test also shows that Studio's pool size is enough.
+- **Events without code:** a design with a splash screen, swipe, back, +5, a switch that hides a label and a theme change is exported and touched on the simulated board, in a pool of exactly `UI_POOL_SIZE`. Play mode gets the same touches; both must end with the same pixels.
 - **Events:** a test `ui_user.c` taps a button, drags a slider and taps a switch through zerolag-ui's normal input path, and presses keys for lite. It checks that the hooks run, that `ui_val_...` follows the widgets, that a screen change from a callback works, and that values are kept when a screen is built again.
 - **Shaped screens** (round watch, hexagon): the harness sets `UI_VISIBLE_ROWS` as a board does. Pixels inside the shape must be the same as the preview, and the rows the glass hides must never be sent (see [display-shapes.md](display-shapes.md#checked)).
 - On GitHub, the same test runs against the WebAssembly engine that CI builds from the submodule, before the site goes online.
@@ -123,7 +124,7 @@ The Export dialog shows how much flash and RAM the design needs, next to the boa
 
 | Design | Real flash | Estimate | | Real RAM | Estimate |
 |---|---|---|---|---|---|
-| All 76 widgets and the icons (Cortex-M4F) | 318,185 | 317,455 | -0.2% | 105,464 | 105,464 |
+| All 78 widgets and the icons (Cortex-M4F) | 318,185 | 317,455 | -0.2% | 105,464 | 105,464 |
 | Studio's starter (Cortex-M4F) | 192,357 | 185,605 | -3.5% | 16,012 | 16,012 |
 | Hard texts and an icon (Cortex-M4F) | 252,645 | 246,720 | -2.3% | 15,988 | 15,988 |
 | A page in Hindi, 4 sizes (Cortex-M4F) | 653,640 | 653,071 | -0.1% | 44,392 | 44,397 |

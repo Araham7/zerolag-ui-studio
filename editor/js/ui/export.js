@@ -10,7 +10,7 @@ import { LiveLink } from '../api/live.js';
 import { DRAW } from '../image/draw.js';
 import { deflate } from '../image/codecs.js';
 import { buildScene } from '../render/scene.js';
-import { engineDraw } from '../render/wasm.js';
+import { engineDraw, loadEngine, ENGINES } from '../render/wasm.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const kb = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 10240 ? Math.round(b / 1024) + ' KB' : (b / 1024).toFixed(1) + ' KB');
@@ -132,6 +132,7 @@ export function studioCore(app) {
 			if (plan.level > app.wasmRenderer.level) await app.wasmRenderer.grow(plan.level);
 			return engineDraw(app.wasmRenderer.x, scene, design, plan);
 		} : null,
+		engine: x ? (level) => loadEngine(new URL(`../../wasm/${ENGINES[level]}.wasm`, import.meta.url)) : null,
 		deflate,
 		scene: buildScene,
 		draw: DRAW,

@@ -9,7 +9,7 @@ import { SHAPE_DEFAULT, normalizeShape, shapeProblems } from './shape.js';
 import { FONTS_DEFAULT, ASSETS_DEFAULT, assetProblems } from './text.js';
 
 export const FORMAT = 'zerolag-ui-studio';
-export const VERSION = 6;
+export const VERSION = 7;
 export const STUDIO_VERSION = '0.1.0';
 
 const C_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
@@ -149,6 +149,9 @@ const migrations = {
 		d.version = 6;
 		return d;
 	},
+	/* 6 -> 7: widgets and screens can have actions (events without code, see
+	 * core/actions.js). Old designs have none. */
+	6(old) { return { ...JSON.parse(JSON.stringify(old)), version: 7 }; },
 };
 
 function versionOf(obj) {
@@ -165,6 +168,8 @@ export function migrate(obj) {
 	while (v < VERSION) { d = migrations[v](d); v = versionOf(d); }
 	return d;
 }
+
+const actionProblems = (l, who) => (l === undefined ? [] : !Array.isArray(l) || l.some((a) => !a || typeof a !== 'object' || typeof a.when !== 'string' || typeof a.do !== 'string') ? [`${who}: actions must be a list of { when, do, to }.`] : []);
 
 /* Returns a list of problems; empty list = the design is fine. */
 export function validate(d) {
@@ -183,6 +188,7 @@ export function validate(d) {
 		if (!isCName(s.id)) err.push('Screen id "' + s.id + '" is not a valid C name.');
 		if (ids.has(s.id)) err.push('Id "' + s.id + '" is used twice.');
 		ids.add(s.id);
+		err.push(...actionProblems(s.actions, `Screen "${s.id}"`));
 		if (!Array.isArray(s.widgets)) { err.push('Screen "' + s.id + '" has no widgets list.'); continue; }
 		for (const w of s.widgets) {
 			if (!isCName(w.id)) err.push('Widget id "' + w.id + '" is not a valid C name.');
@@ -190,6 +196,7 @@ export function validate(d) {
 			ids.add(w.id);
 			if (typeof w.type !== 'string') err.push('Widget "' + w.id + '" has no type.');
 			for (const k of ['x', 'y', 'w', 'h']) if (typeof w[k] !== 'number') err.push('Widget "' + w.id + '" needs a number ' + k + '.');
+			err.push(...actionProblems(w.actions, `Widget "${w.id}"`));
 			if (w.props && typeof w.props !== 'object') err.push('Widget "' + w.id + '" props must be an object.');
 		}
 	}

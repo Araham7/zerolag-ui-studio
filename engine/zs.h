@@ -7,7 +7,7 @@
  *   first record  : F|L, width, height, format (0 rgb565, 2 xrgb8888), theme id, fonts to add ("icons_16,deva_14"),
  *                   own font for the whole app or ""                              (F = full edition)
  *                   L, width, height, ink #rrggbb, top ink #rrggbb or ""          (L = lite edition)
- *   each widget   : type, x, y, w, h, flags (1 hidden, 2 disabled), key, value, key, value...
+ *   each widget   : type, x, y, w, h, flags (1 hidden, 2 disabled, 4 can be tapped), key, value, key, value...
  * The scene is parsed in place (separators become 0), so strings stay valid
  * until the next scene. No malloc: everything lives in static memory. */
 #ifndef ZS_H
@@ -53,6 +53,19 @@ const zl_ui_image_dsc *zs_own_image(const char *id, int *n, const uint16_t **ms)
 /* full.c: build on zerolag-ui's active screen (after zl_ui_init). */
 void zs_full_build(const zs_scene *s);
 int  zs_full_hit(int x, int y);                    /* widget index or -1 */
+/* the same in steps, for play.c */
+void zs_full_look(const zs_scene *s);              /* fonts and theme */
+void zs_full_theme(const zs_scene *s);
+void zs_full_widgets(const zs_scene *s, zl_ui_obj *scr);
+zl_ui_obj *zs_full_obj(int i);
+int  zs_full_kind(int i);                          /* what a value is: 0 none, 1 number, 2 on / off, 3 chosen item, 4 LED */
+int  zs_full_get(int i);
+/* play.c */
+int  zs_play_first(const char *scene, int len);
+int  zs_play_next(const char *scene, int len, int anim, uint32_t ms);
+int  zs_play_pop(int *what, int *value);           /* widget, -1 the screen, -2 nothing left */
+int  zs_play_do(int i, int op, int v, const char *txt);
+void zs_play_theme(int id, int own);
 /* lite.c: build on a lite screen (after zll_init) and show it. */
 void zs_lite_build(const zs_scene *s);
 int  zs_lite_hit(int x, int y);

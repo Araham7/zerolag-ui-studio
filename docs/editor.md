@@ -136,7 +136,7 @@ Every widget with text has **Text colour** in Properties: label, button, checkbo
 
 ### Colours of the parts
 
-Under the settings of a widget is a fold **Colours** with its parts by name: a slider has *Filled part*, *Empty part*, *Knob*, *Background* and *Frame*; a table has *Header*, *Lines*...; a gauge its three ranges and the needle. All 76 widgets have it but the picture and the canvas, which are pictures of your own.
+Under the settings of a widget is a fold **Colours** with its parts by name: a slider has *Filled part*, *Empty part*, *Knob*, *Background* and *Frame*; a table has *Header*, *Lines*...; a gauge its three ranges and the needle. All 78 widgets have it but the picture and the canvas, which are pictures of your own.
 
 <img src="screens/part-colours.png" width="720" alt="Sliders, switches, a gauge and buttons with colours of their own">
 
@@ -155,6 +155,25 @@ The code starts with the theme and puts your colours in (`zl_ui_theme_preset`, t
 ### In the wheel
 
 The widget changes while you turn; **Done** makes one undo step, **Cancel** puts the old colour back.
+
+## Events without code, and Play
+
+![A slider with an event](screens/events-laptop.png)
+
+Select a widget, or click beside all widgets for the screen, and open **Events** in Properties: **Add event**, then choose **When** and **Do**.
+
+| When (widget) | When (screen) | Do |
+|---|---|---|
+| tapped, double-tapped, held, while held | swiped left, right, up, down | go to a screen (14 movements: move, over, leave, fade) |
+| its value changes | it opens, or some time after (a splash screen) | go back |
+| input finished (PIN, swipe to unlock, Enter) | | show, hide, show or hide a widget |
+| swiped left, right, up, down | | set a value, add to a value, set a text, change the theme |
+
+**Play** (the button above the screen, or P) runs the design in the canvas: zerolag-ui itself gets your finger, mouse and keys, and the events do what they will do on the board. The blue bar says what happened. **Stop** or Esc ends it; the design does not change.
+
+<img src="screens/play-phone.png" alt="Play on a phone" height="480">
+
+The exported code has the same events, so the app works before you write a line. Your `ui_on_...` functions still run, after the events. A widget can only change widgets of its own screen. Values stay when you leave a screen; after a theme change the screen is made again. zerolag-ui lite (Uno, Nano, Mega) has no events without code.
 
 ## How the code is split
 
@@ -235,7 +254,7 @@ See [fonts-and-icons.md](fonts-and-icons.md): the **Icons** panel (zerolag-ui's 
 ## Not yet (next phases)
 
 - Phase 2 (WebAssembly preview) and phase 3 (code export, Command API, MCP server) are done.
-- Phase 4: variables and no-code events (a button goes to a screen without code). See [architecture.md](architecture.md).
+- Phase 4: variables (one value shown by several widgets) and texts in several languages. Events without code are done. See [architecture.md](architecture.md).
 
 ---
 <sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>

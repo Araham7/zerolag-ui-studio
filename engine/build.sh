@@ -15,7 +15,7 @@ FULL="$ZL/src/zl_ui_core.c $ZL/src/zl_ui_draw.c $ZL/src/zl_ui_mem.c $ZL/src/zl_u
       $ZL/src/zl_ui_theme.c $ZL/src/zl_ui_unidata.c $ZL/src/w_*.c $ZL/src/fonts/font_*.c $ZL/src/fonts/icons_*.c"
 WORLD="$ZL/src/zl_ui_thai.c $ZL/src/zl_ui_thai_words.c $(ls $ZL/src/fonts/script_*.c | grep -v demo)"
 LITE="$ZL/lite/src/*.c"
-ENG="engine/parse.c engine/full.c engine/fonts.c engine/lite.c engine/pixels.c"
+ENG="engine/parse.c engine/full.c engine/play.c engine/fonts.c engine/lite.c engine/pixels.c"
 INC="-I$ZL/src -I$ZL/lite/src -Iengine"
 W="-std=c99 -Wall -Wextra -Wno-missing-field-initializers -Wno-unused-parameter"
 

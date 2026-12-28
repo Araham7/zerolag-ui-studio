@@ -1,0 +1,93 @@
+/* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
+/* The design as a running app: zerolag-ui (WebAssembly) reacts to touches and
+ * keys, and the actions of the design are done as the exported code does them.
+ * Used by the Play mode of the editor and by the "play" command. No DOM here. */
+import { buildScene } from './scene.js';
+import { sendAssets } from './wasm.js';
+import { themeOf } from '../core/theme.js';
+import { fontPlan } from '../core/text.js';
+import { FULL_VARS } from '../gen/emit-full.js';
+import { WHEN, liveActions, animNumber, setKind } from '../core/actions.js';
+
+const NAME = Object.fromEntries(Object.entries(WHEN).map(([k, v]) => [v[2], k]));
+const OP = { show: 0, hide: 1, toggle: 2, set: 3, add: 4, text: 5 };
+
+export class Player {
+	/* x: an engine of its own (its state is the running app); onEvent({ widget, when, value }) and onScreen(id) are optional */
+	constructor(x, design, tk, { onEvent, onScreen } = {}) { Object.assign(this, { x, design, tk, onEvent, onScreen }); this.history = []; this.timers = []; this.kept = {}; this.theme = design.theme; this.now = 0; this.next = null; }
+
+	put(text) {
+		const x = this.x, { written, read } = new TextEncoder().encodeInto(text, new Uint8Array(x.memory.buffer, x.zs_scene_buf(), x.zs_scene_max()));
+		if (read < text.length) throw new Error('This screen is too big for the preview.');
+		new Uint8Array(x.memory.buffer, x.zs_scene_buf(), written + 1)[written] = 0;
+		return written;
+	}
+	scene(id) {
+		this.screen = this.design.screens.find((s) => s.id === id);
+		return this.put(buildScene(this.design, this.screen, this.tk, themeOf(this.design, this.tk), true));
+	}
+
+	start(id = this.design.screens[0].id) {
+		const { w, h, color } = this.design.display;
+		sendAssets(this.x, this.design, fontPlan(this.design, this.tk));
+		const r = this.x.zs_play_start(this.scene(id), w, h, color === 'xrgb8888' ? 2 : 0);
+		if (r) throw new Error('The preview engine could not start this design (' + r + ').');
+		this.opened();
+	}
+	opened() {
+		this.timers = [];
+		for (const a of liveActions(this.design, this.screen, null)) if (a.when === 'open') this.timers.push({ at: this.now + (a.after || 0), a });
+		this.onScreen?.(this.screen.id);
+	}
+
+	go(id, anim, ms, back) {
+		if (!back && this.screen.id !== id) this.history = [...this.history, this.screen.id].slice(-8);
+		this.keepValues();
+		const r = this.x.zs_play_go(this.scene(id), animNumber(anim), ms ?? 250);
+		if (r) throw new Error('The preview engine could not show the screen (' + r + ').');
+		this.screen.widgets.forEach((w, i) => { if (w.id in this.kept) this.x.zs_play_act(i, 3, this.kept[w.id]); });
+		this.opened();
+	}
+	/* as the ui_val_... variables of the code: a value stays when you leave the screen */
+	keepValues() { this.screen.widgets.forEach((w, i) => { if (FULL_VARS[w.type] && FULL_VARS[w.type] !== 'range' && setKind(w.type)) this.kept[w.id] = this.x.zs_play_get(i); }); }
+	run(a) {
+		if (a.do === 'screen') { this.next = [a.to, a.anim, a.ms, false]; return; }                 /* on the next tick, as ui_go() does */
+		if (a.do === 'back') { if (this.history.length) this.next = [null, a.anim, a.ms, true]; return; }
+		if (a.do === 'theme') {   /* the screen is made again in the new theme; values stay */
+			if (a.to === this.theme) return;
+			this.theme = a.to;
+			this.x.zs_play_set_theme(this.tk.themes.find((t) => t.key === a.to).id, a.to === this.design.theme ? 1 : 0);
+			this.next = [this.screen.id, 'none', 0, false];
+			return;
+		}
+		if (a.do === 'text') this.put(String(a.value));
+		this.x.zs_play_act(this.screen.widgets.findIndex((w) => w.id === a.to), OP[a.do], Math.round(a.value) || 0);
+	}
+	events() {
+		for (let i; (i = this.x.zs_play_event()) > -2;) {
+			const w = i < 0 ? null : this.screen.widgets[i], when = NAME[this.x.zs_play_what()], value = this.x.zs_play_value();
+			if (i >= 0 && !w) continue;
+			this.onEvent?.({ screen: this.screen.id, widget: w?.id ?? null, when, value });
+			for (const a of liveActions(this.design, this.screen, w)) if (a.when === when) this.run(a);
+		}
+	}
+
+	/* now: ms since start. true = there are new pixels */
+	tick(now) {
+		this.now = now;
+		if (this.next) {
+			const [id, anim, ms, back] = this.next; this.next = null;
+			const to = back ? this.history.pop() : id;
+			if (to) this.go(to, anim, ms, back);
+		}
+		for (const t of this.timers.filter((q) => q.at <= now)) { this.timers.splice(this.timers.indexOf(t), 1); this.run(t.a); }
+		const n = this.x.zs_play_tick(now | 0);
+		this.events();
+		return n > 0;
+	}
+	pointer(px, py, down) { this.x.zs_play_pointer(px | 0, py | 0, down ? 1 : 0); this.events(); }
+	key(code) { this.x.zs_play_key(code); this.events(); }
+	value(id) { return this.x.zs_play_get(this.screen.widgets.findIndex((w) => w.id === id)); }
+	moving() { return !!this.x.zs_play_moving(); }
+	pixels() { const { w, h } = this.design.display; return new Uint8ClampedArray(this.x.memory.buffer, this.x.zs_pixels(), w * h * 4); }
+}

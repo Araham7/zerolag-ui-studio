@@ -23,6 +23,8 @@ import { reactIconsIn } from '../core/react-icons.js';
 import { findOnline, addOnlineIcon, addGoogleFont, putIcon, googleFonts, packInfo } from '../core/online.js';
 import { outsideWidgets, bringInside } from '../core/shape.js';
 import { buildScene } from '../render/scene.js';
+import { Player } from '../render/player.js';
+import { WHEN, SCREEN_WHEN, DO, ANIMS, actionProblem, setKind } from '../core/actions.js';
 import { encodePNG, toBase64 } from './png.js';
 import { imageCommands } from './images.js';
 
@@ -79,7 +81,7 @@ function checkProps(def, props, design) {
 	}
 }
 function outside(d, w) { return w.x < 0 || w.y < 0 || w.x + w.w > d.display.w || w.y + w.h > d.display.h; }
-const brief = (w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled });
+const brief = (w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.actions?.length ? { actions: w.actions } : {}) });
 
 /* ------------------------------------------------ icons and fonts */
 const FONT_KINDS = { sans: 's', serif: 'e', display: 'd', handwriting: 'h', code: 'm' };
@@ -189,7 +191,7 @@ export const COMMANDS = {
 	...imageCommands({ fail, tkOf, screenOf, outside }),
 	listScreens: {
 		description: 'Screens of the design: id, name and how many widgets. "current" is the screen that new widgets go on.',
-		input: obj({}), run: (c) => ({ current: screenOf(c).id, screens: c.model.design.screens.map((s) => ({ id: s.id, name: s.name, widgets: s.widgets.length })) }),
+		input: obj({}), run: (c) => ({ current: screenOf(c).id, screens: c.model.design.screens.map((s) => ({ id: s.id, name: s.name, widgets: s.widgets.length, ...(s.actions?.length ? { actions: s.actions } : {}) })) }),
 	},
 	listWidgets: {
 		description: 'Widgets of one screen in drawing order (the last is on top), with position, size and settings.',
@@ -370,6 +372,60 @@ export const COMMANDS = {
 			for (const k of ['hidden', 'disabled']) if (k in a) { before[k] = !!w[k]; after[k] = a[k]; }
 			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before, after }], 'State'));
 			return brief(w);
+		},
+	},
+	setActions: {
+		description: 'Events without code: what a widget (id) or a screen (screen) does when something happens. The list replaces the old one; [] removes all. The exported C code and playSteps do them. Not for zerolag-ui lite. ' +
+			`when, widget: ${Object.keys(WHEN).join(', ')}. when, screen: ${Object.keys(SCREEN_WHEN).join(', ')} (open: with after = ms later, for a splash screen). ` +
+			`do: ${Object.entries(DO).map(([k, [, to]]) => k + (to ? ` (to: ${to === 'value' || to === 'text' ? 'widget id, value' : to === 'widget' ? 'widget id on the same screen' : to === 'theme' ? 'theme key' : 'screen id'})` : '')).join(', ')}. ` +
+			'Going to a screen can move: anim and ms (default 250).',
+		input: obj({ id: { type: 'string', description: 'widget id' }, screen: { type: 'string', description: 'screen id, for what the screen itself does' },
+			actions: { type: 'array', items: obj({ when: { type: 'string' }, do: { type: 'string', enum: Object.keys(DO) }, to: { type: 'string' }, value: { type: ['number', 'string'] }, anim: { type: 'string', enum: Object.keys(ANIMS) }, ms: { type: 'number' }, after: { type: 'number' } }, ['when', 'do']) } }, ['actions']),
+		run(c, a) {
+			if (tkOf(c).mono) fail('Events without code are for zerolag-ui (color screens). On zerolag-ui lite write them in ui_user.c.');
+			if (!a.id === !a.screen) fail('Give id (a widget) or screen, one of them.');
+			const d = c.model.design, { s, w } = a.id ? findWidget(c, a.id) : { s: screenOf(c, a.screen), w: null };
+			a.actions.forEach((x, i) => { const p = actionProblem(d, s, w, x, tkOf(c).themes.map((t) => t.key)); if (p) fail(`actions[${i}]: ${p}.`); });
+			const before = { actions: (w || s).actions }, after = { actions: clone(a.actions) };
+			c.cmds.run(w ? updateWidgets(s.id, [{ id: w.id, before, after }], 'Events of ' + w.id) : updateScreen(s.id, before, after, 'Events of ' + s.id));
+			return { ...(w ? { id: w.id } : { screen: s.id }), actions: after.actions };
+		},
+	},
+	playSteps: {
+		description: 'Try the design as a running app: zerolag-ui gets your touches and the actions (setActions) are done as on the board. steps: { tap: "widget id" or [x, y] }, { hold: id or [x, y], ms }, { double: ... }, { swipe: "left" | "right" | "up" | "down", on: id or [x, y] }, { drag: [x0, y0, x1, y1] }, { wait: ms }. Returns every event, the screen at the end, the values, and a picture. Changes nothing in the design.',
+		input: obj({ screen: { type: 'string', description: 'start screen (default: the first)' }, steps: { type: 'array', items: { type: 'object' } }, picture: { type: 'boolean', description: 'default true' } }, ['steps']),
+		async run(c, a) {
+			const d = c.model.design, tk = tkOf(c);
+			if (tk.mono) fail('Play works with zerolag-ui (color screens), not with zerolag-ui lite.');
+			if (!c.engine) fail('This Studio has no preview engine loaded.');
+			const log = [], sid = a.screen ? screenOf(c, a.screen).id : d.screens[0].id;
+			const p = new Player(await c.engine(fontPlan(d, tk).level || 0), clone(d), tk, { onEvent: (e) => log.push({ t, ...e }), onScreen: (s) => log.push({ t, screen: s, shown: true }) });
+			let t = 0;
+			const wait = (ms) => { for (const end = t + ms; t < end;) { t = Math.min(end, t + 16); p.tick(t); } };
+			const at = (v, i) => {
+				if (Array.isArray(v) && v.length === 2) return v;
+				const w = p.screen.widgets.find((x) => x.id === v) || fail(`steps[${i}]: no widget "${v}" on screen "${p.screen.id}", which is shown then.`);
+				return [w.x + w.w / 2, w.y + w.h / 2];
+			};
+			const tap = ([x, y], ms = 60) => { p.pointer(x, y, true); wait(ms); p.pointer(x, y, false); wait(40); };
+			const drag = (x0, y0, x1, y1) => { p.pointer(x0, y0, true); for (let k = 1; k <= 8; k++) { wait(16); p.pointer(x0 + (x1 - x0) * k / 8, y0 + (y1 - y0) * k / 8, true); } wait(16); p.pointer(x1, y1, false); wait(40); };
+			p.start(sid); wait(500);
+			a.steps.forEach((s, i) => {
+				if (s.tap !== undefined) tap(at(s.tap, i));
+				else if (s.double !== undefined) { const q = at(s.double, i); tap(q); tap(q); }
+				else if (s.hold !== undefined) tap(at(s.hold, i), Math.min(10000, s.ms || 800));
+				else if (s.swipe) {
+					const D = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[s.swipe] || fail(`steps[${i}]: swipe is left, right, up or down.`);
+					const [x, y] = s.on !== undefined ? at(s.on, i) : [d.display.w / 2, d.display.h / 2], n = Math.min(d.display.w, d.display.h) * 0.35;
+					drag(x - D[0] * n / 2, y - D[1] * n / 2, x + D[0] * n / 2, y + D[1] * n / 2);
+				} else if (Array.isArray(s.drag) && s.drag.length === 4) drag(...s.drag);
+				else if (s.wait > 0) wait(Math.min(60000, s.wait));
+				else fail(`steps[${i}] must be one of tap, double, hold, swipe, drag, wait.`);
+			});
+			while (p.moving()) wait(50);
+			wait(300);
+			const values = Object.fromEntries(p.screen.widgets.filter((w) => setKind(w.type)).map((w) => [w.id, p.value(w.id)])), { w, h } = d.display;
+			return { screen: p.screen.id, events: log, values, ...(a.picture === false ? {} : { image: toBase64(await encodePNG(new Uint8Array(p.pixels()), w, h, c.deflate)), mimeType: 'image/png', w, h }) };
 		},
 	},
 	renameWidget: {

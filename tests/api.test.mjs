@@ -53,7 +53,7 @@ await bad('newDesign', { board: 'nope' }, /No board "nope"\. Boards: /);
 await T('newDesign', { name: 'Fan', board: 'esp32-ili9341-240x320' });
 assert.equal(design().display.w, 240);
 const types = await T('listWidgetTypes', {});
-assert.equal(types.widgets.length, 76);
+assert.equal(types.widgets.length, 78);
 assert.equal((await T('listWidgetTypes', { toolkit: 'zerolag-ui-lite' })).widgets.length, 52);
 
 /* schema errors say what to fix */
@@ -249,6 +249,24 @@ await bad('addImage', { code: P2, format: 'rgb565' }, /1 bit/);
 await T('loadDesign', { design: d0 });
 assert.equal(design().meta.name, 'Fan panel');
 await bad('loadDesign', { design: { format: 'x' } }, /not a zerolag-ui Studio design/);
+
+/* events without code, and trying them */
+{
+	await call('newDesign', { board: 'esp32-ili9341-240x320' });
+	await call('addScreen', { name: 'Settings' }).catch(() => {});
+	const S = (await call('listScreens')).screens.map((x) => x.id);
+	await call('addWidget', { type: 'button', id: 'nxt', x: 20, y: 40, w: 100, h: 40, screen: S[0] }); await call('addWidget', { type: 'slider', id: 'sl', x: 20, y: 120, w: 200, h: 30, screen: S[0], props: { value: 10 } });
+	await T('setActions', { id: 'nxt', actions: [{ when: 'click', do: 'add', to: 'sl', value: 7 }, { when: 'long', do: 'screen', to: S[1], anim: 'move_left' }] });
+	await T('setActions', { screen: S[1], actions: [{ when: 'swipe_right', do: 'back', anim: 'move_right' }] });
+	await bad('setActions', { id: 'nxt', actions: [{ when: 'click', do: 'screen', to: 'nope' }] }, /no screen "nope"/); await bad('setActions', { id: 'nxt', actions: [{ when: 'click', do: 'text', to: 'sl', value: 'x' }] }, /slider has no text/);
+	await bad('setActions', { actions: [] }, /id \(a widget\) or screen/);
+	const r = await T('playSteps', { screen: S[0], steps: [{ tap: 'nxt' }, { tap: 'nxt' }] });
+	assert.deepEqual([r.screen, r.values.sl, r.events.filter((e) => e.when === 'click').length], [S[0], 24, 2]); assert.equal(Buffer.from(r.image, 'base64').subarray(1, 4).toString(), 'PNG');
+	assert.equal((await call('playSteps', { screen: S[0], steps: [{ hold: 'nxt' }], picture: false })).screen, S[1]); assert.equal((await call('playSteps', { screen: S[0], steps: [{ hold: 'nxt' }, { swipe: 'right' }], picture: false })).screen, S[0]);
+	await bad('playSteps', { steps: [{ tap: 'zz' }] }, /no widget "zz"/);
+	await call('renameWidget', { id: 'sl', newId: 'speed' }); assert.equal((await call('listWidgets', { screen: S[0] }))[0].actions[0].to, 'speed', 'actions follow a rename'); await call('undo'); assert.equal((await call('listWidgets', { screen: S[0] }))[0].actions[0].to, 'sl');
+	assert.match((await call('exportCode', { target: 'c' })).files['ui_gen.c'], /ui_go_anim\(UI_SCREEN_\w+, ZL_UI_SCR_MOVE_LEFT, 250\)/);
+}
 
 for (const n of Object.keys(COMMANDS)) assert.ok(tried.has(n), 'no test for command ' + n);
 console.log(`ok Command API: all ${Object.keys(COMMANDS).length} commands, undo / redo, error messages`);

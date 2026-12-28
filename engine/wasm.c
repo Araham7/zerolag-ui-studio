@@ -19,7 +19,7 @@ static uint8_t rgba[ZS_MAX_PX * 4];
 static uint32_t line_buf[ZS_MAX_W * ZS_ROWS];
 static zl_ui_display disp;
 static zll_display ldisp;
-static int cur_w, cur_h;
+static int cur_w, cur_h, drawn;
 
 EXPORT char *zs_scene_buf(void) { return scene_buf; }
 EXPORT int zs_scene_max(void) { return ZS_SCENE_MAX; }
@@ -35,11 +35,21 @@ EXPORT int zs_assets(int len) { return zs_assets_load(len); }
 static void flush(zl_ui_display *d, const zl_ui_area *a, const void *px)
 {
 	zs_copy_area(rgba, d->w, d->fmt, a->x0, a->y0, a->x1, a->y1, px);
+	drawn++;
 }
 
 static void send(zll_display *d, uint8_t page, uint8_t x0, uint8_t x1, const uint8_t *px)
 {
 	zs_copy_page(rgba, d->w, d->h, page, x0, x1, px, scene.ink, scene.top);
+}
+
+static int full_display(void)
+{
+	memset(&disp, 0, sizeof disp);
+	disp.w = (zl_coord)scene.w; disp.h = (zl_coord)scene.h;
+	disp.fmt = (uint8_t)(scene.fmt == ZL_UI_FMT_XRGB8888 ? ZL_UI_FMT_XRGB8888 : ZL_UI_FMT_RGB565);
+	disp.buf = line_buf; disp.buf_px = (uint32_t)scene.w * ZS_ROWS; disp.flush = flush;
+	return zl_ui_init(&disp, pool, sizeof pool) ? -12 : 0;
 }
 
 EXPORT int zs_render(int len)
@@ -51,11 +61,7 @@ EXPORT int zs_render(int len)
 	cur_w = scene.w; cur_h = scene.h;
 	memset(rgba, 0, (size_t)cur_w * cur_h * 4);
 	if (scene.edition == 'F') {
-		memset(&disp, 0, sizeof disp);
-		disp.w = (zl_coord)scene.w; disp.h = (zl_coord)scene.h;
-		disp.fmt = (uint8_t)(scene.fmt == ZL_UI_FMT_XRGB8888 ? ZL_UI_FMT_XRGB8888 : ZL_UI_FMT_RGB565);
-		disp.buf = line_buf; disp.buf_px = (uint32_t)scene.w * ZS_ROWS; disp.flush = flush;
-		if (zl_ui_init(&disp, pool, sizeof pool)) return -12;
+		if ((r = full_display())) return r;
 		zs_full_build(&scene);
 		zs_full_settle();
 	} else {
@@ -69,3 +75,25 @@ EXPORT int zs_render(int len)
 }
 
 EXPORT int zs_hit(int x, int y) { return scene.edition == 'F' ? zs_full_hit(x, y) : zs_lite_hit(x, y); }
+
+/* ---- the running app (play.c): start with the first screen, then tick with the time in ms */
+static int ev_what, ev_value;
+EXPORT int zs_play_start(int len, int w, int h, int fmt)
+{
+	if (len < 0 || len > ZS_SCENE_MAX) return -10;
+	if (w < 1 || h < 1 || w > ZS_MAX_W || (long)w * h > ZS_MAX_PX) return -11;
+	scene.edition = 'F'; scene.w = cur_w = w; scene.h = cur_h = h; scene.fmt = fmt;
+	int r = full_display();
+	return r ? r : zs_play_first(scene_buf, len);
+}
+EXPORT int zs_play_go(int len, int anim, int ms) { return len < 0 || len > ZS_SCENE_MAX ? -10 : zs_play_next(scene_buf, len, anim, (uint32_t)ms); }
+EXPORT int zs_play_tick(int now) { drawn = 0; zl_ui_tick((uint32_t)now); return drawn; }     /* > 0: there are new pixels */
+EXPORT void zs_play_pointer(int x, int y, int down) { zl_ui_pointer((zl_coord)x, (zl_coord)y, down != 0); }
+EXPORT void zs_play_key(int k) { zl_ui_key((uint32_t)k); }
+EXPORT int zs_play_event(void) { return zs_play_pop(&ev_what, &ev_value); }
+EXPORT int zs_play_what(void) { return ev_what; }
+EXPORT int zs_play_value(void) { return ev_value; }
+EXPORT int zs_play_act(int i, int op, int v) { return zs_play_do(i, op, v, scene_buf); }            /* text: in zs_scene_buf(), 0 at the end */
+EXPORT int zs_play_get(int i) { return zs_full_get(i); }
+EXPORT int zs_play_moving(void) { return zl_ui_screen_moving(); }
+EXPORT void zs_play_set_theme(int id, int own) { zs_play_theme(id, own); }

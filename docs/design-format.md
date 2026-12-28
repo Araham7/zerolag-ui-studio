@@ -1,4 +1,4 @@
-# Design file format (version 6)
+# Design file format (version 7)
 
 A design is one JSON file (`*.design.json`). Studio saves it with **Save**, opens it with **Open**, and keeps the open design in the browser's local storage while you work. It is plain text, so it works well with git.
 
@@ -18,7 +18,7 @@ flowchart TD
 ```json
 {
   "format": "zerolag-ui-studio",
-  "version": 6,
+  "version": 7,
   "meta": { "name": "Motor panel", "created": "2026-12-27T09:00:00.000Z", "modified": "2026-12-27T09:10:00.000Z", "studio": "0.1.0" },
   "toolkit": "zerolag-ui",
   "board": "esp32-ili9341-240x320",
@@ -50,7 +50,7 @@ flowchart TD
 | Field | Type | Meaning |
 |---|---|---|
 | `format` | text | Always `"zerolag-ui-studio"`. Studio refuses other files. |
-| `version` | number | Format version. Now `6`. |
+| `version` | number | Format version. Now `7`. |
 | `meta.name` | text | Name of the design (shown in the top bar). |
 | `meta.created`, `meta.modified` | text | ISO dates. `modified` changes with every edit. |
 | `meta.studio` | text | Studio version that last saved the file. |
@@ -60,7 +60,7 @@ flowchart TD
 | `theme` | text | Theme key of the toolkit, for example `dark` (= `ZL_UI_THEME_DARK`) or `oled_white` for lite. |
 | `colors` | object | Own colours in the theme: any of `bg`, `surface`, `surface2`, `primary`, `on_primary`, `text`, `muted`, `border`, `success`, `warning`, `danger`, `shadow` as `#rrggbb`. Empty = the theme as it is. |
 | `grid` | object | Editor settings only (see below). Never drawn into the preview framebuffer or the exported code. |
-| `variables` | list | Reserved for phase 4 (variables and no-code events). Empty for now. |
+| `variables` | list | Reserved for phase 4 (variables). Empty for now. |
 | `screens` | list | At least one screen. |
 | `screens[].id` | text | C name of the screen (letters, digits, `_`, not starting with a digit, not a C keyword). |
 | `screens[].name` | text | Name shown in the editor. |
@@ -69,6 +69,7 @@ flowchart TD
 | `widgets[].type` | text | Widget type of the toolkit, for example `button`, `slider`, `arc` (zerolag-ui) or `toggle`, `seg7` (lite). |
 | `widgets[].x`, `y`, `w`, `h` | number | Position and size in screen pixels. |
 | `widgets[].props` | object | The widget's own settings (text, min, max, value, items...). Missing keys use the widget's default. `text_color` and the keys that start with `c_` (`c_primary`, `c_knob`...) are colours of its parts; `""` = the theme's. |
+| `widgets[].actions`, `screens[].actions` | list | Events without code, for example `{ "when": "click", "do": "screen", "to": "settings", "anim": "move_left", "ms": 250 }`. All words: [editor/js/core/actions.js](../editor/js/core/actions.js). May be missing. |
 | `widgets[].hidden`, `disabled` | true / false | Start state of the widget. |
 
 ### Fonts, icons, own pictures

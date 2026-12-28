@@ -4,6 +4,8 @@
  * of change. A drag is shown live and is pushed as ONE command when it ends
  * (push(cmd) = "already done, just remember it"). */
 
+import { renameTarget } from './actions.js';
+
 const clone = (o) => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
 
 export class CommandBus {
@@ -126,14 +128,14 @@ export function updateWidgets(sid, changes, label = 'Change') {
 			const s = scr(d, sid);
 			for (const c of changes) {
 				const w = s.widgets.find((x) => x.id === c.id);
-				if (w) set(w, c.after);
+				if (w) { set(w, c.after); if (c.after.id && c.after.id !== c.id) renameTarget(d, c.id, c.after.id); }
 			}
 		},
 		undo(d) {
 			const s = scr(d, sid);
 			for (const c of changes) {
 				const w = s.widgets.find((x) => x.id === (c.after.id ?? c.id));
-				if (w) set(w, c.before);
+				if (w) { set(w, c.before); if (c.after.id && c.after.id !== c.id) renameTarget(d, c.after.id, c.id); }
 			}
 		},
 	};
@@ -186,8 +188,8 @@ export function updateScreen(sid, before, after, label = 'Change screen') {
 	return {
 		label,
 		screen: after.id ?? sid,
-		do(d) { Object.assign(scr(d, sid) || scr(d, after.id), clone(after)); },
-		undo(d) { Object.assign(scr(d, after.id ?? sid), clone(before)); },
+		do(d) { Object.assign(scr(d, sid) || scr(d, after.id), clone(after)); if (after.id && after.id !== sid) renameTarget(d, sid, after.id, true); },
+		undo(d) { Object.assign(scr(d, after.id ?? sid), clone(before)); if (after.id && after.id !== sid) renameTarget(d, after.id, sid, true); },
 	};
 }
 

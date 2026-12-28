@@ -6,6 +6,7 @@
  * them to the preview engine). So the exported code and the preview start
  * from the same values. No DOM here: it runs in the browser and in Node. */
 
+import { liveActions } from '../core/actions.js';
 import { visibleRows } from '../core/shape.js';
 import { resolveProp, fontPlan } from '../core/text.js';
 
@@ -54,6 +55,7 @@ export function buildIR(design, reg) {
 	const screens = design.screens.map((s) => ({
 		id: s.id,
 		name: s.name || s.id,
+		actions: tk.mono ? [] : liveActions(design, s, null),
 		widgets: s.widgets.map((w) => {
 			const def = tk.widgets.find((d) => d.type === w.type);
 			const p = {};
@@ -64,7 +66,7 @@ export function buildIR(design, reg) {
 			return {
 				id: w.id, type: w.type, known: known.has(w.type), name: def?.name || w.type,
 				x: Math.round(w.x), y: Math.round(w.y), w: Math.round(w.w), h: Math.round(w.h),
-				hidden: !!w.hidden, disabled: !!w.disabled, p: S,
+				hidden: !!w.hidden, disabled: !!w.disabled, p: S, actions: tk.mono ? [] : liveActions(design, s, w),
 			};
 		}),
 	}));

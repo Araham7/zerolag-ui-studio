@@ -6,6 +6,7 @@
  * output natively and checks it against the WebAssembly preview, pixel for
  * pixel, for every widget. */
 
+import { WHEN, actionCode } from '../core/actions.js';
 import { cInt, cFixed, cColor, lines } from './ir.js';
 import { PART_C } from '../../plugins/zerolag-ui/parts.js';
 import { THEME_COLOURS } from '../core/theme.js';
@@ -453,6 +454,14 @@ function widget(w, use, ir) {
 		use.canvas = true;
 		add('o = zl_ui_canvas_create(scr, 160, 120, ui_sample_canvas);   ' + ccom('160x120 XRGB8888 pixels you draw into'));
 		break;
+	case 'qrcode':
+		add(`o = zl_ui_qrcode_create(scr, ${cstr(S('text', ''))});   ${ccom('change it with zl_ui_qrcode_set(ui_' + w.id + ', text)')}`);
+		add(`zl_ui_qrcode_set_level(o, ZL_UI_QR_${{ low: 'LOW', quarter: 'QUARTER', high: 'HIGH' }[S('level', 'medium')] || 'MEDIUM'});`);
+		break;
+	case 'barcode':
+		add(`o = zl_ui_barcode_create(scr, ZL_UI_BARCODE_${{ ean13: 'EAN13', ean8: 'EAN8', code39: '39' }[S('kind', 'code128')] || '128'}, ${cstr(S('text', ''))});`);
+		if (!I('show_text', 1)) add('zl_ui_barcode_show_text(o, false);');
+		break;
 	default: return null;
 	}
 	return L;
@@ -467,10 +476,17 @@ export function emitFull(ir) {
 	const vars = known.filter((w) => FULL_VARS[w.type]);
 	const events = known.filter((w) => FULL_EVENTS.has(w.type));
 	const SID = (s) => 'UI_SCREEN_' + s.id.toUpperCase();
+	/* events without code: one if () for each "when" */
+	const doIt = (list) => list.map((a) => actionCode(ir.design, a, cstr)).join(' ');
+	const whens = (o) => Object.entries(WHEN).map(([k, [, test]]) => [test, o.actions.filter((a) => a.when === k)]).filter(([, l]) => l.length).map(([test, l]) => `if (${test}) { ${doIt(l)} }`).join('\n\t');
+	const extra = known.filter((w) => w.actions.length && !FULL_EVENTS.has(w.type));          /* a label or picture that is tapped */
+	const touched = ir.screens.filter((s) => s.actions.some((a) => a.when !== 'open')), later = ir.screens.flatMap((s) => s.actions.filter((a) => a.when === 'open').map((a) => ({ s, a })));
+	const acts = [...known, ...ir.screens].flatMap((o) => o.actions);
 
 	/* ---- screens ---- */
 	const builds = ir.screens.map((s) => {
 		const out = [`/* screen "${s.name.replace(/\*\//g, '* /')}" */`, `static void build_${s.id}(zl_ui_obj *scr)`, '{', '\tconst zl_ui_theme *th = zl_ui_theme_get();', '\tzl_ui_obj *o;', '\t(void)th; (void)o; (void)scr;'];
+		if (touched.includes(s)) out.push(`\tzl_ui_set_cb(scr, scr_cb_${s.id}, NULL);`);
 		for (const w of s.widgets) {
 			const body = w.known ? widget(w, use, ir) : null;
 			if (!body) { out.push(`\t${ccom(`"${w.id}": widget type "${w.type}" is not in zerolag-ui, skipped (it shows as "?" in Studio)`)}`); continue; }
@@ -481,7 +497,8 @@ export function emitFull(ir) {
 			if (tc !== null) out.push(`\t\t${w.type === 'segment_display' ? 'zl_ui_set_accent(o' : 'zl_ui_set_color(o, ZL_UI_C_TEXT'}, ${hex6(tc)});`);
 			for (const [k, n] of Object.entries(PART_C)) { const c = cColor(w.p[k], null); if (c !== null) out.push(`\t\tzl_ui_set_color(o, ZL_UI_C_${n}, ${hex6(c)});`); }
 			out.push(`\t\t${w.type === 'shade' ? 'ui_flags(o' : `ui_place(o, ${w.x}, ${w.y}, ${w.w}, ${w.h}`}, ${(w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)});`);
-			if (FULL_EVENTS.has(w.type)) out.push(`\t\tzl_ui_set_cb(o, cb_${w.id}, NULL);`);
+			if (extra.includes(w)) out.push('\t\tzl_ui_set_flag(o, ZL_UI_CLICKABLE, true);');
+			if (FULL_EVENTS.has(w.type) || extra.includes(w)) out.push(`\t\tzl_ui_set_cb(o, cb_${w.id}, NULL);`);
 			out.push(`\t\tui_${w.id} = o;`);
 			out.push('\t}');
 		}
@@ -516,6 +533,10 @@ export function emitFull(ir) {
 		'void ui_init(void);          /* after zl_ui_init(): sets the theme and shows the first screen */',
 		'void ui_show(int screen);    /* show a screen now (not from inside a widget callback) */',
 		'void ui_go(int screen);      /* show a screen on the next zl_ui_tick(): safe from callbacks */',
+		'/* the same with a movement: ZL_UI_SCR_MOVE_LEFT, OVER_..., AWAY_..., FADE. Both screens need room in the pool',
+		' * while they move; when there is none, the change is at once. */',
+		'void ui_go_anim(int screen, int anim, uint32_t ms);',
+		'void ui_previous_screen(int anim, uint32_t ms);   /* the screen before (the last 8 are kept) */',
 		'int  ui_current(void);       /* the screen that is shown */',
 		...ir.screens.map((s) => `static inline void ui_show_${s.id}(void) { ui_go(${SID(s)}); }`), '',
 		'/* your code (ui_user.c); each has an empty default, so leave out what you do not need */',
@@ -548,8 +569,16 @@ export function emitFull(ir) {
 		const act = !(use.actions || []).includes(w.id) ? '' : `\nUI_WEAK void ui_on_${w.id}_action(int button) { (void)button; }\n` +
 			`static void act_${w.id}(zl_ui_obj *o, zl_ui_event *e) { if (e->code == ZL_UI_EV_CLICKED) ui_on_${w.id}_action((int)(intptr_t)o->user); }`;
 		return `UI_WEAK void ui_on_${w.id}(zl_ui_obj *o, zl_ui_event *e) { (void)o; (void)e; }\n` +
-			`static void cb_${w.id}(zl_ui_obj *o, zl_ui_event *e) { ${keep ? keep + ' ' : ''}ui_on_${w.id}(o, e); }` + act;
+			(w.actions.length ? `static void cb_${w.id}(zl_ui_obj *o, zl_ui_event *e)\n{\n${keep ? '\t' + keep + '\n' : ''}\t${whens(w)}\n\tui_on_${w.id}(o, e);\n}` : `static void cb_${w.id}(zl_ui_obj *o, zl_ui_event *e) { ${keep ? keep + ' ' : ''}ui_on_${w.id}(o, e); }`) + act;
 	});
+	for (const w of extra) cbs.push(`static void cb_${w.id}(zl_ui_obj *o, zl_ui_event *e)\n{\n\t(void)o;\n\t${whens(w)}\n}`);
+	for (const s of touched) cbs.push(`static void scr_cb_${s.id}(zl_ui_obj *o, zl_ui_event *e)\n{\n\t(void)o;\n\t${whens(s)}\n}`);
+	if (later.length) cbs.push(`/* what happens by itself after a screen opened */\nstatic int ui_after_open[${later.length}];`, ...later.map(({ a }, i) => `static void later_${i}(void *user) { (void)user; zl_ui_timer_del(ui_after_open[${i}]); ui_after_open[${i}] = -1; ${doIt([a])} }`));
+	if (acts.some((a) => a.do === 'theme')) cbs.unshift(['static int ui_theme_now = UI_THEME;', '/* the shown screen is made again in the new theme; values stay */', 'static void ui_change_theme(int id)', '{', '\tif (id == ui_theme_now) return;', '\tui_theme_now = id;',
+		'\tif (id != UI_THEME) zl_ui_use_theme((uint8_t)id);', ...(themeCode(ir).length === 1 ? ['\telse zl_ui_use_theme(UI_THEME);'] : ['\telse', ...themeCode(ir)]), ...fonts.theme, '\tui_go(ui_cur);', '}'].join('\n'));
+	const opened = later.length ? [`\tfor (int i = 0; i < ${later.length}; i++) if (ui_after_open[i] >= 0) { zl_ui_timer_del(ui_after_open[i]); ui_after_open[i] = -1; }`,
+		...later.map(({ s, a }, i) => `\tif (screen == ${SID(s)}) ui_after_open[${i}] = zl_ui_timer_add(${Math.round(a.after || 0)}, later_${i}, NULL);`)] : [];
+	const fill = ['\tzl_ui_set_pad(scr, 0, 0);', '\tzl_ui_set_flag(scr, ZL_UI_SCROLLABLE, false);'];
 
 	const c = [genHeader('ui_gen.c', ir, 'your UI as C code. Written new on every export: do not edit, put your code in ui_user.c.'), '',
 		'#include "ui_gen.h"', '', '#if defined(__GNUC__) || defined(__clang__)', '#define UI_WEAK __attribute__((weak))', '#else',
@@ -561,7 +590,7 @@ export function emitFull(ir) {
 		...vars.map((w) => (FULL_VARS[w.type] === 'range'
 			? `int32_t ui_lo_${w.id} = ${cInt(w.p.lo, 25)}, ui_hi_${w.id} = ${cInt(w.p.hi, 75)};`
 			: `int32_t ui_val_${w.id} = ${varInit(w)};`)), '',
-		'static int ui_cur = -1, ui_next = -1, ui_go_timer = -1;', '',
+		'static int ui_cur = -1, ui_next = -1, ui_go_timer = -1, ui_go_how, ui_go_hist[8], ui_go_nhist;', 'static uint32_t ui_go_ms;', '',
 		'UI_WEAK void ui_user_init(void) {}', 'UI_WEAK void ui_on_screen(int screen) { (void)screen; }', ...cbs, '',
 		...helpers,
 		'static void ui_flags(zl_ui_obj *o, int flags)', '{', '\tif (!o) return;',
@@ -570,15 +599,21 @@ export function emitFull(ir) {
 		'\tif (!o) return;', '\tzl_ui_set_pos(o, x, y);', '\tzl_ui_set_size(o, w, h);', '\tui_flags(o, flags);', '}', '',
 		...builds.flatMap((b) => [b, '']),
 		'static void ui_forget(void)', '{', ...known.map((w) => `\tui_${w.id} = NULL;`), '}', '',
+		'static void ui_fill_screen(int screen, zl_ui_obj *scr)', '{', '\tzl_ui_obj_clean(zl_ui_top_layer());', '\tui_forget();', ...fill, '\tui_cur = screen;', '\tswitch (screen) {',
+		...ir.screens.map((s) => `\tcase ${SID(s)}: build_${s.id}(scr); break;`), '\t}', ...opened, '\tui_on_screen(screen);', '}', '',
 		'void ui_show(int screen)', '{', '\tif (screen < 0 || screen >= UI_SCREEN_COUNT) return;', '\tzl_ui_obj *scr = zl_ui_screen();',
 		'\t/* inside a timer or an event zerolag-ui frees the old widgets after the callback */',
-		'\tzl_ui_obj_clean(scr);', '\tzl_ui_obj_clean(zl_ui_top_layer());', '\tui_forget();',
-		'\tzl_ui_set_pad(scr, 0, 0);', '\tzl_ui_set_flag(scr, ZL_UI_SCROLLABLE, false);', '\tui_cur = screen;', '\tswitch (screen) {',
-		...ir.screens.map((s) => `\tcase ${SID(s)}: build_${s.id}(scr); break;`), '\t}', '\tui_on_screen(screen);', '}', '',
-		'static void ui_go_cb(void *user)', '{', '\t(void)user;', '\tzl_ui_timer_del(ui_go_timer);', '\tui_go_timer = -1;', '\tui_show(ui_next);', '}', '',
-		'void ui_go(int screen)', '{', '\tui_next = screen;', '\tif (ui_go_timer < 0) ui_go_timer = zl_ui_timer_add(0, ui_go_cb, NULL);', '}', '',
+		'\tzl_ui_obj_clean(scr);', '\tzl_ui_set_cb(scr, NULL, NULL);', '\tui_fill_screen(screen, scr);', '}', '',
+		'static void ui_go_cb(void *user)', '{', '\t(void)user;', '\tzl_ui_timer_del(ui_go_timer);', '\tui_go_timer = -1;',
+		'\tint to = ui_next, back = to < 0;', '\tif (back && !ui_go_nhist) return;', '\tif (back) to = ui_go_hist[--ui_go_nhist];',
+		'\telse if (to != ui_cur && ui_cur >= 0) {', '\t\tif (ui_go_nhist == 8) { for (int i = 0; i < 7; i++) ui_go_hist[i] = ui_go_hist[i + 1]; ui_go_nhist = 7; }', '\t\tui_go_hist[ui_go_nhist++] = ui_cur;', '\t}',
+		'\tzl_ui_obj *scr = ui_go_how && ui_go_ms ? zl_ui_screen_create() : NULL;', '\tif (!scr) { ui_show(to); return; }',
+		'\tui_fill_screen(to, scr);', '\tzl_ui_screen_load_anim(scr, (uint8_t)ui_go_how, ui_go_ms, true);', '}', '',
+		'void ui_go_anim(int screen, int anim, uint32_t ms)', '{', '\tif (screen >= UI_SCREEN_COUNT) return;', '\tui_next = screen; ui_go_how = anim; ui_go_ms = ms;', '\tif (ui_go_timer < 0) ui_go_timer = zl_ui_timer_add(0, ui_go_cb, NULL);', '}', '',
+		'void ui_previous_screen(int anim, uint32_t ms) { ui_go_anim(-1, anim, ms); }', '',
+		'void ui_go(int screen) { if (screen >= 0) ui_go_anim(screen, ZL_UI_SCR_NONE, 0); }', '',
 		'int ui_current(void) { return ui_cur; }', '',
-		'void ui_init(void)', '{', ...samples, ...fonts.add, ...themeCode(ir), ...fonts.theme, '\tui_show(0);', '\tui_user_init();', '}', ''].join('\n');
+		'void ui_init(void)', '{', ...samples, ...fonts.add, ...themeCode(ir), ...fonts.theme, ...(later.length ? [`\tfor (int i = 0; i < ${later.length}; i++) ui_after_open[i] = -1;`] : []), '\tui_show(0);', '\tui_user_init();', '}', ''].join('\n');
 
 	/* ---- ui_user.c (written once) ---- */
 	const u = ['/* ui_user.c: YOUR code for the UI "' + String(ir.name).replace(/\*\//g, '* /') + '".',

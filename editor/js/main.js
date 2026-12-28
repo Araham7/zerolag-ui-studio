@@ -18,6 +18,7 @@ import { ImagesPanel } from './image/panel.js';
 import { bringInside } from './core/shape.js';
 import { Layers } from './ui/layers.js';
 import { Props } from './ui/props.js';
+import { PlayMode } from './ui/play.js';
 import { icon } from './ui/icons.js';
 import { startControls, setBoardFormat } from './ui/controls.js';
 import { exportDialog, liveDialog } from './ui/export.js';
@@ -44,6 +45,7 @@ class App {
 		await this.startEngine();
 		this.storage = new Storage(this);
 		this.canvas = new CanvasView(this);
+		this.play = new PlayMode(this);
 		this.palette = new Palette(this);
 		this.panels = { icons: new IconsPanel(this), images: (this.images = new ImagesPanel(this)), fonts: new FontsPanel(this) };
 		$('out-fix').onclick = () => this.bringInside();
@@ -554,6 +556,7 @@ class App {
 			}
 			if (k === 'delete' || k === 'backspace') { e.preventDefault(); return this.deleteSelected(); }
 			if (k === 'escape') return this.select([]);
+			if (k === 'p') return this.play.start();
 			if (k === 'g') return this.toggleGrid('show');
 			if (k === 's') return this.toggleGrid('snap');
 			const arrows = { arrowleft: [-g, 0], arrowright: [g, 0], arrowup: [0, -g], arrowdown: [0, g] };

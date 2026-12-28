@@ -82,7 +82,8 @@ async function work(name, page, shot, phone) {
 
 const all = {};
 for (const name of want) {
-	const b = await engines[name].launch(), errors = []; all[name] = {};
+	/* Chromium without a window rounds letters to whole pixels on Linux; the one people use does not */
+	const b = await engines[name].launch(name === 'chromium' ? { args: ['--font-render-hinting=none'] } : {}), errors = []; all[name] = {};
 	for (const [kind, o] of [['laptop', { viewport: { width: 1366, height: 800 } }], ['phone', { viewport: { width: 390, height: 780 }, hasTouch: true, deviceScaleFactor: 2 }]]) {
 		const page = await (await b.newContext(o)).newPage(); page.setDefaultTimeout(15000);
 		page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });

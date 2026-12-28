@@ -44,5 +44,6 @@ jobs:
                   for x, i in enumerate(r):
                       if i: sheet.paste(i.resize((w, h), Image.LANCZOS), (x * w, y * h))
               b = io.BytesIO(); sheet.save(b, "JPEG", quality=72)
-              print(f"SHEET {kind} {base64.b64encode(b.getvalue()).decode()}")
+              t = base64.b64encode(b.getvalue()).decode()
+              for i in range(0, len(t), 6000): print(f"SHEET {kind} {t[i:i + 6000]}")
           PY

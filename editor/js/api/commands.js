@@ -11,6 +11,7 @@
  *
  * Errors are thrown as ApiError with a message that says how to fix the call. */
 
+import { parseColor, toHex, colorCodes, nearestName, onDisplay, COLOR_NAMES, COLOR_HELP } from '../core/color.js';
 import { check } from './schema.js';
 import { createDesign, migrate, validate, normalize, isCName, toCName } from '../core/model.js';
 import { addWidgets, removeWidgets, updateWidgets, moveInOrder, addScreen, removeScreen, updateScreen, updateDesign } from '../core/commands.js';
@@ -60,7 +61,12 @@ function checkProps(def, props, design) {
 		if (p.kind === 'number' && ((p.min !== undefined && v < p.min) || (p.max !== undefined && v > p.max))) fail(`${def.type}.${k} must be between ${p.min ?? '-∞'} and ${p.max ?? '∞'}.`);
 		if (p.kind === 'bool' && typeof v !== 'boolean') fail(`${def.type}.${k} must be true or false.`);
 		if ((p.kind === 'text' || p.kind === 'lines' || p.kind === 'color') && typeof v !== 'string') fail(`${def.type}.${k} must be text${p.kind === 'lines' ? ' (one item per line, split with \\n)' : ''}.`);
-		if (p.kind === 'color' && !/^#[0-9a-fA-F]{6}$/.test(v)) fail(`${def.type}.${k} must be a colour like "#22c55e".`);
+		if (p.kind === 'color') {   /* any colour code; the design keeps #rrggbb */
+			const q = parseColor(v);
+			if (!q) fail(`${def.type}.${k}: "${v}" is not a colour. ${COLOR_HELP}`);
+			if (q.a < 1) fail(`${def.type}.${k} can not be see-through (${v}). Give a colour without opacity.`);
+			props[k] = toHex(q);
+		}
 		if (p.kind === 'icon' || p.kind === 'font') {
 			if (typeof v !== 'string') fail(`${def.type}.${k} must be a name.`);
 			const a = design.assets || {};
@@ -384,6 +390,15 @@ export const COMMANDS = {
 		description: 'Put a widget at a place in the drawing order (0 = at the back).',
 		input: obj({ id: { type: 'string' }, index: { type: 'integer', minimum: 0 } }, ['id', 'index']),
 		run(c, a) { const { s, w } = findWidget(c, a.id); c.cmds.run(moveInOrder(s.id, w.id, a.index)); return { id: w.id, index: s.widgets.indexOf(w) }; },
+	},
+	convertColor: {
+		description: 'One colour in every notation: hex, rgb, hsl, hwb, lab, lch, oklab, oklch, its HTML name, RGB565 and RGB888 for C code, and what a 16-bit or 1-bit display shows. Every colour field of the other commands takes any of these too. Give nothing to get all HTML colour names.',
+		input: obj({ colour: { type: 'string', description: '#f80, tomato, hsl(32 100% 50%), 0xFC40...' } }),
+		run(c, a) {
+			if (!a.colour) return { names: Object.fromEntries(COLOR_NAMES) };
+			const q = parseColor(a.colour); if (!q) fail(`"${a.colour}" is not a colour. ${COLOR_HELP}`);
+			const s = colorCodes(q); return { ...s, opacity: q.a, nearestName: nearestName(q), onDisplay: { rgb565: toHex(onDisplay(q, 'rgb565')), mono: toHex(onDisplay(q, 'mono')) } };
+		},
 	},
 	undo: { description: 'Undo the last change (also one made by hand in Studio).', input: obj({}), run(c) { const l = c.cmds.state().undoLabel; c.cmds.undo(); return { undone: l || null }; } },
 	redo: { description: 'Redo.', input: obj({}), run(c) { const l = c.cmds.state().redoLabel; c.cmds.redo(); return { redone: l || null }; } },

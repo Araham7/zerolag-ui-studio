@@ -1,22 +1,25 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
 /* The Command API's picture commands. The work is done by the same code as
- * the image editor (editor/js/image/). In a browser tab every file Studio can
- * open works; in Node (the MCP server alone) JPG, PNG, GIF, BMP, TIFF, PSD,
- * TGA, QOI, PNM, XBM and C arrays do. */
+ * the image editor (editor/js/image/), in a browser tab and in Node.js. */
 
+import { parseColor, toHex, COLOR_HELP } from '../core/color.js';
 import * as O from '../image/ops.js';
 import * as F from '../image/formats.js';
 import { imageFrames, imageBytes, findImage } from '../image/store.js';
 import { putImage, putDrawnIcon, dropImage } from '../image/design.js';
+import { openBytes, openPdf } from '../image/open.js';
+import { encodeJPG, encodeWebP } from '../image/codecs.js';
 import { unb64 } from '../core/text.js';
 import { encodePNG, toBase64 } from './png.js';
 
 const obj = (props, required = []) => ({ type: 'object', properties: props, required, additionalProperties: false });
 const N = (d, minimum, maximum) => ({ type: 'number', description: d, ...(minimum !== undefined ? { minimum } : {}), ...(maximum !== undefined ? { maximum } : {}) });
-const zl = F.LIBS.zerolag.takes, FILES = ['png', 'gif', 'bmp', 'qoi', 'tga', 'ppm', 'pgm', 'pbm', 'xbm'];
+const zl = F.LIBS.zerolag.takes, FILES = ['png', 'jpg', 'webp', 'gif', 'bmp', 'qoi', 'tga', 'ppm', 'pgm', 'pbm', 'xbm'];
 
 /* one change of a picture: what each "do" takes, and how it is done */
-const COLOUR = { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' };
+const COLOUR = { type: 'string', description: 'any HTML / CSS colour code or name' };
+/* any colour code -> #rrggbb */
+const solid = (v, where) => { const c = parseColor(v); if (!c) throw new Error(`${where}: "${v}" is not a colour. ${COLOR_HELP}`); return toHex({ ...c, a: 1 }); };
 const STEPS = {
 	crop: { text: 'x, y, w, h: keep this part', need: ['x', 'y', 'w', 'h'], run: (m, a) => O.crop(m, a.x, a.y, a.w, a.h) },
 	trim: { text: 'cut empty edges; tolerance (12)', need: [], opt: ['tolerance'], run: (m, a) => O.trim(m, a.tolerance ?? 12) },
@@ -25,19 +28,20 @@ const STEPS = {
 	rotate: { text: 'angle in degrees, clockwise, any number; keepSize: true cuts the corners; background', need: ['angle'], opt: ['keepSize', 'background', 'how'], run: (m, a) => O.rotate(m, a.angle, { grow: !a.keepSize, bg: a.background || null, smooth: a.how !== 'pixel' }) },
 	flip: { text: 'way: horizontal (left / right) or vertical (up / down)', need: ['way'], run: (m, a) => (a.way === 'vertical' ? O.flipV(m) : O.flipH(m)) },
 	adjust: { text: 'values: ' + O.ADJUST.map((p) => `${p.key} ${p.min}..${p.max}`).join(', '), need: ['values'], run: (m, a) => { const bad = Object.keys(a.values).find((k) => !O.ADJUST.some((p) => p.key === k)); if (bad) throw new Error(`adjust has no "${bad}" (it has: ${O.ADJUST.map((p) => p.key).join(', ')})`); return O.adjust(m, a.values); } },
-	effect: { text: 'effect: an id from listImageTools; values: its settings', need: ['effect'], opt: ['values'], run(m, a) { const e = O.EFFECTS.find((x) => x.id === a.effect); if (!e) throw new Error(`no effect "${a.effect}". Effects: ${O.EFFECTS.map((x) => x.id).join(', ')}`); const bad = Object.keys(a.values || {}).find((k) => !e.params.some((p) => p.key === k)); if (bad) throw new Error(`${e.id} has no setting "${bad}" (it has: ${e.params.map((p) => p.key).join(', ') || 'none'})`); return O.effect(m, e.id, a.values); } },
+	effect: { text: 'effect: an id from listImageTools; values: its settings', need: ['effect'], opt: ['values'], run(m, a) { const e = O.EFFECTS.find((x) => x.id === a.effect); if (!e) throw new Error(`no effect "${a.effect}". Effects: ${O.EFFECTS.map((x) => x.id).join(', ')}`); const bad = Object.keys(a.values || {}).find((k) => !e.params.some((p) => p.key === k)); if (bad) throw new Error(`${e.id} has no setting "${bad}" (it has: ${e.params.map((p) => p.key).join(', ') || 'none'})`); return O.effect(m, e.id, Object.fromEntries(Object.entries(a.values || {}).map(([k, v]) => [k, e.params.find((p) => p.key === k).colour ? solid(v, k) : v]))); } },
 };
 const STEP = obj({ do: { type: 'string', enum: Object.keys(STEPS) }, x: N('crop'), y: N('crop'), w: N('crop, resize', 1, O.MAX_SIDE), h: N('crop, resize', 1, O.MAX_SIDE), mode: { type: 'string', enum: ['stretch', 'fit', 'fill'] }, how: { type: 'string', enum: ['smooth', 'sharp', 'soft', 'pixel'] },
 	angle: N('rotate'), keepSize: { type: 'boolean' }, background: COLOUR, way: { type: 'string', enum: ['horizontal', 'vertical'] }, tolerance: N('trim', 0, 255), values: { type: 'object' }, effect: { type: 'string' } }, ['do']);
 const STEPS_IN = { type: 'array', items: STEP, description: 'changes, done in this order: ' + Object.entries(STEPS).map(([k, s]) => `${k} (${s.text})`).join('; ') + '. Example: [{"do":"effect","effect":"nobg"},{"do":"resize","w":64},{"do":"rotate","angle":17}]' };
 const LOOK = { dither: { type: 'string', enum: Object.keys(F.DITHER), description: 'default none; floyd looks best for photos in few colours' }, level: { type: 'integer', minimum: 0, maximum: 255, description: '1-bit formats: brighter than this is on (128)' }, invert: { type: 'boolean' }, palette: { type: 'string', enum: Object.keys(F.PALETTES), description: 'palette formats; auto = the best colours of this picture' }, background: { ...COLOUR, description: 'colour under see-through parts, for formats without them' } };
-const look = (a) => ({ dither: a.dither, level: a.level, invert: a.invert, palette: a.palette, bg: a.background });
-const SOURCE = { data: { type: 'string', description: 'the picture file as base64 (JPG, PNG, GIF, BMP, TIFF, PSD, TGA, QOI, PBM / PGM / PPM; with a linked Studio tab also WebP, AVIF, SVG, PDF). With the MCP server, addImageFile reads a file for you' }, code: { type: 'string', description: 'or: C code of a picture array (drawBitmap, XBM, RGB565...); its size is read from names like logo_W 64 or from 64x64' }, page: { type: 'integer', minimum: 1, description: 'PDF: which page (1)' } };
+
+const SOURCE = { data: { type: 'string', description: 'the picture file as base64 (JPG, PNG, WebP, GIF, SVG, PDF, HEIC, AVIF, BMP, ICO, TIFF, PSD, TGA, QOI, PBM / PGM / PPM). With the MCP server, addImageFile reads a file for you' }, code: { type: 'string', description: 'or: C code of a picture array (drawBitmap, XBM, RGB565...); its size is read from names like logo_W 64 or from 64x64' }, page: { type: 'integer', minimum: 1, description: 'PDF: which page (1)' }, password: { type: 'string', description: 'PDF with a password' } };
 
 export function imageCommands({ fail, tkOf, screenOf, outside }) {
 	const target = (c) => ({ design: c.model.design, run: (x) => c.cmds.run(x) });
 	const say = (what, run) => { try { return run(); } catch (e) { return fail(`${what}: ${e.message}.`.replace(/\.\.$/, '.')); } };
 	const recOf = (c, id) => findImage(c.model.design, id) || fail(`No picture "${id}" in this design. Pictures: ${(c.model.design.assets?.images || []).map((x) => x.id).join(', ') || 'none'}. Use listImages.`);
+	const look = (a) => ({ dither: a.dither, level: a.level, invert: a.invert, palette: a.palette, bg: a.background && say('background', () => solid(a.background, 'The colour')) });
 	const brief = (r) => ({ id: r.id, name: r.name, w: r.w, h: r.h, format: r.fmt, frames: r.frames.length, flashBytes: imageBytes(r) });
 	const framesOf = (r) => imageFrames(r).map((img, i) => ({ img, ms: r.ms[i] || 100 }));
 	async function read(c, a) {
@@ -46,13 +50,9 @@ export function imageCommands({ fail, tkOf, screenOf, outside }) {
 		let u; try { u = unb64(a.data.replace(/^data:[^,]*,/, '').replace(/\s+/g, '')); } catch { fail('data is not base64.'); }
 		if (!u.length) fail('data is empty.');
 		try {
-			if (c.openPicture) return await c.openPicture(u, a.name || 'picture', a.page || 1);
-			let r = await F.decode(u, a.name || '');
-			if (!r && u[0] === 0x89 && u[1] === 0x50) r = { frames: [{ img: await F.readPNG(u), ms: 100 }] };
-			if (!r && u[0] === 0xff && u[1] === 0xd8) r = { frames: [{ img: await F.readJPG(u), ms: 100 }] };
-			if (!r) throw new Error('only a browser can read this kind of file (WebP, AVIF, SVG, PDF). Link a Studio tab (liveLink) and try again, or give a PNG or JPG; for an SVG shape in one colour use addIcon');
-			const k = O.MAX_SIDE / Math.max(r.frames[0].img.w, r.frames[0].img.h);
-			return k < 1 ? { frames: r.frames.map((f) => ({ ...f, img: O.resize(f.img, f.img.w * k, f.img.h * k) })) } : r;
+			const r = await openBytes(u, a.name || 'picture'); if (!r.pdf) return r;
+			const doc = await openPdf(r.pdf, a.password);
+			try { const n = a.page || 1; if (n > doc.pages) throw new Error(`this PDF has ${doc.pages} page${doc.pages === 1 ? '' : 's'}`); return { frames: [{ img: await doc.page(n), ms: 100 }] }; } finally { doc.close(); }
 		} catch (e) { return fail(`The picture was not read: ${e.message}.`); }
 	}
 	function steps(frames, list = []) {
@@ -60,6 +60,7 @@ export function imageCommands({ fail, tkOf, screenOf, outside }) {
 			const S = STEPS[s.do], miss = S.need.find((k) => !(k in s)), known = ['do', ...S.need, ...(S.opt || [])], odd = Object.keys(s).find((k) => !known.includes(k));
 			if (miss) fail(`steps[${i}] (${s.do}) needs "${miss}": ${S.text}.`);
 			if (odd) fail(`steps[${i}] (${s.do}) has no "${odd}". It takes ${S.text}.`);
+			if (s.background) s = { ...s, background: say(`steps[${i}] (${s.do})`, () => solid(s.background, 'background')) };
 			frames = say(`steps[${i}] (${s.do})`, () => frames.map((f) => ({ ...f, img: S.run(f.img, s) })));
 		});
 		return frames;
@@ -119,7 +120,7 @@ export function imageCommands({ fail, tkOf, screenOf, outside }) {
 		},
 		convertImage: {
 			description: 'Convert a picture (of the design: id; or a file: data; or C code: code) without changing the design. to: "c" gives a .h file for a library (TFT_eSPI, Adafruit GFX, U8g2, LVGL, zerolag-ui, plain C) in a pixel format; or a file type, as base64.',
-			input: obj({ id: { type: 'string' }, ...SOURCE, name: { type: 'string' }, steps: STEPS_IN, to: { type: 'string', enum: ['c', ...FILES] }, library: { type: 'string', enum: Object.keys(F.LIBS), description: 'for c (default plain)' }, format: { type: 'string', enum: F.PIXELS.map((p) => p.id), description: 'for c (default: the first one the library takes)' }, highByteFirst: { type: 'boolean', description: 'rgb565 with the bytes swapped' }, bmpBits: { type: 'integer', enum: [1, 4, 8, 16, 24, 32] }, ...LOOK }, ['to']),
+			input: obj({ id: { type: 'string' }, ...SOURCE, name: { type: 'string' }, steps: STEPS_IN, to: { type: 'string', enum: ['c', ...FILES] }, library: { type: 'string', enum: Object.keys(F.LIBS), description: 'for c (default plain)' }, format: { type: 'string', enum: F.PIXELS.map((p) => p.id), description: 'for c (default: the first one the library takes)' }, highByteFirst: { type: 'boolean', description: 'rgb565 with the bytes swapped' }, quality: { type: 'integer', minimum: 1, maximum: 100, description: 'jpg, webp (80)' }, bmpBits: { type: 'integer', enum: [1, 4, 8, 16, 24, 32] }, ...LOOK }, ['to']),
 			async run(c, a) {
 				const r = a.id ? recOf(c, a.id) : null; if (r && (a.data || a.code)) fail('Give id, data or code, one of them.');
 				const frames = steps(r ? framesOf(r) : (await read(c, a)).frames, a.steps), m = frames[0].img, name = (a.name || r?.id || 'picture').replace(/\.[a-z0-9]{1,5}$/i, ''), o = look(a);
@@ -129,17 +130,26 @@ export function imageCommands({ fail, tkOf, screenOf, outside }) {
 					const f = F.pixelFormat(id), swap = !!a.highByteFirst && id === 'rgb565', data = frames.map((x) => ({ ms: x.ms, data: F.toPixels(x.img, id, { ...o, swap }).data }));
 					return { file: name.replace(/[^\w-]+/g, '_') + '.h', w: m.w, h: m.h, format: id, frames: frames.length, flashBytes: F.byteSize(f, m.w, m.h) * frames.length, text: F.cHeader({ name, id, w: m.w, h: m.h, lib: a.library || 'plain', swap, frames: data }) };
 				}
-				const u = a.to === 'png' ? await encodePNG(m.d, m.w, m.h, c.deflate) : a.to === 'gif' ? F.encodeGIF(frames, o) : a.to === 'bmp' ? F.encodeBMP(m, a.bmpBits || 24, o) : a.to === 'qoi' ? F.encodeQOI(m) : a.to === 'tga' ? F.encodeTGA(m) : a.to === 'xbm' ? F.encodeXBM(m, name, o) : F.encodePNM(m, a.to, o);
+				const u = a.to === 'png' ? await encodePNG(m.d, m.w, m.h, c.deflate) : a.to === 'jpg' ? await encodeJPG(O.background(m, o.bg || '#ffffff'), a.quality || 80) : a.to === 'webp' ? await encodeWebP(m, a.quality || 80) : a.to === 'gif' ? F.encodeGIF(frames, o) : a.to === 'bmp' ? F.encodeBMP(m, a.bmpBits || 24, o) : a.to === 'qoi' ? F.encodeQOI(m) : a.to === 'tga' ? F.encodeTGA(m) : a.to === 'xbm' ? F.encodeXBM(m, name, o) : F.encodePNM(m, a.to, o);
 				return { file: `${name}.${a.to}`, w: m.w, h: m.h, bytes: u.length, base64: toBase64(u) };
 			},
 		},
 		drawIcon: {
-			description: 'Draw an own icon pixel by pixel. rows: one text per row, "#" (or X, 1) is on, "." (or space, 0) is off, "+" is half; all rows equally long, 4 to 48 pixels. Square 16 (OLED) or 24 looks best. Use it like any icon: icon settings, or ":name:" in a text. One undo step.',
-			input: obj({ name: { type: 'string', minLength: 1 }, rows: { type: 'array', items: { type: 'string' } } }, ['name', 'rows']),
+			description: 'Draw an own icon pixel by pixel. rows: one text per row, "#" (or X, 1) is on, "." (or space, 0) is off, "+" is half; all rows equally long, 4 to 48 pixels. Square 16 (OLED) or 24 looks best. Use it like any icon: icon settings, or ":name:" in a text. An icon like this has one colour, that of its text. For more colours give colours: which letter is which colour ("#" may be one of them); it becomes a small picture then, for the src setting of an image widget. One undo step.',
+			input: obj({ name: { type: 'string', minLength: 1 }, rows: { type: 'array', items: { type: 'string' } }, colours: { type: 'object', additionalProperties: COLOUR, description: 'one letter -> any colour code, for example {"r":"tomato","y":"#fc0","g":"hsl(140 60% 45%)"}; "." and space stay see-through' } }, ['name', 'rows']),
 			run(c, a) {
 				const h = a.rows.length, w = a.rows[0]?.length || 0;
 				if (w < 4 || h < 4 || w > 48 || h > 48) fail(`The icon is ${w} x ${h}; it must be 4 to 48 pixels each way.`);
 				const i = a.rows.findIndex((r) => r.length !== w); if (i >= 0) fail(`rows[${i}] has ${a.rows[i].length} pixels, the first row has ${w}.`);
+				if (a.colours) {
+					if (tkOf(c).mono) fail('This board has a 1-bit display. Leave colours out.');
+					const map = new Map([['.', [0, 0, 0, 0]], [' ', [0, 0, 0, 0]]]);
+					for (const [k, v] of Object.entries(a.colours)) { const q = parseColor(v); if ([...k].length !== 1) fail(`colours: "${k}" must be one letter.`); if (!q) fail(`colours.${k}: "${v}" is not a colour. ${COLOR_HELP}`); map.set(k, [q.r, q.g, q.b, Math.round(q.a * 255)]); }
+					const img = O.image(w, h);
+					a.rows.forEach((r, y) => [...r].forEach((ch, x) => img.d.set(map.get(ch) || fail(`rows[${y}] has "${ch}", but colours has no "${ch}". It has: ${Object.keys(a.colours).join(', ')}.`), (y * w + x) * 4)));
+					const n = new Set([...map.values()].map(String)).size, rec = say('The icon', () => putImage(target(c), { name: a.name, fmt: n <= 4 ? 'i2' : n <= 16 ? 'i4' : 'i8', frames: [{ img, ms: 100 }], opts: {} }));
+					return { picture: rec.id, ...brief(rec), use: `addWidget type "image", props {"src":"${rec.id}"}` };
+				}
 				const id = say('The icon', () => putDrawnIcon(target(c), a.name, O.mapPixels(O.image(w, h), (r, g, b, al, x, y) => [255, 255, 255, /[#Xx1]/.test(a.rows[y][x]) ? 255 : a.rows[y][x] === '+' ? 128 : 0])));
 				return { icon: id, use: tkOf(c).mono ? `icon settings: "${id}"` : `icon settings: "${id}"; in a text: ":${id}: ..."` };
 			},

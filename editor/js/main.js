@@ -19,6 +19,7 @@ import { bringInside } from './core/shape.js';
 import { Layers } from './ui/layers.js';
 import { Props } from './ui/props.js';
 import { icon } from './ui/icons.js';
+import { startControls, setBoardFormat } from './ui/controls.js';
 import { exportDialog, liveDialog } from './ui/export.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,6 +40,7 @@ class App {
 	async start() {
 		await this.reg.loadAll(new URL('../plugins/index.json', import.meta.url));
 		if (!this.reg.toolkits.size) throw new Error('No toolkit plugin could be loaded.');
+		startControls(); setBoardFormat(() => this.model.design?.display.color);
 		await this.startEngine();
 		this.storage = new Storage(this);
 		this.canvas = new CanvasView(this);
@@ -372,7 +374,7 @@ class App {
 			<p class="copyright">© 2026 Araham Abeddin. Licensed under the Apache License 2.0. Anyone who passes Studio on must keep its NOTICE file and the credit to Araham Abeddin.<br>
 			<a href="https://github.com/Araham7/zerolag-ui-studio" target="_blank" rel="noopener">github.com/Araham7/zerolag-ui-studio</a></p>
 			<h3 style="margin:14px 0 4px;font-size:13px">Plugins and their licenses</h3>${list}
-			<div class="plug"><b>pdf.js <small>6.5.438</small><span class="lic">Apache-2.0</span></b><small>opens PDF files in the image editor; not part of exports</small><br><small>© Mozilla Foundation and contributors</small></div>`,
+			<div class="plug"><b>Libraries <span class="lic">open source</span></b><small>resvg (MPL-2.0) draws SVG, PDFium (BSD) draws PDF pages, libwebp, libavif, MozJPEG and pdf.js read and write pictures, libheif (LGPL-3.0) reads HEIC, HarfBuzz (MIT) joins letters, woff2 and fflate (MIT) unpack files; fonts Inter, JetBrains Mono and Noto (OFL). None of them is part of exports. <a href="https://github.com/Araham7/zerolag-ui-studio/tree/main/editor/vendor" target="_blank" rel="noopener">All licenses</a></small></div>`,
 		[['cancel', 'Close', 'primary']]);
 	}
 

@@ -10,6 +10,7 @@ import { pixelFormat, readC } from './formats.js';
 import { openFile, openPdf, toCanvas, ACCEPT } from './open.js';
 import { imageFrames, imageBytes } from './store.js';
 import { ImageEditor, editDoc } from './editor.js';
+import { pasteDialog } from '../ui/clipboard.js';
 import { icon } from '../ui/icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -85,8 +86,8 @@ export class ImagesPanel {
 		} finally { doc.close(); }
 	}
 	async paste() {
-		try { for (const it of await navigator.clipboard.read()) { const t = it.types.find((x) => x.startsWith('image/')); if (t) return this.openFile(new File([await it.getType(t)], 'pasted.png', { type: t })); if (it.types.includes('text/plain')) { const s = await (await it.getType('text/plain')).text(); if (this.text(s)) return; } } } catch { return this.app.toast('The browser did not allow reading the clipboard. Use Open, or press Ctrl V.', true); }
-		this.app.toast('There is no picture in the clipboard.', true);
+		const r = await pasteDialog(this.app); if (!r) return;
+		if (r.file) this.openFile(r.file); else if (!this.text(r.text)) this.app.toast('This text is not SVG code or a C array of a picture.', true);
 	}
 	/* pasted text: SVG code or a C array */
 	text(s) {

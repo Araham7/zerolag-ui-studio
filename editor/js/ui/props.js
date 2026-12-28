@@ -58,7 +58,7 @@ export class Props {
 		const c = place(d.display, this.app.reg.shapes)(w), rect = isRect(d.display);
 		if (c === 'in') return '<div id="shape-warn" hidden></div>';
 		const name = (this.app.reg.shapes.get(d.display.shape?.type)?.name || 'shaped').split(' (')[0].toLowerCase();
-		return `<div class="shape-warn" id="shape-warn">⚠ ${c === 'out' ? 'This widget is fully outside' : 'Part of this widget is outside'} the ${rect ? '' : esc(name) + ' '}screen. ${c === 'out' ? 'It will not show on the board.' : 'The cut part will not show on the board.'} Move it in or make it smaller.</div>`;
+		return `<div class="shape-warn" id="shape-warn">${icon('warn')} ${c === 'out' ? 'This widget is fully outside' : 'Part of this widget is outside'} the ${rect ? '' : esc(name) + ' '}screen. ${c === 'out' ? 'It will not show on the board.' : 'The cut part will not show on the board.'} Move it in or make it smaller.</div>`;
 	}
 
 	/* ------------------------------------------------------- one widget */
@@ -128,9 +128,12 @@ export class Props {
 				return f.value;
 			};
 			if (kind === 'bool' || f.tagName === 'SELECT' || f.type === 'color') {
+				let was;
+				/* the colour wheel is open: show it at once, one undo step when it closes */
+				if (f.type === 'color') f.oninput = () => { was ??= get(key) ?? def?.props.find((p) => 'props.' + p.key === key)?.default; set(key, read()); app.canvas.render(); };
 				f.onchange = () => {
-					const before = get(key) ?? (def?.props.find((p) => 'props.' + p.key === key)?.default);
-					const after = read();
+					const before = was ?? get(key) ?? (def?.props.find((p) => 'props.' + p.key === key)?.default);
+					const after = read(); was = undefined;
 					set(key, after);
 					commit(key, before, after, 'Change ' + key.replace('props.', ''));
 				};
@@ -184,7 +187,7 @@ export class Props {
 	/* small button that puts an icon into a text */
 	insertBtn(p) {
 		if (this.app.toolkit().mono && !p.icons) return '';
-		return `<button class="mini ins" type="button" data-ins="${p.key}" data-set="${p.icons || ''}" title="Insert an icon">☺</button>`;
+		return `<button class="mini ins" type="button" data-ins="${p.key}" data-set="${p.icons || ''}" title="Insert an icon">${icon('smile')}</button>`;
 	}
 
 	bindIcons(w, def, put) {
@@ -396,8 +399,8 @@ export class Props {
 		if (sh.type !== 'rect') {
 			const outs = app.canvas.outside?.size || 0;
 			html += `<p class="hint">The framebuffer is still ${d.display.w} × ${d.display.h} pixels; the dimmed part is what the panel does not show. The export writes this shape as a table, so zerolag-ui on the board does not draw or send the dimmed part.</p>`;
-			if (outs) html += `<div class="shape-warn">⚠ ${outs} widget${outs === 1 ? ' is' : 's are'} outside the shape on this screen (red box).</div>`;
-		} else if (app.canvas.outside?.size) html += `<div class="shape-warn">⚠ ${app.canvas.outside.size} widget${app.canvas.outside.size === 1 ? ' is' : 's are'} outside the screen (red box). Tap <b>Bring inside</b> above the canvas.</div>`;
+			if (outs) html += `<div class="shape-warn">${icon('warn')} ${outs} widget${outs === 1 ? ' is' : 's are'} outside the shape on this screen (red box).</div>`;
+		} else if (app.canvas.outside?.size) html += `<div class="shape-warn">${icon('warn')} ${app.canvas.outside.size} widget${app.canvas.outside.size === 1 ? ' is' : 's are'} outside the screen (red box). Tap <b>Bring inside</b> above the canvas.</div>`;
 		return html;
 	}
 

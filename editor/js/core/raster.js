@@ -1,7 +1,6 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* Draws SVG icons and TrueType letters without a browser, for the MCP server
- * and scripts in Node.js. In a Studio tab the browser draws them
- * (ui/fonts.js); both give the same kind of pictures (core/text.js). */
+/* Draws SVG icons and the letters of fonts, in the editor and in Node.js, so
+ * they have the same pixels in every browser (the pictures: core/text.js). */
 
 import { FONT_SIZES, OWN_SIZES, pack4, packGlyphs, b64 } from './text.js';
 
@@ -151,7 +150,7 @@ const SKIP = new Set(['defs', 'title', 'desc', 'metadata', 'clippath', 'lineargr
 const PASS = new Set(['svg', 'g', 'a', 'animate', 'animatetransform', 'animatemotion', 'set']);
 
 /* SVG code -> shapes [{ polys (in the viewBox's units), evenodd, alpha }], box */
-function readSvg(text) {
+function readSvg(text, first) {
 	if (text.length > 1e6) throw new Error('the SVG is bigger than 1 MB');
 	const src = text.replace(/<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!DOCTYPE[^>]*>/gi, '');
 	const shapes = [], stack = [];
@@ -179,9 +178,10 @@ function readSvg(text) {
 			if (w && h) subs = pathLines(rx ? `M${x + rx} ${y}H${x + w - rx}A${rx} ${ry} 0 0 1 ${x + w} ${y + ry}V${y + h - ry}A${rx} ${ry} 0 0 1 ${x + w - rx} ${y + h}H${x + rx}A${rx} ${ry} 0 0 1 ${x} ${y + h - ry}V${y + ry}A${rx} ${ry} 0 0 1 ${x + rx} ${y}Z` : `M${x} ${y}H${x + w}V${y + h}H${x}Z`);
 		} else if (t === 'line') subs = [{ p: [n('x1'), n('y1'), n('x2'), n('y2')], closed: false }];
 		else if (t === 'polyline' || t === 'polygon') { const p = nums(at.points); if (p.length > 3) subs = [{ p: p.slice(0, p.length & ~1), closed: t === 'polygon' }]; }
-		else if (!PASS.has(t)) throw new Error(`the SVG uses <${tag}>, which only a browser can draw. Link a Studio tab (liveLink), or use an SVG with paths only`);
-		if (at.mask && at.mask !== 'none') throw new Error('the SVG uses a mask, which only a browser can draw. Link a Studio tab (liveLink), or use an SVG with paths only');
-		if (subs && s.a > 0 && s.visibility !== 'hidden') {
+		else if (!PASS.has(t) && !first) throw Object.assign(new Error(`the SVG uses <${tag}>`), { complex: true });
+		if (at.mask && at.mask !== 'none' && !first) throw Object.assign(new Error('the SVG uses a mask'), { complex: true });
+		if (first && subs?.[0] && t !== 'line') { const p = subs[0].p, o = []; for (let i = 0; i < p.length; i += 2) o.push(s.m[0] * p[i] + s.m[2] * p[i + 1] + s.m[4], s.m[1] * p[i] + s.m[3] * p[i + 1] + s.m[5]); return o; }
+		if (!first && subs && s.a > 0 && s.visibility !== 'hidden') {
 			const move = (p) => { const o = []; for (let i = 0; i < p.length; i += 2) o.push(s.m[0] * p[i] + s.m[2] * p[i + 1] + s.m[4], s.m[1] * p[i] + s.m[3] * p[i + 1] + s.m[5]); return o; };
 			if (s.fill !== 'none' && s.fill !== 'transparent') shapes.push({ polys: subs.map((x) => move(x.p)), evenodd: s['fill-rule'] === 'evenodd', alpha: s.a * (s['fill-opacity'] ?? 1) });
 			if (s.stroke !== 'none' && s.stroke !== 'transparent' && parseFloat(s['stroke-width']) > 0) shapes.push({ polys: strokePolys(subs, parseFloat(s['stroke-width']), s['stroke-linecap'], s['stroke-linejoin'], parseFloat(s['stroke-miterlimit'])).map(move), stroke: true, alpha: s.a * (s['stroke-opacity'] ?? 1) });
@@ -189,10 +189,13 @@ function readSvg(text) {
 		if (!self) { stack.push(st); st = s; }
 	}
 	if (!box) throw new Error('this is not SVG code');
+	if (first) return null;
 	return { shapes, box };
 }
 
-/* SVG code -> { 16: base64, 24: ..., 32: ..., 48: ... }, like rasterizeSvg() in ui/fonts.js */
+/* the outline of the first shape in SVG code: [x, y, ...] */
+export const firstOutline = (text) => readSvg(text, true);
+/* SVG code -> { 16: base64, 24: ..., 32: ..., 48: ... } */
 export function svgPictures(text) {
 	const { shapes, box: [bx, by, bw, bh] } = readSvg(text), out = {};
 	let ink = 0;
@@ -238,13 +241,13 @@ export function rupee(px, cap, bar, base) {
 /* ---------------------------------------------------------- TrueType */
 
 /* .ttf bytes -> { ascent, descent, upem, glyph(code point) -> { adv, subs } | null } */
-export function readTtf(buffer) {
+export function readTtf(buffer, otf) {
 	const v = new DataView(buffer instanceof ArrayBuffer ? buffer : buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength));
 	const kind = v.byteLength > 12 ? v.getUint32(0) : 0;
-	if (kind !== 0x00010000 && kind !== 0x74727565) throw new Error('this is not a TrueType (.ttf) file. In a Studio tab the browser also reads .otf and .woff2');
+	if (kind !== 0x00010000 && kind !== 0x74727565 && !(kind === 0x4F54544F && otf)) throw new Error('this is not a font file (.ttf, .otf, .woff or .woff2)');
 	const T = {};
 	for (let i = 0; i < v.getUint16(4); i++) { const o = 12 + i * 16; T[String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3))] = v.getUint32(o + 8); }
-	if (!T.glyf || !T.cmap || !T.loca || !T.hmtx) throw new Error('the font file has no TrueType outlines');
+	if (!T.cmap || !T.hmtx || !(otf || (T.glyf && T.loca))) throw new Error('the font file has no TrueType outlines');
 	const upem = v.getUint16(T.head + 18), long = v.getInt16(T.head + 50), nHM = v.getUint16(T.hhea + 34);
 	let ascent = v.getInt16(T.hhea + 4), descent = -v.getInt16(T.hhea + 6);
 	if (T['OS/2'] && v.getUint16(T['OS/2'] + 62) & 128) { ascent = v.getInt16(T['OS/2'] + 68); descent = -v.getInt16(T['OS/2'] + 70); }
@@ -265,6 +268,7 @@ export function readTtf(buffer) {
 	};
 	const at = (g) => (long ? v.getUint32(T.loca + g * 4) : v.getUint16(T.loca + g * 2) * 2);
 	const outline = (g, depth = 0) => {
+		if (otf) return pathLines(otf(g)).map((x) => x.p);
 		const a = at(g), subs = [];
 		if (a === at(g + 1) || depth > 6) return subs;
 		let o = T.glyf + a;
@@ -312,10 +316,10 @@ export function readTtf(buffer) {
 	return { ascent, descent, upem, glyph(cp) { const g = gid(cp); return g ? { adv: v.getUint16(T.hmtx + Math.min(g, nHM - 1) * 4), subs: outline(g) } : null; } };
 }
 
-/* .ttf bytes -> { px: glyph set }, like rasterizeFont() in ui/fonts.js */
-export function fontPictures(buffer, chars) {
-	const f = readTtf(buffer), list = chars.map((cp) => [cp, f.glyph(cp)]).filter(([, g]) => g), sizes = {};
-	if (list.length < 10) throw new Error('this font has no Latin letters');
+/* font bytes -> { px: glyph set }. otf: outlines of an .otf file (image/codecs.js) */
+export function fontPictures(buffer, chars, otf) {
+	const f = readTtf(buffer, otf), list = chars.map((cp) => [cp, f.glyph(cp)]).filter(([, g]) => g), sizes = {};
+	if (list.length < 10) throw new Error('this font has no Latin letters. For Hindi, Urdu, Bangla and other languages Studio uses zerolag-ui\'s own fonts.');
 	const top = (cp) => Math.max(0, ...(f.glyph(cp)?.subs || []).flatMap((p) => p.filter((_, i) => i % 2))) / f.upem;
 	const low = (cp) => Math.min(...(f.glyph(cp)?.subs || [[0, 0]]).flatMap((p) => p.filter((_, i) => i % 2))) / f.upem;
 	for (const px of FONT_SIZES) {

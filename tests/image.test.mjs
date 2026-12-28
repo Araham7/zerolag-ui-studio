@@ -4,7 +4,11 @@
 // Run: node tests/image.test.mjs
 import assert from 'node:assert/strict';
 import * as O from '../editor/js/image/ops.js';
+import { readFileSync } from 'node:fs';
 import * as F from '../editor/js/image/formats.js';
+import { openBytes, openPdf, drawSvg, pictureFile } from '../editor/js/image/open.js';
+import { drawText } from '../editor/js/image/codecs.js';
+import { Stroke } from '../editor/js/image/brush.js';
 import { packImage, imageFrames, imageData, imageBytes, liteImage, imageProblems } from '../editor/js/image/store.js';
 import { iconPictures } from '../editor/js/image/design.js';
 import { createDesign, migrate, validate, VERSION } from '../editor/js/core/model.js';
@@ -98,5 +102,26 @@ await test('pictures in a design: packed, checked, for the OLED, as an icon', ()
 	assert.ok(Object.keys(iconPictures(shape())).length >= 4); assert.throws(() => iconPictures(O.image(8, 8)), /empty/);
 	const old = createDesign({ name: 'x', board: 'custom', toolkit: 'zerolag-ui', screen: { w: 9, h: 9, color: 'rgb565' }, theme: 'dark' }); old.version = 4; delete old.assets.images;
 	const n = migrate(old); assert.equal(n.version, VERSION); assert.deepEqual(n.assets.images, []);
+});
+
+await test('phone photos (HEIC, AVIF, WebP), PDF, ICO, SVG and text without a browser', async () => {
+	const file = (n) => new Uint8Array(readFileSync(new URL('files/' + n, import.meta.url))), diff = (a, b) => { assert.deepEqual([a.w, a.h], [b.w, b.h]); let s = 0; a.d.forEach((v, i) => { s += Math.abs(v - b.d[i]); }); return s / a.d.length; };
+	const ref = (await openBytes(file('photo.heic'), 'a.heic')).frames[0].img;
+	for (const n of ['photo.avif', 'photo.webp']) assert.ok(diff((await openBytes(file(n), n)).frames[0].img, ref) < 6, n);
+	const mv = await openBytes(file('moving.webp'), 'm.webp'); assert.deepEqual(mv.frames.map((f) => f.ms), [80, 90, 100]);
+	assert.ok((await openBytes(file('icon.ico'), 'i.ico')).frames[0].img.w >= 16);
+	const pdf = await openPdf(file('pages.pdf')); assert.ok(pdf.pages >= 2); assert.equal((await pdf.page(2, 300)).w >= 100, true); pdf.close();
+	const svg = await drawSvg('<svg viewBox="0 0 10 10"><rect width="5" height="10" fill="tomato"/></svg>', 20, 20); assert.deepEqual([...svg.d.slice(0, 4)], [255, 99, 71, 255]); assert.equal(svg.d[15 * 4 + 3], 0);
+	for (const k of ['jpg', 'webp', 'png']) { const u = new Uint8Array(await (await pictureFile(ref, k, 90)).arrayBuffer()), d = diff((await openBytes(u, 'x.' + k)).frames[0].img, ref); assert.ok(k === 'png' ? d === 0 : d < 4, `${k} ${d}`); }
+	assert.ok((await drawText('नमस्ते دنیا Hello', { size: 30, colour: '#ff0000' })).w > 100); await assert.rejects(async () => drawText('漢字', { size: 20, colour: '#000000' }));
+});
+await test('pen, eraser and shapes: the same pixels everywhere', () => {
+	const red = { r: 255, g: 0, b: 0, a: 1 }, on = (s) => { let n = 0; for (let i = 3; i < s.out.d.length; i += 4) n += s.out.d[i] > 127; return n; };
+	let s = new Stroke(O.image(16, 16), { size: 1 }, red); s.line([2.5, 3.5], [9.5, 3.5]); assert.equal(on(s), 8); assert.deepEqual([...s.out.d.slice((3 * 16 + 2) * 4, (3 * 16 + 2) * 4 + 4)], [255, 0, 0, 255]);
+	s = new Stroke(O.image(16, 16), { size: 2 }, red); s.shape('rect', [2, 2], [12, 10]); assert.equal(on(s), 10 * 8 - 6 * 4); s = new Stroke(O.image(16, 16), { size: 2, solid: true }, red); s.shape('rect', [12, 10], [2, 2]); assert.equal(on(s), 80);
+	s = new Stroke(O.image(40, 40), { size: 1, solid: true, smooth: true }, red); s.shape('oval', [4, 4], [36, 36]); assert.ok(Math.abs(on(s) - Math.PI * 256) < 12, String(on(s)));
+	const full = O.image(8, 8); full.d.fill(255); s = new Stroke(full, { size: 4 }, null); s.line([4, 4], [4, 4]); assert.equal(on(s), 48);
+	/* half see-through colour, painted twice in one stroke: not darker */
+	s = new Stroke(O.image(8, 8), { size: 3 }, { ...red, a: 0.5 }); s.line([4.5, 4.5], [4.5, 4.5]); s.line([4.5, 4.5], [4.5, 4.5]); assert.equal(s.out.d[(4 * 8 + 4) * 4 + 3], 128);
 });
 console.log(`${done} image tests passed`);

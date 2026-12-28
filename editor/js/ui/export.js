@@ -7,8 +7,8 @@
 import { generate } from '../gen/generate.js';
 import { makeZip } from '../gen/zip.js';
 import { LiveLink } from '../api/live.js';
-import { DRAW } from './fonts.js';
-import { browserDeflate } from '../api/png.js';
+import { DRAW } from '../image/draw.js';
+import { deflate } from '../image/codecs.js';
 import { buildScene } from '../render/scene.js';
 import { engineDraw } from '../render/wasm.js';
 
@@ -81,7 +81,7 @@ export async function exportDialog(app) {
 		<div id="ex-meter"></div>
 		<div class="ex-grid"><div class="ex-files" id="ex-files"></div><pre class="ex-code" id="ex-code"></pre></div>
 		<p class="hint">Code that Studio makes from your design is yours, with no license condition. <b>ui_user.c</b> is your file: <b>Update</b> and <b>Export to folder</b> never write over it.</p>`,
-	[['cancel', 'Close'], ...(window.showDirectoryPicker ? [['folder', 'Export to folder…']] : []), ['update', 'Update (ui_gen only)'], ['zip', 'Download project .zip', 'primary']]);
+	[['cancel', 'Close'], ['folder', 'Export to folder…'], ['update', 'Update (ui_gen only)'], ['zip', 'Download project .zip', 'primary']]);
 	const $ = (id) => document.getElementById(id);
 	const show = () => {
 		try { res = generate(app.model.design, reg, target); }
@@ -108,7 +108,10 @@ export async function exportDialog(app) {
 			download(`${base}-${target}-update.zip`, makeZip(up));
 			app.toast('Downloaded ui_gen.c and ui_gen.h: put them over the old ones, keep your ui_user.c');
 		}
-		if (r.button === 'folder') {
+		if (r.button === 'folder' && !window.showDirectoryPicker) {   /* only Chrome and Edge on a computer let a web page write into a folder */
+			download(`${base}-${target}.zip`, makeZip(res.files));
+			await app.dialog('Put it into your folder', '<p>This browser does not let a web page write into a folder, so the project came as a <b>.zip</b>. Unpack it over your project.</p><p>Already changed <b>ui_user.c</b>? Then use <b>Update (ui_gen only)</b> next time: it has only the files Studio writes.</p>', [['cancel', 'OK', 'primary']]);
+		} else if (r.button === 'folder') {
 			const dir = await window.showDirectoryPicker({ id: 'zls-export', mode: 'readwrite' });
 			const w = await writeFolder(dir, res.files);
 			app.toast(`Wrote ${w.written.length} files${w.kept.length ? '; kept your ' + w.kept.join(', ') : ''}`);
@@ -129,16 +132,9 @@ export function studioCore(app) {
 			if (plan.level > app.wasmRenderer.level) await app.wasmRenderer.grow(plan.level);
 			return engineDraw(app.wasmRenderer.x, scene, design, plan);
 		} : null,
-		deflate: browserDeflate,
+		deflate,
 		scene: buildScene,
 		draw: DRAW,
-		/* every file the image editor opens; for a PDF the page asked for */
-		async openPicture(bytes, name, page) {
-			const { openFile, openPdf } = await import('../image/open.js'), r = await openFile(new File([bytes], name));
-			if (!r.pdf) return r;
-			const doc = await openPdf(r.pdf);
-			try { if (page > doc.pages) throw new Error(`this PDF has ${doc.pages} page${doc.pages === 1 ? '' : 's'}`); return { frames: [{ img: await doc.page(page), ms: 100 }] }; } finally { doc.close(); }
-		},
 	};
 }
 

@@ -3,18 +3,18 @@
  * - the icon picker (zerolag-ui's icons and the design's own),
  * - own fonts: a Google Font by its name, or a font file,
  * - own icons: an SVG you paste or open, or one found by name on Iconify.
- * The browser draws the letters and icons once at the sizes zerolag-ui uses;
+ * Studio (image/draw.js) draws the letters and icons once at the sizes zerolag-ui uses;
  * the design keeps those pictures (core/text.js), so the preview, the exported
  * code and the board have the same pixels, and the board needs no font code.
  * Only the font name or search word you type goes to Google Fonts / Iconify. */
 
 import { ICONS, LITE8, LITE16 } from '../core/icon-names.js';
-import { FONT_SIZES, OWN_SIZES, SCRIPTS, FONTS_DEFAULT, fontPlan, iconChar, pack4, packGlyphs, b64 } from '../core/text.js';
+import { SCRIPTS, FONTS_DEFAULT, fontPlan, iconChar } from '../core/text.js';
 import { updateDesign } from '../core/commands.js';
 import { buildScene } from '../render/scene.js';
 import { engineDraw } from '../render/wasm.js';
-import { assetsOf, CHARS } from '../core/online.js';
-import { rupee, RUPEE } from '../core/raster.js';
+import { assetsOf } from '../core/online.js';
+import { DRAW } from '../image/draw.js';
 import * as online from '../core/online.js';
 import { icon } from './icons.js';
 
@@ -108,8 +108,6 @@ export async function pickIcon(app, { set = '', none = false, current = '' } = {
 
 /* ------------------------------------------------------------- own fonts */
 
-/* The browser as the drawing tool of core/online.js (Node.js has core/raster.js). */
-export const DRAW = { icon: (svg) => rasterizeSvg(svg), font: (buffer) => rasterizeFont(buffer) };
 const target = (app) => ({ get design() { return app.model.design; }, run: (c) => app.run(c), draw: DRAW });
 const putFont = (app, ...a) => online.putFont(target(app), ...a), putIcon = (app, ...a) => online.putIcon(target(app), ...a);
 
@@ -119,55 +117,6 @@ export async function addGoogleFont(app, name, w) {
 	catch (e) { app.toast('Font not added: ' + e.message, true); return null; }
 }
 export const addOnlineIcon = (app, it, info) => online.addOnlineIcon(target(app), it, info);
-
-/* buffer: a .ttf / .otf / .woff2 file -> { px: glyph set } */
-export async function rasterizeFont(buffer) {
-	const fam = 'zls_' + Math.random().toString(36).slice(2), face = new FontFace(fam, buffer);
-	await face.load();
-	document.fonts.add(face);
-	try {
-		const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), sizes = {};
-		/* a letter the font does not have comes from the font after it: then the two pictures differ */
-		const has = (ch) => {
-			const pic = (after) => {
-				c.width = c.height = 64;
-				g.font = `40px ${fam}, ${after}`; g.textBaseline = 'alphabetic';
-				g.fillText(ch, 8, 48);
-				const px = g.getImageData(0, 0, 64, 64).data;
-				let h = Math.round(g.measureText(ch).width * 64);
-				for (let i = 3; i < px.length; i += 4) h = (h * 31 + px[i]) | 0;
-				return h;
-			};
-			return pic('serif') === pic('monospace');
-		};
-		const cps = CHARS.filter((cp) => cp === 32 || cp === 0xA0 || has(String.fromCodePoint(cp)));
-		if (cps.length < 10) throw new Error('this font has no Latin letters. For Hindi, Urdu, Bangla and other languages Studio uses zerolag-ui\'s own fonts.');
-		g.font = `400px ${fam}`;
-		const mH = g.measureText('H'), mb = g.measureText('-'), cap = mH.actualBoundingBoxAscent / 400, bar = (mb.actualBoundingBoxAscent + mb.actualBoundingBoxDescent) / 400;
-		for (const px of FONT_SIZES) {
-			g.font = `${px}px ${fam}`;
-			const m0 = g.measureText('Hg'), base = Math.ceil(m0.fontBoundingBoxAscent), line_h = base + Math.ceil(m0.fontBoundingBoxDescent);
-			if (line_h > 255) throw new Error('its lines are too high');
-			const glyphs = cps.map((cp) => {
-				const ch = String.fromCodePoint(cp);
-				g.font = `${px}px ${fam}`;
-				const m = g.measureText(ch), adv = Math.max(0, Math.min(255, Math.round(m.width)));
-				const x0 = Math.floor(-m.actualBoundingBoxLeft), x1 = Math.ceil(m.actualBoundingBoxRight), y0 = Math.floor(-m.actualBoundingBoxAscent), y1 = Math.ceil(m.actualBoundingBoxDescent);
-				const w = Math.max(0, x1 - x0), h = Math.max(0, y1 - y0);
-				if (!w || !h || cp === 32 || cp === 0xA0) return { cp, adv, w: 0, h: 0, x: 0, y: 0, bits: new Uint8Array(0) };
-				c.width = w; c.height = h;
-				g.font = `${px}px ${fam}`; g.textBaseline = 'alphabetic'; g.fillStyle = '#000';
-				g.fillText(ch, -x0, -y0);
-				const p = g.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h);
-				for (let i = 0; i < a.length; i++) a[i] = p[i * 4 + 3];
-				return { cp, adv, w, h, x: Math.max(-128, Math.min(127, x0)), y: Math.max(-128, Math.min(127, base + y0)), bits: pack4(a, w, h) };
-			});
-			if (!cps.includes(RUPEE)) glyphs.push(rupee(px, cap, bar, base));
-			sizes[px] = packGlyphs(glyphs, px, line_h, base);
-		}
-		return sizes;
-	} finally { document.fonts.delete(face); }
-}
 
 const pickFile = (accept) => new Promise((res) => {
 	const f = document.createElement('input');
@@ -185,37 +134,6 @@ export async function fontFile(app) {
 }
 
 /* ------------------------------------------------------------- own icons */
-
-/* SVG text -> { size: base64 of 4-bit pixels }. The browser draws it as a picture:
- * scripts in it never run and nothing it links to is loaded. */
-export async function rasterizeSvg(text) {
-	if (text.length > 1e6) throw new Error('the SVG is bigger than 1 MB');
-	const doc = new DOMParser().parseFromString(text, 'image/svg+xml'), svg = doc.documentElement;
-	if (svg.nodeName !== 'svg' || doc.querySelector('parsererror')) throw new Error('this is not SVG code');
-	if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', `0 0 ${parseFloat(svg.getAttribute('width')) || 24} ${parseFloat(svg.getAttribute('height')) || 24}`);
-	svg.setAttribute('width', '192'); svg.setAttribute('height', '192');
-	svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-	const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
-	try {
-		const img = new Image();
-		img.src = url;
-		await img.decode().catch(() => { throw new Error('the browser can not draw this SVG'); });
-		const out = {};
-		let ink = 0;
-		for (const px of OWN_SIZES) {
-			const c = document.createElement('canvas');
-			c.width = c.height = px;
-			const g = c.getContext('2d', { willReadFrequently: true });
-			g.imageSmoothingQuality = 'high';
-			g.drawImage(img, 0, 0, px, px);
-			const p = g.getImageData(0, 0, px, px).data, a = new Uint8Array(px * px);
-			for (let i = 0; i < a.length; i++) { a[i] = p[i * 4 + 3]; ink += a[i]; }
-			out[px] = b64(pack4(a, px, px));
-		}
-		if (!ink) throw new Error('the picture is empty');
-		return out;
-	} finally { URL.revokeObjectURL(url); }
-}
 
 /* returns the new icon's name, or null */
 export async function addSvgIcon(app) {

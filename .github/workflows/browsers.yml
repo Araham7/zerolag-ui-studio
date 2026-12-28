@@ -1,0 +1,48 @@
+# © 2026 Araham Abeddin. Licensed under the Apache License 2.0.
+# Studio in Chromium, Firefox and WebKit (Safari's engine): the same pixels,
+# the same controls in the same places, and the work done by hand.
+name: Same in every browser
+
+on:
+  push:
+    paths: [editor/**, tests/browsers.test.mjs, tests/files/**, .github/workflows/browsers.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browsers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save --no-package-lock playwright && npx playwright install --with-deps chromium firefox webkit
+      - run: node tests/browsers.test.mjs shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots
+      - name: The screenshots in one picture, as text
+        if: always()
+        run: |
+          pip install --quiet pillow
+          python3 - <<'PY'
+          import base64, io, pathlib
+          from PIL import Image
+          for kind, w in (("laptop", 683), ("phone", 260)):
+              names = sorted({p.name.split("-", 2)[2] for p in pathlib.Path("shots").glob(f"*-{kind}-*.png")})
+              rows = []
+              for e in ("chromium", "firefox", "webkit"):
+                  rows.append([Image.open(p).convert("RGB") if (p := pathlib.Path(f"shots/{e}-{kind}-{n}")).exists() else None for n in names])
+              h = 400 if kind == "laptop" else 520
+              sheet = Image.new("RGB", (w * len(names), h * 3))
+              for y, r in enumerate(rows):
+                  for x, i in enumerate(r):
+                      if i: sheet.paste(i.resize((w, h), Image.LANCZOS), (x * w, y * h))
+              b = io.BytesIO(); sheet.save(b, "JPEG", quality=72)
+              print(f"SHEET {kind} {base64.b64encode(b.getvalue()).decode()}")
+          PY

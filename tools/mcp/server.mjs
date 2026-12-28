@@ -110,7 +110,7 @@ const EXTRA = {
 		},
 	},
 	addImageFile: {
-		description: 'addImage for a picture file on this computer (needs --allow-read; only files inside that folder): path instead of data, everything else the same. WebP, AVIF, SVG and PDF need a linked Studio tab (liveLink).',
+		description: 'addImage for a picture file on this computer (needs --allow-read; only files inside that folder): path instead of data, everything else the same.',
 		inputSchema: (({ data, code, ...p }) => ({ type: 'object', properties: { path: { type: 'string', description: 'for example photos/logo.png' }, ...p }, required: ['path'], additionalProperties: false }))(COMMANDS.addImage.input.properties),
 		async run({ path, ...a }) {
 			if (typeof path !== 'string') throw new ApiError('addImageFile: arguments.path is missing.');

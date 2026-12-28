@@ -145,7 +145,7 @@ zerolag-ui Studio is © 2026 Araham Abeddin and licensed under the **Apache Lice
 
 - Free to use, change and ship, also in commercial products.
 - Anyone who passes Studio on, changed or not, must keep the [NOTICE](NOTICE) file and the credit to **Araham Abeddin**, and must mark changed files.
-- **Code that Studio generates from your own design is yours**, with no license condition and no credit needed.
+- **Code that Studio generates from your own design is yours**, with no license condition and no credit needed. The [zerolag-ui](https://github.com/Araham7/zerolag-ui) library that it calls is under the Apache License 2.0 too: keep its LICENSE and NOTICE with your product.
 - Plugins for other libraries keep their own license; Studio lists each one on its About page and in `THIRD_PARTY_NOTICES` in exports.
 
 ## Related

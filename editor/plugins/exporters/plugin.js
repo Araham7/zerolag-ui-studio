@@ -8,7 +8,7 @@
 
 /* zerolag-ui version the exports are written and tested against (= the
  * submodule third_party/zerolag-ui; tests/api.test.mjs checks they match) */
-export const ZEROLAG_UI_REF = '4effd322eadf2a562a74347eee37a7b947b060dc';
+export const ZEROLAG_UI_REF = '13819d5ba0923e121ee3abd6bcaa5857974ae7c2';
 const ZL_GIT = 'https://github.com/Araham7/zerolag-ui.git';
 const ZL_ZIP = `https://github.com/Araham7/zerolag-ui/archive/${ZEROLAG_UI_REF}.zip`;
 
@@ -28,7 +28,7 @@ function notices(ir) {
 		'project files) is yours. zerolag-ui Studio puts no license condition on it.', '',
 		'The project uses these libraries, under their own licenses:', '',
 		...ir.credits.map((c) => `- **${c.name} ${c.version || ''}**: ${c.credit}. License: ${c.license}. ${c.homepage || ''}`),
-		`- **zerolag-ui** (the C library this code calls), by Araham Abeddin: ${ZL_GIT} (tested with commit ${ZEROLAG_UI_REF.slice(0, 7)}). See the license in that repository.`,
+		`- **zerolag-ui** (the C library this code calls), by Araham Abeddin: ${ZL_GIT} (tested with commit ${ZEROLAG_UI_REF.slice(0, 7)}). License: Apache License 2.0. If you pass the project or a product with it on, keep zerolag-ui's LICENSE and NOTICE (credit to Araham Abeddin) with it.`,
 		...(ir.edition === 'full' ? ['- **Fonts in zerolag-ui**: DejaVu Sans (Bitstream Vera license)' + (ir.fonts.scripts.length ? ' and Noto fonts by Google / Noto Sans CJK by Adobe and Google (SIL Open Font License 1.1)' : '') + '. Texts: `src/fonts/LICENSE-*.txt` in zerolag-ui.'] : []),
 		...(ir.edition === 'full' ? own(ir) : []),
 		''].join('\n');

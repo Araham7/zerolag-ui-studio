@@ -70,7 +70,7 @@ If the picture is mirrored, set `lcd.mirror = 1`. If a GC9A01 or ST7796S module 
 
 A design with a round or other shaped display also gets the table of the rows the glass shows (`ui_visible_rows`), and every main program sets `disp.visible = UI_VISIBLE_ROWS;` before `zl_ui_init()`. For a rectangle it is `NULL`. See [display-shapes.md](display-shapes.md#option-b-the-shape-in-exported-code).
 
-The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`4effd32`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
+The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`13819d5`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
 
 ## The three ways to save an export
 
@@ -159,7 +159,7 @@ cmake --build b
 
 ## Who owns the code
 
-Code that Studio generates from your design is **yours**, with no license condition from Studio. `THIRD_PARTY_NOTICES.md` in each export lists the libraries the project uses (zerolag-ui, and any toolkit plugin) with their licenses.
+Code that Studio generates from your design is **yours**, with no license condition from Studio. `THIRD_PARTY_NOTICES.md` in each export lists the libraries the project uses (zerolag-ui, and any toolkit plugin) with their licenses. zerolag-ui itself is under the Apache License 2.0: when you pass a product on, keep its LICENSE and NOTICE (credit to Araham Abeddin) with it, for example in the manual or on an "About" screen.
 
 ---
 <sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>

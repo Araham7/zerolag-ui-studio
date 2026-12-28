@@ -6,7 +6,7 @@
   "apiVersion": 1,
   "entry": "plugin.js",
   "edition": "lite",
-  "description": "zerolag-ui lite for Arduino Uno, Nano and Mega: 46 widgets on 1-bit SSD1306 / SH1106 OLED screens.",
+  "description": "zerolag-ui lite for Arduino Uno, Nano and Mega: 51 widgets on 1-bit SSD1306 / SH1106 OLED screens.",
   "license": "Apache-2.0",
   "credit": "zerolag-ui lite, © 2026 Araham Abeddin",
   "homepage": "https://github.com/Araham7/zerolag-ui/blob/main/docs/lite.md",

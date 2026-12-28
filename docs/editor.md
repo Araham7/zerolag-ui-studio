@@ -120,7 +120,7 @@ Other things:
 
 Every colour in Studio opens the same colour wheel.
 
-<img src="screens/colour-wheel.png" width="620" alt="The colour wheel changing a widget's colour">
+<img src="screens/colour-wheel.png" width="620" alt="The colour wheel changing a widget's colour"> <img src="screens/colour-names.png" width="230" alt="Searching the HTML colour names">
 
 - **Ring:** turn it for the colour. **Square:** to the right stronger, up lighter. With the keyboard: arrows, Shift for bigger steps.
 - **See-through** (pen and fill in the image editor) sets the opacity.

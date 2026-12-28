@@ -23,10 +23,14 @@ export function openPop(anchor, box, { key, done, width } = {}) {
 	const host = anchor.closest('dialog') || document.body, r = anchor.getBoundingClientRect(), W = innerWidth, H = innerHeight, gap = 4;
 	box.classList.add('pop'); if (width !== 'auto') box.style.minWidth = r.width + 'px';
 	host.append(box);
-	const w = Math.min(box.offsetWidth, W - 16), below = H - r.bottom - gap - 8, above = r.top - gap - 8, h = box.scrollHeight + 2, up = h > below && above > below, max = Math.max(120, up ? above : below);
-	box.style.maxHeight = max + 'px'; box.style.left = Math.max(8, Math.min(W - w - 8, r.left)) + 'px';
-	/* too high for both sides (the wheel on a phone): use the whole window */
-	if (h > max && box.dataset.whole) { box.style.maxHeight = H - 16 + 'px'; box.style.top = Math.max(8, H - 8 - h) + 'px'; } else box.style.top = (up ? r.top - gap - Math.min(h, max) : r.bottom + gap) + 'px';
+	const place = () => {
+		box.style.maxHeight = 'none';
+		const w = Math.min(box.offsetWidth, W - 16), below = H - r.bottom - gap - 8, above = r.top - gap - 8, h = box.scrollHeight + 2, up = h > below && above > below, max = Math.max(120, up ? above : below);
+		box.style.maxHeight = max + 'px'; box.style.left = Math.max(8, Math.min(W - w - 8, r.left)) + 'px';
+		/* too high for both sides (the wheel on a phone): use the whole window */
+		if (h > max && box.dataset.whole) { box.style.maxHeight = H - 16 + 'px'; box.style.top = Math.max(8, H - 8 - h) + 'px'; } else box.style.top = (up ? r.top - gap - Math.min(h, max) : r.bottom + gap) + 'px';
+	};
+	place(); box.addEventListener('grow', place);   /* a part of it was opened */
 	anchor.setAttribute('aria-expanded', 'true');
 	pop = { anchor, box, key, done };
 }

@@ -42,7 +42,7 @@ export function openWheel(value, { alpha, format, input, close }) {
 	const set = (c, typing) => { const n = toHSV(c); if (n.s) h = n.h; if (n.v) s = n.s; v = n.v; if (alpha) a = c.a; show(typing); send(); };
 	const swatch = (c, t = c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'cw-c'; b.style.setProperty('--c', c); b.dataset.c = c; b.setAttribute('aria-label', t); return b; };
 	const fillNames = (f = '') => { const hits = [...COLOR_NAMES].filter(([n]) => n.includes(f)); list.replaceChildren(...hits.map(([n, c]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.c = c; b.innerHTML = `<i style="--c:${c}"></i>${n}`; return b; })); return hits.length; };
-	const openNames = (on, f) => { names = on; list.hidden = !on; q('.cw-more').setAttribute('aria-expanded', on); if (on) fillNames(f); };
+	const openNames = (on, f) => { names = on; list.hidden = !on; q('.cw-more').setAttribute('aria-expanded', on); if (on) fillNames(f); box.dispatchEvent(new Event('grow')); };
 	q('.cw-sw').append(...[...new Set([...recent(), ...FIRST])].slice(0, 16).map((c) => swatch(c)));
 
 	/* dragging: the ring by its angle, the square by its place */

@@ -103,7 +103,7 @@ async function fontsFor(text) {
 	if (/serif/i.test(text)) n.push('serif-latin'); if (/mono|courier|code/i.test(text)) n.push('mono-latin');
 	return { fontBuffers: await Promise.all(n.map(font)), defaultFontFamily: 'Inter', sansSerifFamily: 'Inter', serifFamily: 'Noto Serif', monospaceFamily: 'JetBrains Mono', loadSystemFonts: false };
 }
-const resvg = () => once('resvg', async () => { const [m, w] = await Promise.all([mod('resvg-2.6.2/index.mjs'), vendorBytes('resvg-2.6.2/index_bg.wasm')]); await m.initWasm(w); return m.Resvg; });
+const resvg = () => once('resvg', async () => { const [m, w] = await Promise.all([mod('resvg-2.6.2/index.mjs'), vendorBytes('resvg-2.6.2/index_bg.wasm')]); await m.initWasm(w).catch((e) => { if (!/once|already/i.test(e.message)) throw e; }); return m.Resvg; });
 /* SVG code -> a picture. w, h: the size asked for (its shapes stay sharp); without
  * them the size the SVG says. Scripts do not run and links are not loaded. */
 export async function drawSvg(text, w, h) {

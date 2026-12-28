@@ -853,3 +853,5 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 .tip { position: fixed; z-index: 400; max-width: 260px; padding: 6px 9px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 12px; pointer-events: none; }
 .paste-box { min-height: 120px; display: grid; place-items: center; padding: 16px; border: 1.5px dashed var(--line); border-radius: 12px; text-align: center; color: var(--muted); caret-color: transparent; overflow: hidden; } .paste-box:focus { outline: none; border-color: var(--accent); } .paste-box:empty::before { content: attr(data-hint); }
 .shape-warn svg.i, .out-tag svg.i, .out-bar svg.i { width: 15px; height: 15px; vertical-align: -3px; }
+/* not the browser's own idea of a field's width */
+@media (max-width: 767px), (max-height: 520px) { .topbar .design-name { width: 0; flex: 1 1 0; } }

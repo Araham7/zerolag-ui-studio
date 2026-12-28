@@ -104,6 +104,8 @@ Icons in texts and buttons are kept at 16, 24, 32 and 48 pixels, so another size
 
 **Colours.** You can draw in any colours, but **Save icon** keeps the shape only: an icon has one colour, that of its text. When the drawing has colours, Studio says so and offers **Use as a picture**, which keeps them.
 
+<img src="screens/icon-maker-colours.png" width="720" alt="Drawing in colours, the colour wheel, and Use as a picture">
+
 ## In the code
 
 `ui_gen.c` holds each used picture once, as `ui_img_<id>`, however many widgets show it. zerolag-ui draws every format itself, so the export has no decoder: a JPG or PNG becomes plain pixels. A GIF plays with `zl_ui_image_set_frames()`; every frame takes flash (240 x 160 with 16 colours: about 19 KB each). See zerolag-ui's [images guide](https://github.com/Araham7/zerolag-ui/blob/main/docs/images.md) for changing a picture while the program runs.

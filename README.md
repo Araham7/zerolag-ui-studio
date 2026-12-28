@@ -126,7 +126,7 @@ python3 -m http.server 8000
 
 Clone with the submodule: `git clone --recursive https://github.com/Araham7/zerolag-ui-studio.git` (or `git submodule update --init` after a plain clone).
 
-Tests: `node tests/core.test.mjs`, `node tests/image.test.mjs`, `node tests/api.test.mjs`, and `node tests/export.test.mjs` (also needs a C compiler) (Node 18 or newer, no packages). The WebAssembly engine is already built in `editor/wasm/`; to build and check it yourself (Emscripten + a C compiler), see [docs/wasm-preview.md](docs/wasm-preview.md#build-it-yourself).
+Tests: `node tests/core.test.mjs`, `node tests/color.test.mjs`, `node tests/image.test.mjs`, `node tests/api.test.mjs`, and `node tests/export.test.mjs` (also needs a C compiler) (Node 18 or newer, no packages). The WebAssembly engine is already built in `editor/wasm/`; to build and check it yourself (Emscripten + a C compiler), see [docs/wasm-preview.md](docs/wasm-preview.md#build-it-yourself).
 
 ## Hosting
 

@@ -198,6 +198,7 @@ Full feature list: drag and drop, snap and grid, any display shape (round, polyg
 ## How zerolag-ui is included
 
 - Phase 1 needs no zerolag-ui code: the widget list and theme colors are written in the plugin from zerolag-ui's docs ([widgets](https://github.com/Araham7/zerolag-ui/blob/main/docs/widgets.md), [lite](https://github.com/Araham7/zerolag-ui/blob/main/docs/lite.md), [themes](https://github.com/Araham7/zerolag-ui/blob/main/docs/themes.md)).
+- The site build adds `?v=<commit>` to every file the editor loads (`tools/version-site.mjs`), so a tab never mixes files of two versions after an update.
 - From phase 2, `third_party/zerolag-ui` is a git submodule fixed to one commit, and the WebAssembly is built from it. When it moves: `node tools/make-icons.mjs` (icon names), `engine/build.sh wasm`, `node tools/measure-sizes.mjs`, the new commit in `editor/plugins/exporters/plugin.js`, then the tests.
 
 ## Hosting

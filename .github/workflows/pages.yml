@@ -60,6 +60,7 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html editor assets docs tools LICENSE NOTICE README.md _site/
+          node tools/version-site.mjs _site "$GITHUB_SHA"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

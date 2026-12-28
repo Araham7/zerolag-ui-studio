@@ -149,6 +149,8 @@ Open it in Studio: https://araham7.github.io/zerolag-ui-studio/editor/?example=a
 
 ## Tests
 
+`tests/online.test.mjs` runs the icon and font tools of the server against the real Iconify and Google Fonts (19 React Icons names, 5 fonts, export, preview). It has its own workflow (`online.yml`): when that code changes, and every Monday.
+
 `tests/api.test.mjs` checks every command, with a stand-in internet for icons and fonts, then starts the server and checks `initialize`, `tools/list`, `tools/call`, image results, error results, `exportToFolder` keeping `ui_user.c`, a path outside the allowed folder being refused, and the live link: another web site and a wrong code are refused, and with the right code the commands and their errors go through the tab.
 
 ---

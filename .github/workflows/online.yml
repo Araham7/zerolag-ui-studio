@@ -1,0 +1,28 @@
+# © 2026 Araham Abeddin. Licensed under the Apache License 2.0.
+# The MCP server's icon and font tools against the real Iconify and Google
+# Fonts. Runs when that code changes, every Monday, and by hand. It never
+# blocks the site: if one of those services is down, only this one is red.
+name: Online icons and fonts
+
+on:
+  push:
+    branches: [main]
+    paths: [editor/js/core/online.js, editor/js/core/raster.js, editor/js/core/react-icons.js, editor/js/api/**, tools/mcp/**, tests/online.test.mjs, .github/workflows/online.yml]
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  online:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/online.test.mjs online.png
+      - name: The picture, as text
+        run: base64 -w0 online.png

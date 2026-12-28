@@ -23,6 +23,7 @@ export class CommandBus {
 	}
 
 	push(cmd) {
+		cmd.at ??= this.model.at || 0;      /* the display it was made on */
 		this.undoList.push(cmd);
 		if (this.undoList.length > this.limit) this.undoList.shift();
 		this.redoList = [];
@@ -32,6 +33,7 @@ export class CommandBus {
 	undo() {
 		const cmd = this.undoList.pop();
 		if (!cmd) return;
+		this.model.openDisplay(cmd.at);
 		cmd.undo(this.model.design);
 		this.redoList.push(cmd);
 		this.changed(cmd, 'undo');
@@ -40,6 +42,7 @@ export class CommandBus {
 	redo() {
 		const cmd = this.redoList.pop();
 		if (!cmd) return;
+		this.model.openDisplay(cmd.at);
 		cmd.do(this.model.design);
 		this.undoList.push(cmd);
 		this.changed(cmd, 'redo');
@@ -185,13 +188,17 @@ export function removeScreen(sid) {
 }
 
 export function updateScreen(sid, before, after, label = 'Change screen') {
+	const set = (s, vals) => { for (const [k, v] of Object.entries(vals)) if (v === undefined) delete s[k]; else s[k] = clone(v); };
 	return {
 		label,
 		screen: after.id ?? sid,
-		do(d) { Object.assign(scr(d, sid) || scr(d, after.id), clone(after)); if (after.id && after.id !== sid) renameTarget(d, sid, after.id, true); },
-		undo(d) { Object.assign(scr(d, after.id ?? sid), clone(before)); if (after.id && after.id !== sid) renameTarget(d, after.id, sid, true); },
+		do(d) { set(scr(d, sid) || scr(d, after.id), after); if (after.id && after.id !== sid) renameTarget(d, sid, after.id, true); },
+		undo(d) { set(scr(d, after.id ?? sid), before); if (after.id && after.id !== sid) renameTarget(d, after.id, sid, true); },
 	};
 }
+
+/* More displays: always on the design itself (the caller opens display 1 first). */
+export function setDisplays(before, after, label) { return updateDesign({ displays: before }, { displays: after }, label); }
 
 /* Design level settings: board, toolkit, screen size, theme, grid, name. */
 export function updateDesign(before, after, label = 'Change design') {
@@ -200,7 +207,7 @@ export function updateDesign(before, after, label = 'Change design') {
 			const path = k.split('.');
 			let o = d;
 			while (path.length > 1) o = o[path.shift()];
-			o[path[0]] = clone(v);
+			if (v === undefined) delete o[path[0]]; else o[path[0]] = clone(v);
 		}
 	};
 	return { label, do: (d) => put(d, after), undo: (d) => put(d, before) };

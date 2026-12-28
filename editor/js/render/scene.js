@@ -6,6 +6,7 @@
 import { dataProps } from '../core/data.js';
 import { resolveProp, fontPlan } from '../core/text.js';
 import { lookScene } from '../core/look.js';
+import { spaceScene } from '../core/space.js';
 import { THEME_COLOURS } from '../core/theme.js';
 
 const RS = '\x1e', FS = '\x1f';
@@ -21,7 +22,7 @@ export function buildScene(design, screen, tk, theme, allFonts = false) {
 	if (!tk.mono) {
 		/* the fonts to add, in the order the exported code adds them, and the app's own font */
 		const plan = fontPlan(design, tk, allFonts ? undefined : screen);
-		head.push(plan.add.concat(plan.thai ? 'thai_words' : []).join(','), plan.app, THEME_COLOURS.map((k) => design.colors?.[k] || '').join(','));
+		head.push(plan.add.concat(plan.thai ? 'thai_words' : []).join(','), plan.ttf?.id || plan.app, THEME_COLOURS.map((k) => design.colors?.[k] || '').join(','));
 	}
 	const recs = [head.join(FS)];
 	for (const w of screen.widgets) {
@@ -33,6 +34,8 @@ export function buildScene(design, screen, tk, theme, allFonts = false) {
 		const f = [clean(w.type), Math.round(w.x), Math.round(w.y), Math.round(w.w), Math.round(w.h), (D.hidden ? 1 : 0) | (D.disabled ? 2 : 0) | (w.actions?.length ? 4 : 0)];
 		for (const [k, v] of Object.entries(D.props)) if (v !== '' || !/^(c_|text_color)/.test(k)) f.push(clean(k), val(resolveProp(def?.props?.find((p) => p.key === k), v, design, tk.mono, D.props)));
 		if (!tk.mono && w.look) f.push('look', lookScene(w.look, design));
+		if (!tk.mono && w.space) f.push('space', spaceScene(w.space));
+		if (!tk.mono && w.group) f.push('group', w.group);
 		recs.push(f.join(FS));
 	}
 	return recs.join(RS);

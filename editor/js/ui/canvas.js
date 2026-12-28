@@ -54,6 +54,7 @@ export class CanvasView {
 
 	buildBar() {
 		this.bar.innerHTML = `
+			<div class="screens displays" id="display-tabs" role="tablist" aria-label="Displays" hidden></div>
 			<div class="screens" id="screen-tabs" role="tablist" aria-label="Screens"></div>
 			<button class="mini" id="add-screen" title="Add screen">${icon('plus')}</button>
 			<button class="mini go" id="tg-play" title="Play: use the design as a running app (P)">${icon('play')} Play</button>
@@ -78,7 +79,15 @@ export class CanvasView {
 	}
 
 	updateBar() {
-		const d = this.d, tabs = $('screen-tabs');
+		const d = this.d, tabs = $('screen-tabs'), M = this.app.model, dt = $('display-tabs'), nd = 1 + (M.root.displays?.length || 0);
+		dt.hidden = nd < 2; dt.innerHTML = '';
+		for (let i = 0; nd > 1 && i < nd; i++) {
+			const b = document.createElement('button');
+			b.textContent = 'Display ' + (i + 1); b.title = i ? M.root.displays[i - 1].meta.name : M.root.meta.name;
+			b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', i === M.at);
+			b.onclick = () => M.openDisplay(i);
+			dt.append(b);
+		}
 		tabs.innerHTML = '';
 		for (const s of d.screens) {
 			const b = document.createElement('button');

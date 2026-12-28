@@ -15,17 +15,20 @@ import { THEME_COLOURS, COLOUR_NAMES, themeOf } from '../core/theme.js';
 import { parseColor, toHex, colorCodes, nearestName, onDisplay, COLOR_NAMES, COLOR_HELP } from '../core/color.js';
 import { check } from './schema.js';
 import { createDesign, migrate, validate, normalize, isCName, toCName } from '../core/model.js';
-import { addWidgets, removeWidgets, updateWidgets, moveInOrder, addScreen, removeScreen, updateScreen, updateDesign } from '../core/commands.js';
+import { MAX_DISPLAYS } from '../core/model.js';
+import { setDisplays, addWidgets, removeWidgets, updateWidgets, moveInOrder, addScreen, removeScreen, updateScreen, updateDesign } from '../core/commands.js';
 import { generate } from '../gen/generate.js';
-import { fontPlan, ICON_CP, FONTS_DEFAULT, SCRIPTS } from '../core/text.js';
+import { ttfProblem, ttfRam, findTtf, b64, unb64, fontPlan, ICON_CP, FONTS_DEFAULT, SCRIPTS } from '../core/text.js';
 import { ICONS, LITE8, LITE16 } from '../core/icon-names.js';
 import { reactIconsIn } from '../core/react-icons.js';
 import { findOnline, addOnlineIcon, addGoogleFont, putIcon, googleFonts, packInfo } from '../core/online.js';
 import { outsideWidgets, bringInside, arrangeInGrid } from '../core/shape.js';
 import { buildScene } from '../render/scene.js';
 import { dataProblem, bindProblem, designTexts } from '../core/data.js';
+import { SPACE, spaceProblem } from '../core/space.js';
+import { filmsProblem, filmLength, MOVES, EASES } from '../core/films.js';
 import { cleanLook } from '../core/look.js';
-import { Player } from '../render/player.js';
+import { Player, KEYS } from '../render/player.js';
 import { WHEN, SCREEN_WHEN, DO, ANIMS, actionProblem, setKind } from '../core/actions.js';
 import { encodePNG, toBase64 } from './png.js';
 import { imageCommands } from './images.js';
@@ -83,7 +86,7 @@ function checkProps(def, props, design) {
 	}
 }
 function outside(d, w) { return w.x < 0 || w.y < 0 || w.x + w.w > d.display.w || w.y + w.h > d.display.h; }
-const brief = (w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.bind ? { bind: w.bind } : {}), ...(w.actions?.length ? { actions: w.actions } : {}) });
+const brief = (w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.bind ? { bind: w.bind } : {}), ...(w.actions?.length ? { actions: w.actions } : {}), ...(w.space ? { space: w.space } : {}), ...(w.group ? { group: w.group } : {}) });
 
 /* ------------------------------------------------ icons and fonts */
 const FONT_KINDS = { sans: 's', serif: 'e', display: 'd', handwriting: 'h', code: 'm' };
@@ -96,8 +99,8 @@ async function net(run, what) {
 export const COMMANDS = {
 	/* ------------------------------------------------ look */
 	getDesign: {
-		description: 'The whole design as JSON (docs/design-format.md): board, display, theme, screens and widgets.',
-		input: obj({}), run: (c) => clone(c.model.design),
+		description: 'The whole design as JSON (docs/design-format.md): board, display, theme, screens and widgets, and its other displays.',
+		input: obj({}), run: (c) => clone(c.model.root),
 	},
 	listBoards: {
 		description: 'Boards Studio knows, with screen size, colour format, chip, flash / RAM (KB) and which toolkit they use. Arduino Uno / Nano / Mega use zerolag-ui lite (1-bit OLED, fewer widgets).',
@@ -192,8 +195,8 @@ export const COMMANDS = {
 	},
 	...imageCommands({ fail, tkOf, screenOf, outside }),
 	listScreens: {
-		description: 'Screens of the design: id, name and how many widgets. "current" is the screen that new widgets go on.',
-		input: obj({}), run: (c) => ({ current: screenOf(c).id, screens: c.model.design.screens.map((s) => ({ id: s.id, name: s.name, widgets: s.widgets.length, ...(s.actions?.length ? { actions: s.actions } : {}) })) }),
+		description: 'Screens of the design (of the display that is open, see listDisplays): id, name and how many widgets. "current" is the screen that new widgets go on.',
+		input: obj({}), run: (c) => ({ current: screenOf(c).id, screens: c.model.design.screens.map((s) => ({ id: s.id, name: s.name, widgets: s.widgets.length, ...(s.actions?.length ? { actions: s.actions } : {}), ...(s.films?.length ? { animations: s.films } : {}) })) }),
 	},
 	listWidgets: {
 		description: 'Widgets of one screen in drawing order (the last is on top), with position, size and settings.',
@@ -231,6 +234,7 @@ export const COMMANDS = {
 		run(c, a) {
 			const d = c.model.design, b = c.reg.boards.get(a.board) || fail(`No board "${a.board}". Use listBoards.`);
 			const tk = c.reg.toolkits.get(b.toolkit);
+			if (tk.mono && c.model.root.displays?.length) fail('This design has several displays: they all need a color screen (zerolag-ui).');
 			const before = { board: d.board, toolkit: d.toolkit, display: clone(d.display), theme: d.theme };
 			const after = { board: b.id, toolkit: tk.id, display: b.custom ? clone(d.display) : { w: b.w, h: b.h, color: b.color, dpi: null, shape: clone(b.shape || { type: 'rect' }) }, theme: tk.id !== d.toolkit ? tk.defaultTheme : d.theme };
 			c.cmds.run(updateDesign(before, after, 'Board'));
@@ -388,6 +392,117 @@ export const COMMANDS = {
 			return { id: w.id, look: look || null };
 		},
 	},
+	setSpacing: {
+		description: 'Padding, gap, margins and size limits of one widget, in px. Only what you give changes; null puts one back to the theme\'s; {} changes nothing. ' +
+			`Keys: ${Object.entries(SPACE).map(([k, v]) => k + ' (' + v[0].toLowerCase() + ')').join(', ')}. ` +
+			'x, y, w, h of the widget are with its margins: a margin makes it smaller, it keeps its place. min_ and max_ are limits of its size. Padding shows in labels, text areas, cards, lists...; in a button the text stays in the middle. Not for zerolag-ui lite.',
+		input: obj({ id: { type: 'string' }, space: { type: 'object' } }, ['id', 'space']),
+		run(c, a) {
+			if (tkOf(c).mono) fail('Spacing is for zerolag-ui (color screens), not for zerolag-ui lite.');
+			const { s, w } = findWidget(c, a.id), n = { ...w.space, ...a.space };
+			for (const k of Object.keys(n)) if (n[k] === null) delete n[k];
+			const p = spaceProblem(n); if (p) fail(p + '.');
+			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before: { space: w.space }, after: { space: Object.keys(n).length ? n : undefined } }], 'Spacing of ' + w.id));
+			return { id: w.id, space: n };
+		},
+	},
+	setKeyGroup: {
+		description: 'For boards with several knobs (rotary encoders) or key pads: put widgets into a group, 1 to 9; 0 takes them out. Each group has a focus of its own. In the C code: ui_key(1, ZL_UI_KEY_NEXT) for a step of knob 1, ui_key(2, ...) for knob 2. The action keys (value: group) chooses the group for keys that come without one. Try it with playSteps: { key: "next", group: 1 }.',
+		input: obj({ ids: { type: 'array', items: { type: 'string' } }, group: { type: 'integer', minimum: 0, maximum: 9 } }, ['ids', 'group']),
+		run(c, a) {
+			if (tkOf(c).mono) fail('Groups for keys are for zerolag-ui (color screens), not for zerolag-ui lite.');
+			if (!a.ids.length) fail('Give ids.');
+			const all = a.ids.map((id) => findWidget(c, id)), s = all[0].s;
+			if (all.some((q) => q.s !== s)) fail('Widgets of one screen at a time.');
+			c.cmds.run(updateWidgets(s.id, all.map(({ w }) => ({ id: w.id, before: { group: w.group }, after: { group: a.group || undefined } })), 'Knob group'));
+			return { group: a.group, ids: a.ids };
+		},
+	},
+	setAnimations: {
+		description: 'Animations of one screen: several widgets on one time line. The list replaces the old one; [] removes all. [{ id, repeat, steps: [{ widget, what, from, to, at, ms, ease }] }]. at: ms after the start, ms: how long (default 400). ' +
+			`what: ${Object.entries(MOVES).map(([k, v]) => `${k} (${v.toLowerCase()})`).join(', ')}; x and y 0 = the widget's own place, opacity 100 = fully there; angle and zoom are for images, value for widgets with a number. ` +
+			`ease: ${Object.keys(EASES).join(', ')}; curve: [x1, y1, x2, y2] as cubic-bezier in CSS. Start them with setActions: { when: "open", do: "film", to: id } on the screen (it then waits at its start), or from a button; film_back plays backwards, film_stop stops.`,
+		input: obj({ screen: SCREEN, animations: { type: 'array', items: { type: 'object' } } }, ['animations']),
+		run(c, a) {
+			if (tkOf(c).mono) fail('Animations are for zerolag-ui (color screens), not for zerolag-ui lite.');
+			const s = screenOf(c, a.screen), films = clone(a.animations).map((f) => ({ id: f.id, ...(f.repeat ? { repeat: true } : {}), steps: Array.isArray(f.steps) ? f.steps.map((q) => ({ widget: q.widget, what: q.what, from: q.from, to: q.to, at: q.at ?? 0, ms: q.ms ?? 400, ease: q.ease ?? 'out', ...(q.ease === 'curve' ? { curve: q.curve } : {}) })) : f.steps }));
+			const p = filmsProblem(c.model.design, s, films, isCName); if (p) fail(p + '.');
+			c.cmds.run(updateScreen(s.id, { films: s.films }, { films: films.length ? films : undefined }, 'Animations of ' + s.id));
+			return { screen: s.id, animations: films.map((f) => ({ id: f.id, ms: filmLength(f), startedBy: c.model.design.screens.flatMap((q) => [q, ...q.widgets]).filter((o) => o.actions?.some((x) => x.do === 'film' && x.to === f.id)).map((o) => o.id) })) };
+		},
+	},
+	setMonitor: {
+		description: 'Show pictures a second, pixels, draw time and memory in the corner of the running app (Play mode and board). For the time you develop; the action monitor switches it while the app runs.',
+		input: obj({ on: { type: 'boolean' } }, ['on']),
+		run(c, a) {
+			if (tkOf(c).mono) fail('The speed monitor is for zerolag-ui (color screens), not for zerolag-ui lite.');
+			c.cmds.run(updateDesign({ monitor: c.model.design.monitor }, { monitor: a.on || undefined }, 'Speed monitor'));
+			return { monitor: a.on };
+		},
+	},
+	setBoardFont: {
+		description: 'A .ttf font for the whole app that the board itself turns into letters (TrueType outlines; not .otf, .woff). data: the file as base64 (leave it out to change the other settings). from: "flash" (the file is in the program) or "file" (the board reads path from the SD card at the start; when it is not there zerolag-ui\'s font stays). letters: "basic" (A-Z, digits, signs), "latin" (also Western Europe), "own" with own: "0123456789:". It needs RAM on the board: about ramKB in the answer. For less RAM use addFont: it keeps ready pictures of the letters in flash. remove: true takes it away.',
+		input: obj({ name: { type: 'string' }, data: { type: 'string' }, license: { type: 'string', description: 'name of its license' }, from: { type: 'string', enum: ['flash', 'file'] }, path: { type: 'string', maxLength: 80 }, letters: { type: 'string', enum: ['basic', 'latin', 'own'] }, own: { type: 'string' }, remove: { type: 'boolean' } }),
+		run(c, a) {
+			if (tkOf(c).mono) fail('Fonts need zerolag-ui (color screens), not zerolag-ui lite.');
+			const d = c.model.design, A = d.assets, F = { ...FONTS_DEFAULT, ...d.fonts }, before = { 'assets.ttf': A.ttf, fonts: F };
+			if (a.remove) { const { ttf, ...rest } = F; c.cmds.run(updateDesign(before, { 'assets.ttf': undefined, fonts: rest }, 'Font of the board')); return { font: null }; }
+			let list = A.ttf || [], id = F.ttf?.id;
+			if (a.data) {
+				let u; try { u = unb64(a.data.replace(/^data:[^,]*,/, '')); } catch { fail('data is not base64.'); }
+				const p = ttfProblem(u); if (p) fail(`Font: ${p}.`);
+				id = toCName(a.name || 'font', 'font').slice(0, 30).replace(/^_+/, '') || 'font';
+				if ((A.fonts || []).some((x) => x.id === id)) id = (id + '_ttf').slice(0, 31);
+				list = [{ id, name: a.name || id, license: a.license || 'its own license applies', data: b64(u) }];
+			}
+			if (!id) fail('No board font in this design yet: give data (a .ttf as base64) and name.');
+			const ttf = { from: 'flash', path: '/sdcard/font.ttf', letters: 'basic', ...F.ttf, id, ...Object.fromEntries(['from', 'path', 'letters', 'own'].filter((k) => a[k] !== undefined).map((k) => [k, a[k]])) };
+			if (ttf.letters === 'own' && !ttf.own) fail('letters "own" needs own: the letters.');
+			c.cmds.run(updateDesign(before, { 'assets.ttf': list, fonts: { ...F, ttf } }, 'Font of the board'));
+			const { data, ...t } = findTtf(d);
+			return { font: t, fileKB: Math.round(data.length * 3 / 4 / 1024), ramKB: Math.ceil(ttfRam(t, Object.values(tkOf(c).metrics(d.display.w, d.display.h).font)) / 1024) };
+		},
+	},
+	/* ------------------------------------------------ several displays */
+	listDisplays: {
+		description: 'Displays of the design. Most have one. Display 2 and 3 are screens of their own on the same board (addDisplay). All other commands work on the one that is open.',
+		input: obj({}), run: (c) => ({ open: c.model.at + 1, displays: [c.model.root, ...(c.model.root.displays || [])].map((d, i) => ({ display: i + 1, prefix: i ? `ui${i + 1}_` : 'ui_', name: d.meta.name, board: d.board, w: d.display.w, h: d.display.h, theme: d.theme, screens: d.screens.map((s) => s.id) })) }),
+	},
+	addDisplay: {
+		description: 'Add a second (third) display to the board and open it. board: a board id whose screen it has (listBoards), or give w and h. It has its own screens, theme, variables and languages. A number variable with the same name on two displays is one value for both. In the C code its names start with ui2_ (ui3_), and ui_displays.c switches between them. All displays need zerolag-ui (color screens).',
+		input: obj({ name: { type: 'string' }, board: { type: 'string' }, w: { type: 'integer', minimum: 16, maximum: 4096 }, h: { type: 'integer', minimum: 8, maximum: 4096 }, theme: { type: 'string' } }),
+		run(c, a) {
+			const root = c.model.root, old = root.displays || [], tk = c.reg.toolkits.get('zerolag-ui');
+			if (root.toolkit !== 'zerolag-ui') fail('Several displays need zerolag-ui: choose a board with a color screen first (setBoard).');
+			if (old.length + 1 >= MAX_DISPLAYS) fail(`A design can have ${MAX_DISPLAYS} displays.`);
+			const b = a.board ? c.reg.boards.get(a.board) || fail(`No board "${a.board}". Use listBoards.`) : null;
+			if (b && b.toolkit !== 'zerolag-ui') fail(`The screen of "${b.id}" is for zerolag-ui lite. Choose a color screen.`);
+			if (!b && !(a.w && a.h)) fail('Give board, or w and h.');
+			if (a.theme && !tk.themes.some((t) => t.key === a.theme)) fail(`No theme "${a.theme}".`);
+			const d = createDesign({ name: a.name || `Display ${old.length + 2}`, board: b && !a.w && !a.h ? b.id : 'custom', toolkit: tk.id, screen: { w: a.w || b.w, h: a.h || b.h, color: b?.color || root.display.color }, theme: a.theme || root.theme, shape: a.w || a.h ? undefined : b?.shape });
+			c.model.openDisplay(0);
+			c.cmds.run(setDisplays(root.displays, [...old, d], 'Add display'));
+			c.model.openDisplay(old.length + 1);
+			return COMMANDS.listDisplays.run(c);
+		},
+	},
+	openDisplay: {
+		description: 'Work on another display: 1 (the design itself), 2 or 3.',
+		input: obj({ display: { type: 'integer', minimum: 1, maximum: MAX_DISPLAYS } }, ['display']),
+		run(c, a) { if (!c.model.openDisplay(a.display - 1)) fail(`There is no display ${a.display}. Add one with addDisplay.`); return COMMANDS.listDisplays.run(c); },
+	},
+	deleteDisplay: {
+		description: 'Take display 2 or 3 away, with its screens (undo brings it back). Opens display 1.',
+		input: obj({ display: { type: 'integer', minimum: 2, maximum: MAX_DISPLAYS } }, ['display']),
+		run(c, a) {
+			const root = c.model.root, old = root.displays || [];
+			if (!old[a.display - 2]) fail(`There is no display ${a.display}.`);
+			const n = old.filter((_, i) => i !== a.display - 2);
+			c.model.openDisplay(0);
+			c.cmds.run(setDisplays(root.displays, n.length ? n : undefined, 'Delete display'));
+			return COMMANDS.listDisplays.run(c);
+		},
+	},
 	setVariables: {
 		description: 'Variables of the app that widgets follow. The list replaces the old one: [{ id, type: "number" | "text", value (start value), dec: decimals of a number (235 with dec 1 is 23.5) }]. Then: bindWidget for values, showing and enabling; write {id} in the text of a label, button, marquee, app bar, 7-segment display, QR code or text on a circle; actions setvar and addvar. In the C code: zl_ui_var_set(&ui_var_id, n).',
 		input: obj({ variables: { type: 'array', items: obj({ id: ID, type: { type: 'string', enum: ['number', 'text'] }, value: { type: ['number', 'string'] }, dec: { type: 'integer', minimum: 0, maximum: 6 } }, ['id']) } }, ['variables']),
@@ -427,7 +542,7 @@ export const COMMANDS = {
 	setActions: {
 		description: 'Events without code: what a widget (id) or a screen (screen) does when something happens. The list replaces the old one; [] removes all. The exported C code and playSteps do them. Not for zerolag-ui lite. ' +
 			`when, widget: ${Object.keys(WHEN).join(', ')}. when, screen: ${Object.keys(SCREEN_WHEN).join(', ')} (open: with after = ms later, for a splash screen). ` +
-			`do: ${Object.entries(DO).map(([k, [, to]]) => k + (to ? ` (to: ${to === 'value' || to === 'text' ? 'widget id, value' : to === 'widget' ? 'widget id on the same screen' : to === 'theme' ? 'theme key' : to === 'variable' ? 'variable id, value' : to === 'language' ? 'name of the language' : 'screen id'})` : '')).join(', ')}. ` +
+			`do: ${Object.entries(DO).map(([k, [, to]]) => k + (to ? ` (to: ${to === 'value' || to === 'text' ? 'widget id, value' : to === 'widget' ? 'widget id on the same screen' : to === 'theme' ? 'theme key' : to === 'variable' ? 'variable id, value' : to === 'language' ? 'name of the language' : to === 'film' ? 'id of an animation of this screen, see setAnimations' : to === 'field' ? 'text area id' : to === 'group' ? 'value: the group, see setKeyGroup' : to === 'picture' ? 'widget id or nothing for the screen; value: file on the board such as /sdcard/shot{n}.bmp, nothing = only ui_on_picture() in the code' : 'screen id'})` : '')).join(', ')}. ` +
 			'Going to a screen can move: anim and ms (default 250).',
 		input: obj({ id: { type: 'string', description: 'widget id' }, screen: { type: 'string', description: 'screen id, for what the screen itself does' },
 			actions: { type: 'array', items: obj({ when: { type: 'string' }, do: { type: 'string', enum: Object.keys(DO) }, to: { type: 'string' }, value: { type: ['number', 'string'] }, anim: { type: 'string', enum: Object.keys(ANIMS) }, ms: { type: 'number' }, after: { type: 'number' } }, ['when', 'do']) } }, ['actions']),
@@ -442,14 +557,14 @@ export const COMMANDS = {
 		},
 	},
 	playSteps: {
-		description: 'Try the design as a running app: zerolag-ui gets your touches and the actions (setActions) are done as on the board. steps: { tap: "widget id" or [x, y] }, { hold: id or [x, y], ms }, { double: ... }, { swipe: "left" | "right" | "up" | "down", on: id or [x, y] }, { drag: [x0, y0, x1, y1] }, { wait: ms }. Returns every event, the screen at the end, the values, and a picture. Changes nothing in the design.',
+		description: 'Try the design as a running app: zerolag-ui gets your touches and the actions (setActions) are done as on the board. steps: { tap: "widget id" or [x, y] }, { hold: id or [x, y], ms }, { double: ... }, { swipe: "left" | "right" | "up" | "down", on: id or [x, y] }, { drag: [x0, y0, x1, y1] }, { wait: ms }, { key: "next" | "prev" | "enter" | "up" | "down" | "left" | "right" | "esc" | "backspace" or a character, group: number of the knob }. Returns every event, the screen at the end, the values, and a picture. Changes nothing in the design.',
 		input: obj({ screen: { type: 'string', description: 'start screen (default: the first)' }, steps: { type: 'array', items: { type: 'object' } }, picture: { type: 'boolean', description: 'default true' } }, ['steps']),
 		async run(c, a) {
 			const d = c.model.design, tk = tkOf(c);
 			if (tk.mono) fail('Play works with zerolag-ui (color screens), not with zerolag-ui lite.');
 			if (!c.engine) fail('This Studio has no preview engine loaded.');
-			const log = [], sid = a.screen ? screenOf(c, a.screen).id : d.screens[0].id;
-			const p = new Player(await c.engine(fontPlan(d, tk).level || 0), clone(d), tk, { onEvent: (e) => log.push({ t, ...e }), onScreen: (s) => log.push({ t, screen: s, shown: true }) });
+			const shots = [], log = [], sid = a.screen ? screenOf(c, a.screen).id : d.screens[0].id;
+			const p = new Player(await c.engine(fontPlan(d, tk).level || 0), clone(d), tk, { onEvent: (e) => log.push({ t, ...e }), onScreen: (s) => log.push({ t, screen: s, shown: true }), onPicture: (q) => { log.push({ t, picture: q.name, w: q.w, h: q.h }); shots.push(q); } });
 			let t = 0;
 			const wait = (ms) => { for (const end = t + ms; t < end;) { t = Math.min(end, t + 16); p.tick(t); } };
 			const at = (v, i) => {
@@ -469,14 +584,15 @@ export const COMMANDS = {
 					const [x, y] = s.on !== undefined ? at(s.on, i) : [d.display.w / 2, d.display.h / 2], n = Math.min(d.display.w, d.display.h) * 0.35;
 					drag(x - D[0] * n / 2, y - D[1] * n / 2, x + D[0] * n / 2, y + D[1] * n / 2);
 				} else if (Array.isArray(s.drag) && s.drag.length === 4) drag(...s.drag);
+				else if (typeof s.key === 'string') { const k = KEYS[s.key] ?? ([...s.key].length === 1 ? s.key.codePointAt(0) : fail(`steps[${i}]: no key "${s.key}". Keys: ${Object.keys(KEYS).join(', ')}, or one character.`)); p.key(k, s.group || 0); wait(40); }
 				else if (s.wait > 0) wait(Math.min(60000, s.wait));
-				else fail(`steps[${i}] must be one of tap, double, hold, swipe, drag, wait.`);
+				else fail(`steps[${i}] must be one of tap, double, hold, swipe, drag, key, wait.`);
 			});
 			while (p.moving()) wait(50);
 			wait(300);
 			const vars = Object.fromEntries((p.design.variables || []).map((v) => [v.id, v.value]));
 			const values = Object.fromEntries(p.screen.widgets.filter((w) => setKind(w.type)).map((w) => [w.id, p.value(w.id)])), { w, h } = d.display;
-			return { screen: p.screen.id, events: log, values, ...(Object.keys(vars).length ? { variables: vars } : {}), ...(a.picture === false ? {} : { image: toBase64(await encodePNG(new Uint8Array(p.pixels()), w, h, c.deflate)), mimeType: 'image/png', w, h }) };
+			return { screen: p.screen.id, events: log, values, ...(Object.keys(vars).length ? { variables: vars } : {}), ...(shots.length ? { pictures: await Promise.all(shots.slice(0, 4).map(async (q) => ({ name: q.name, w: q.w, h: q.h, png: toBase64(await encodePNG(q.rgba, q.w, q.h, c.deflate)) }))) } : {}), ...(a.picture === false ? {} : { image: toBase64(await encodePNG(new Uint8Array(p.pixels()), w, h, c.deflate)), mimeType: 'image/png', w, h }) };
 		},
 	},
 	renameWidget: {
@@ -549,14 +665,14 @@ export const COMMANDS = {
 		input: obj({ target: { type: 'string' }, files: { type: 'array', items: { type: 'string' }, description: 'only these paths (for example ["ui_gen.c"])' } }),
 		run(c, a) {
 			let r;
-			try { r = generate(c.model.design, c.reg, a.target || 'c'); } catch (e) { fail(e.message + (/No exporter/.test(e.message) ? ' Use listExportTargets.' : '')); }
+			try { r = generate(c.model.root, c.reg, a.target || 'c'); } catch (e) { fail(e.message + (/No exporter/.test(e.message) ? ' Use listExportTargets.' : '')); }
 			const files = a.files ? Object.fromEntries(Object.entries(r.files).filter(([k]) => a.files.includes(k))) : r.files;
 			return { target: r.target, estimate: r.ir.estimate, files, notes: r.notes };
 		},
 	},
 	estimate: {
 		description: 'Flash and RAM estimate of the design on its toolkit\'s reference chip (measured per widget with the real compiler).',
-		input: obj({}), run(c) { const r = generate(c.model.design, c.reg); const b = c.reg.boards.get(c.model.design.board); return { ...r.ir.estimate, board: b ? { flashKB: b.flash, ramKB: b.ram } : null }; },
+		input: obj({}), run(c) { const r = generate(c.model.root, c.reg); const b = c.reg.boards.get(c.model.root.board); return { ...r.ir.estimate, board: b ? { flashKB: b.flash, ramKB: b.ram } : null }; },
 	},
 	renderPreview: {
 		description: 'A PNG picture of a screen as zerolag-ui draws it (the same pixels as on the board). Use it to check your work.',

@@ -22,9 +22,9 @@ export async function loadEngine(url) {
 /* Gives the engine the design's own fonts and icons. Only sends them again
  * when they changed. x: engine exports. */
 export function sendAssets(x, design, plan) {
-	const key = plan.fonts.join() + '|' + plan.icons.join() + '|' + plan.images.join();
+	const key = plan.fonts.join() + '|' + plan.icons.join() + '|' + plan.images.join() + (plan.ttf ? '|' + plan.ttf.id + plan.ttf.letters : '');
 	if (x === sendAssets.x && design.assets === sendAssets.a && key === sendAssets.k) return true;
-	const blob = plan.fonts.length || plan.icons.length || plan.images.length ? assetBlob(design, plan) : null;
+	const blob = plan.fonts.length || plan.icons.length || plan.images.length || plan.ttf ? assetBlob(design, plan) : null;
 	if (blob && blob.length > x.zs_assets_max()) return false;
 	if (blob) new Uint8Array(x.memory.buffer, x.zs_assets_buf(), blob.length).set(blob);
 	const ok = x.zs_assets(blob ? blob.length : 0) === 0;

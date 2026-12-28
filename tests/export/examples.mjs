@@ -71,6 +71,8 @@ export function examples(reg) {
 	const hex = normalize(migrate(JSON.parse(readFileSync(new URL('../../editor/examples/round-watch.design.json', import.meta.url), 'utf8'))));
 	hex.display.shape = { type: 'polygon', sides: 6, rotation: 30 };   /* flat top and bottom: those rows are hidden */
 	out.push({ name: 'full-hex-watch', design: hex });
+	/* two displays: the loop checks display 1, events_displays.c both */
+	out.push({ name: 'full-two-displays', design: normalize(migrate(JSON.parse(readFileSync(new URL('../../editor/examples/two-displays.design.json', import.meta.url), 'utf8')))) });
 	/* the design an AI made through the MCP server (tools/mcp/examples/ai-fan.mjs) */
 	out.push({ name: 'full-ai-fan', design: normalize(migrate(JSON.parse(readFileSync(new URL('../../editor/examples/ai-fan.design.json', import.meta.url), 'utf8')))) });
 	/* languages, icons in texts, own font for the app and own icons */

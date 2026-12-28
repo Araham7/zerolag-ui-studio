@@ -1,4 +1,4 @@
-# Design file format (version 7)
+# Design file format (version 8)
 
 A design is one JSON file (`*.design.json`). Studio saves it with **Save**, opens it with **Open**, and keeps the open design in the browser's local storage while you work. It is plain text, so it works well with git.
 
@@ -18,7 +18,7 @@ flowchart TD
 ```json
 {
   "format": "zerolag-ui-studio",
-  "version": 7,
+  "version": 8,
   "meta": { "name": "Motor panel", "created": "2026-12-27T09:00:00.000Z", "modified": "2026-12-27T09:10:00.000Z", "studio": "0.1.0" },
   "toolkit": "zerolag-ui",
   "board": "esp32-ili9341-240x320",
@@ -50,7 +50,7 @@ flowchart TD
 | Field | Type | Meaning |
 |---|---|---|
 | `format` | text | Always `"zerolag-ui-studio"`. Studio refuses other files. |
-| `version` | number | Format version. Now `7`. |
+| `version` | number | Format version. Now `8`. |
 | `meta.name` | text | Name of the design (shown in the top bar). |
 | `meta.created`, `meta.modified` | text | ISO dates. `modified` changes with every edit. |
 | `meta.studio` | text | Studio version that last saved the file. |
@@ -73,6 +73,12 @@ flowchart TD
 | `widgets[].bind` | object | `{ "value": "speed", "show": { "var": "speed", "op": ">", "value": 80 }, "enable": {...} }`. May be missing. |
 | `widgets[].look` | object | The widget's own look: `normal`, `checked`, `focused`, `pressed`, `disabled`, and `ms`. All keys: [editor/js/core/look.js](../editor/js/core/look.js). May be missing. |
 | `widgets[].actions`, `screens[].actions` | list | Events without code, for example `{ "when": "click", "do": "screen", "to": "settings", "anim": "move_left", "ms": 250 }`. All words: [editor/js/core/actions.js](../editor/js/core/actions.js). May be missing. |
+| `widgets[].space` | object | Spacing in px: `pad`, `pad_v`, `gap`, `left`, `top`, `right`, `bottom`, `min_w`, `min_h`, `max_w`, `max_h`. May be missing. |
+| `widgets[].group` | number | Knob group, 1 to 9. May be missing. |
+| `screens[].films` | list | Animations: `{ "id": "intro", "repeat": true, "steps": [{ "widget": "title", "what": "x", "from": -200, "to": 0, "at": 0, "ms": 400, "ease": "out" }] }`. All words: [editor/js/core/films.js](../editor/js/core/films.js). May be missing. |
+| `monitor` | true | Show the speed monitor. May be missing. |
+| `fonts.ttf`, `assets.ttf` | object, list | A .ttf font the board reads itself: `{ "id": "mine", "from": "flash" or "file", "path": "/sdcard/font.ttf", "letters": "basic", "latin" or "own", "own": "0123" }`, and the file as base64. May be missing. |
+| `displays` | list | Display 2 and 3: each is a whole design of its own, without `displays`. May be missing. |
 | `widgets[].hidden`, `disabled` | true / false | Start state of the widget. |
 
 ### Fonts, icons, own pictures
@@ -121,6 +127,7 @@ Lists of items (dropdown, list, roller, tabs, segmented...) are one text with a 
 ## Versions and old files
 
 - Every file has a `version`. When the format changes, the version goes up and Studio gets a migration step in `editor/js/core/model.js` that turns the old file into the new one. So old designs always open.
+- Version `7` → `8` (December 2026): `space` and `group` (widgets), `films` (screens), `monitor`, `fonts.ttf` and `displays` can be there. Nothing else changes.
 - Version `6` → `7` (December 2026): `actions` (widgets, screens), `look` and `bind` (widgets) and `languages` can be there. Nothing else changes.
 - Version `5` → `6` (December 2026): `colors` is added, empty. Nothing else changes.
 - Version `4` → `5` (December 2026): `assets.images` is added, empty. Nothing else changes.

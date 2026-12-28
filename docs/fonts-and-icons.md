@@ -67,6 +67,7 @@ flowchart LR
 
 - **Urdu style** (shown when a text has Urdu): Naskh or Nastaliq.
 - **One size only**: one font size per language. Saves a lot of flash; big titles in that language are then drawn smaller.
+- **A .ttf that the board reads itself.** *Font file on the board (.ttf)* in Properties: the program carries the file, or the board opens it from the SD card at the start, and makes the letters. You can change the font without a new program. It needs RAM: about 45 KB for A-Z, digits and signs in the five sizes of a 240 x 320 screen (and from the SD card, for a moment, room for the whole file), so a board with PSRAM is better (`UI_MALLOC`). TrueType outlines only, no `.otf` or `.woff`. The fonts above cost no RAM.
 - **Flash.** Hindi in four sizes needs about 420 KB, with one size about 140 KB. The meter in the export dialog counts it. On an ESP32 with Arduino you may need **Tools → Partition Scheme → Huge APP**.
 - Arduino Uno, Nano and Mega (zerolag-ui lite) have ASCII letters only.
 

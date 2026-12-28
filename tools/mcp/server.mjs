@@ -119,6 +119,16 @@ const EXTRA = {
 			return run('addImage', { name: basename(f), ...a, data: (await readFile(f)).toString('base64') });
 		},
 	},
+	setBoardFontFile: {
+		description: 'setBoardFont for a .ttf file on this computer (needs --allow-read; only files inside that folder): file instead of data, everything else the same.',
+		inputSchema: (({ data, remove, ...p }) => ({ type: 'object', properties: { file: { type: 'string', description: 'for example fonts/Roboto.ttf' }, ...p }, required: ['file'], additionalProperties: false }))(COMMANDS.setBoardFont.input.properties),
+		async run({ file, ...a }) {
+			if (typeof file !== 'string') throw new ApiError('setBoardFontFile: arguments.file is missing.');
+			const f = await readable(file);
+			if ((await stat(f)).size > 2e6) throw new ApiError('The file is bigger than 1.5 MB.');
+			return run('setBoardFont', { name: basename(f).replace(/\.\w+$/, ''), ...a, data: (await readFile(f)).toString('base64') });
+		},
+	},
 	saveDesign: {
 		description: 'Save the design as JSON in the allowed folder (needs --allow-write).',
 		inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'file name, for example motor.design.json' } }, required: ['path'], additionalProperties: false },
@@ -155,14 +165,16 @@ const INSTRUCTIONS = 'zerolag-ui Studio designs UIs for small screens (ESP32, ST
 	'Start with getDesign or newDesign (listBoards for boards), listWidgetTypes for the widgets of that board, then addWidget / setProps / move / resize. ' +
 	'Positions are pixels on the board screen. Check the result with renderPreview (a PNG, the real pixels) and fix overlaps. exportCode gives the C files. ' +
 	'Icons: listIcons has the built-in ones; for another one use addIcon with a React Icons name (LuHouse) or findIcons, or draw one with drawIcon. Pictures: addImage / addImageFile (photos, logos, GIF animations), editImage, convertImage (C arrays for TFT_eSPI, Adafruit GFX, U8g2, LVGL), listImageTools for the effects. Fonts: findFonts and addFont for Google Fonts. After setBoard use bringInside when widgets are outside the screen. ' +
+	'Making it move and react: setActions (events without code), setAnimations, setVariables, setLanguages; playSteps tries it. setSpacing: padding, margins. Two displays on one board: addDisplay, openDisplay. ' +
 	'Every change is one undo step.';
 
 /* own fonts and icons are 200 KB of base64 that says nothing to an AI (saveDesign writes them) */
 function noPictures(d) {
+	if (d.displays) d = { ...d, displays: d.displays.map(noPictures) };
 	const a = d.assets;
-	if (!a?.fonts?.length && !a?.icons?.length && !a?.images?.length) return d;
-	const cut = ({ sizes, px, frames, ...x }) => (frames ? { ...x, frames: frames.length } : x);
-	return { ...d, assets: { fonts: (a.fonts || []).map(cut), icons: (a.icons || []).map(cut), images: (a.images || []).map(cut), note: 'pictures left out here; saveDesign writes the whole file' } };
+	if (!a?.fonts?.length && !a?.icons?.length && !a?.images?.length && !a?.ttf?.length) return d;
+	const cut = ({ sizes, px, frames, data, ...x }) => (frames ? { ...x, frames: frames.length } : x);
+	return { ...d, assets: { fonts: (a.fonts || []).map(cut), icons: (a.icons || []).map(cut), images: (a.images || []).map(cut), ...(a.ttf ? { ttf: a.ttf.map(cut) } : {}), note: 'pictures left out here; saveDesign writes the whole file' } };
 }
 
 async function handle(m) {
@@ -177,7 +189,7 @@ async function handle(m) {
 		try {
 			let r = EXTRA[name] ? await EXTRA[name].run(args) : await run(name, args);
 			if (name === 'getDesign') r = noPictures(r);
-			if (r && r.mimeType === 'image/png') return { content: [{ type: 'image', data: r.image, mimeType: 'image/png' }, { type: 'text', text: r.events ? JSON.stringify({ screen: r.screen, events: r.events, values: r.values }) : `screen "${r.screen}", ${r.w} x ${r.h} pixels` }] };
+			if (r && r.mimeType === 'image/png') return { content: [{ type: 'image', data: r.image, mimeType: 'image/png' }, { type: 'text', text: r.events ? JSON.stringify({ screen: r.screen, events: r.events, values: r.values, variables: r.variables }) : `screen "${r.screen}", ${r.w} x ${r.h} pixels` }, ...(r.pictures || []).flatMap((q) => [{ type: 'text', text: `picture "${q.name}", ${q.w} x ${q.h}` }, { type: 'image', data: q.png, mimeType: 'image/png' }])] };
 			return { content: [{ type: 'text', text: JSON.stringify(r ?? null, null, 1) }] };
 		} catch (e) {
 			if (!(e instanceof ApiError)) log('error in', name, e.stack || e);

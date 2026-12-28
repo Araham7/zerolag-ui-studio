@@ -68,6 +68,14 @@ class App {
 			if (d.toolkit !== this.last.toolkit || d.theme !== this.last.theme || d.board !== this.last.board) this.syncPickers();
 			this.last = { toolkit: d.toolkit, theme: d.theme, board: d.board, colors: JSON.stringify(d.colors) };
 		});
+		this.bus.on('display:changed', () => {
+			const d = this.model.design;
+			this.state = { screen: d.screens[0].id, sel: [] };
+			this.last = { toolkit: d.toolkit, theme: d.theme, board: d.board, colors: JSON.stringify(d.colors) };
+			$('design-name').value = d.meta.name;
+			this.syncPickers();
+			this.bus.emit('theme:changed', d.theme);
+		});
 		this.bus.on('history:changed', (h) => {
 			$('tb-undo').disabled = !h.canUndo;
 			$('tb-redo').disabled = !h.canRedo;
@@ -298,6 +306,7 @@ class App {
 		const d = this.model.design, b = this.reg.boards.get(id);
 		if (!b || id === d.board) return;
 		const tk = this.reg.toolkits.get(b.toolkit);
+		if (tk?.mono && this.model.root.displays?.length) { this.syncPickers(); this.props.render(); return this.toast('This design has several displays: they all need a color screen (zerolag-ui)', true); }
 		const before = { board: d.board, toolkit: d.toolkit, display: clone(d.display), theme: d.theme };
 		const after = {
 			board: id,

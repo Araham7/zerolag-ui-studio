@@ -8,14 +8,17 @@ import { themeOf } from '../core/theme.js';
 import { rtlLangs, findVar, languages, translate, fillVars, varsIn, textKey, holds } from '../core/data.js';
 import { fontPlan, expandIcons } from '../core/text.js';
 import { FULL_VARS } from '../gen/emit-full.js';
+import { steps, curves } from '../core/films.js';
 import { WHEN, liveActions, animNumber, setKind } from '../core/actions.js';
 
 const NAME = Object.fromEntries(Object.entries(WHEN).map(([k, v]) => [v[2], k]));
-const OP = { show: 0, hide: 1, toggle: 2, set: 3, add: 4, text: 5 };
+const OP = { show: 0, hide: 1, toggle: 2, set: 3, add: 4, text: 5, select: 8, copy: 9, cut: 10, paste: 11 };
+/* names of keys for playSteps, zerolag-ui's ZL_UI_KEY_* */
+export const KEYS = { next: 9, prev: 0x0b, enter: 10, esc: 27, backspace: 8, delete: 0x7f, up: 0x11, down: 0x12, right: 0x13, left: 0x14, home: 2, end: 3 };
 
 export class Player {
 	/* x: an engine of its own (its state is the running app); onEvent({ widget, when, value }) and onScreen(id) are optional */
-	constructor(x, design, tk, { onEvent, onScreen } = {}) { Object.assign(this, { x, design, tk, onEvent, onScreen }); this.history = []; this.timers = []; this.kept = {}; this.theme = design.theme; this.now = 0; this.next = null; }
+	constructor(x, design, tk, { onEvent, onScreen, onPicture } = {}) { Object.assign(this, { x, design, tk, onEvent, onScreen, onPicture }); this.shots = 0; this.monitor = !!design.monitor; this.history = []; this.timers = []; this.kept = {}; this.theme = design.theme; this.now = 0; this.next = null; }
 
 	put(text) {
 		const x = this.x, { written, read } = new TextEncoder().encodeInto(text, new Uint8Array(x.memory.buffer, x.zs_scene_buf(), x.zs_scene_max()));
@@ -34,10 +37,19 @@ export class Player {
 		sendAssets(this.x, this.design, fontPlan(this.design, this.tk));
 		const r = this.x.zs_play_start(this.scene(id), w, h, color === 'xrgb8888' ? 2 : 0);
 		if (r) throw new Error('The preview engine could not start this design (' + r + ').');
+		curves(this.design).forEach((c, i) => this.x.zs_play_curve(i, ...c));
+		if (this.monitor) this.x.zs_play_mon(1);
 		this.opened();
 	}
 	opened() {
 		this.timers = [];
+		this.films = (this.screen.films || []).map((f) => {
+			const L = steps(this.design, this.screen, f);
+			this.x.zs_play_film(f.repeat ? 1 : 0);
+			for (const q of L) this.x.zs_play_film_step(q.i, q.what, q.from, q.to, q.at, q.ms, q.ease);
+			return f.id;
+		});
+		for (const a of liveActions(this.design, this.screen, null)) if (a.when === 'open' && a.do === 'film') this.x.zs_play_film_do(this.films.indexOf(a.to), 0);
 		for (const a of liveActions(this.design, this.screen, null)) if (a.when === 'open') this.timers.push({ at: this.now + (a.after || 0), a });
 		this.onScreen?.(this.screen.id);
 	}
@@ -62,6 +74,10 @@ export class Player {
 			this.next = [this.screen.id, 'none', 0, false];
 			return;
 		}
+		if (a.do === 'film' || a.do === 'film_back' || a.do === 'film_stop') return this.x.zs_play_film_do(this.films.indexOf(a.to), { film: 1, film_back: 2, film_stop: 3 }[a.do]);
+		if (a.do === 'keys') return this.x.zs_play_group_key(-1 - a.value, 0);
+		if (a.do === 'monitor') { this.monitor = !this.monitor; return this.x.zs_play_mon(this.monitor ? 1 : 0); }
+		if (a.do === 'snapshot') return this.snapshot(a.to, a.value);
 		if (a.do === 'setvar') return this.setVar(a.to, a.value);
 		if (a.do === 'addvar') return this.setVar(a.to, findVar(this.design, a.to).value + Math.round(a.value));
 		if (a.do === 'language') {
@@ -71,6 +87,14 @@ export class Player {
 		}
 		if (a.do === 'text') this.put(expandIcons(translate(this.design, String(a.value)), this.design));
 		this.x.zs_play_act(this.screen.widgets.findIndex((w) => w.id === a.to), OP[a.do], Math.round(a.value) || 0);
+	}
+	/* as ui_take_picture(): a widget or the screen, { w, h, rgba, name } */
+	snapshot(id, name) {
+		const r = this.x.zs_play_snapshot(id ? this.screen.widgets.findIndex((w) => w.id === id) : -1), w = r >>> 16, h = r & 0xffff;
+		const pic = r ? { w, h, rgba: new Uint8Array(this.x.memory.buffer, this.x.zs_pixels(), w * h * 4).slice(), name: String(name || 'picture{n}.bmp').replace('{n}', ++this.shots) } : null;
+		this.x.zs_play_snap_done();
+		if (pic) this.onPicture?.(pic);
+		return pic;
 	}
 	/* the variable changes, and everything on the screen that follows it (as zl_ui_var_set does) */
 	setVar(id, value) {
@@ -114,7 +138,8 @@ export class Player {
 	hover(px, py) { this.x.zs_play_hover(px | 0, py | 0); this.events(); }
 	/* fingers: [[x, y], [x, y]], one, or none */
 	touch(f) { const [a = [0, 0], b = [0, 0]] = f; this.x.zs_play_fingers(Math.min(2, f.length), a[0] | 0, a[1] | 0, b[0] | 0, b[1] | 0); this.events(); }
-	key(code) { this.x.zs_play_key(code); this.events(); }
+	/* group: which knob (0 = the group an event has chosen, or all widgets) */
+	key(code, group = 0) { this.x.zs_play_group_key(group, code); this.events(); }
 	value(id) { return this.x.zs_play_get(this.screen.widgets.findIndex((w) => w.id === id)); }
 	moving() { return !!this.x.zs_play_moving(); }
 	pixels() { const { w, h } = this.design.display; return new Uint8ClampedArray(this.x.memory.buffer, this.x.zs_pixels(), w * h * 4); }

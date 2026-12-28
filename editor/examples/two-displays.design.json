@@ -1,0 +1,522 @@
+{
+ "format": "zerolag-ui-studio",
+ "version": 8,
+ "meta": {
+  "name": "Two displays",
+  "created": "2026-12-28T15:00:00.000Z",
+  "modified": "2026-12-28T15:00:00.000Z",
+  "studio": "0.1.0"
+ },
+ "toolkit": "zerolag-ui",
+ "board": "esp32-ili9341-240x320",
+ "display": {
+  "dpi": null,
+  "w": 240,
+  "h": 320,
+  "color": "rgb565",
+  "shape": {
+   "type": "rect"
+  }
+ },
+ "theme": "dark",
+ "colors": {},
+ "grid": {
+  "show": true,
+  "snap": true,
+  "unit": "px",
+  "spacing": 8,
+  "style": "lines",
+  "majorEvery": 4,
+  "color": "#78a0ff",
+  "opacity": 0.16
+ },
+ "fonts": {
+  "app": "",
+  "urdu": "naskh",
+  "oneSize": false
+ },
+ "assets": {
+  "fonts": [],
+  "icons": [],
+  "images": []
+ },
+ "variables": [
+  {
+   "id": "speed",
+   "type": "number",
+   "value": 40
+  },
+  {
+   "id": "heat",
+   "type": "number",
+   "value": 65
+  }
+ ],
+ "screens": [
+  {
+   "id": "main",
+   "name": "Main",
+   "widgets": [
+    {
+     "id": "headline",
+     "type": "label",
+     "x": 16,
+     "y": 12,
+     "w": 160,
+     "h": 28,
+     "props": {
+      "text": "Pump 1",
+      "align": "left",
+      "size": "title",
+      "text_color": "",
+      "mode": "wrap",
+      "letter": 0,
+      "line": 0,
+      "underline": false,
+      "strike": false,
+      "markup": false,
+      "font": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false
+    },
+    {
+     "id": "lamp",
+     "type": "led",
+     "x": 204,
+     "y": 16,
+     "w": 20,
+     "h": 20,
+     "props": {
+      "color": "#22c55e",
+      "brightness": 255,
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false
+    },
+    {
+     "id": "card_speed",
+     "type": "label",
+     "x": 8,
+     "y": 48,
+     "w": 224,
+     "h": 76,
+     "props": {
+      "text": "Speed {speed} %",
+      "align": "left",
+      "size": "normal",
+      "text_color": "",
+      "mode": "wrap",
+      "letter": 0,
+      "line": 0,
+      "underline": false,
+      "strike": false,
+      "markup": false,
+      "font": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "space": {
+      "pad": 14,
+      "pad_v": 10,
+      "left": 4,
+      "top": 4,
+      "right": 4,
+      "bottom": 4
+     },
+     "look": {
+      "normal": {
+       "fill": "linear",
+       "colors": [
+        "#1a2b4d",
+        "#1a2036"
+       ],
+       "angle": 90,
+       "radius": 14,
+       "border": 1,
+       "border_color": "#2f4a80"
+      }
+     }
+    },
+    {
+     "id": "sl_speed",
+     "type": "slider",
+     "x": 16,
+     "y": 84,
+     "w": 208,
+     "h": 28,
+     "props": {
+      "min": 0,
+      "max": 100,
+      "value": 50,
+      "c_primary": "",
+      "c_track": "",
+      "c_knob": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "bind": {
+      "value": "speed"
+     },
+     "group": 1
+    },
+    {
+     "id": "card_heat",
+     "type": "label",
+     "x": 8,
+     "y": 128,
+     "w": 224,
+     "h": 76,
+     "props": {
+      "text": "Heating {heat} °C",
+      "align": "left",
+      "size": "normal",
+      "text_color": "",
+      "mode": "wrap",
+      "letter": 0,
+      "line": 0,
+      "underline": false,
+      "strike": false,
+      "markup": false,
+      "font": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "space": {
+      "pad": 14,
+      "pad_v": 10,
+      "left": 4,
+      "top": 4,
+      "right": 4,
+      "bottom": 4
+     },
+     "look": {
+      "normal": {
+       "fill": "linear",
+       "colors": [
+        "#3b1d2a",
+        "#241a2e"
+       ],
+       "angle": 90,
+       "radius": 14,
+       "border": 1,
+       "border_color": "#6b3348"
+      }
+     }
+    },
+    {
+     "id": "sl_heat",
+     "type": "slider",
+     "x": 16,
+     "y": 164,
+     "w": 208,
+     "h": 28,
+     "props": {
+      "min": 0,
+      "max": 100,
+      "value": 50,
+      "c_primary": "",
+      "c_track": "",
+      "c_knob": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "bind": {
+      "value": "heat"
+     },
+     "group": 2
+    },
+    {
+     "id": "btn_start",
+     "type": "button",
+     "x": 12,
+     "y": 216,
+     "w": 104,
+     "h": 42,
+     "props": {
+      "text": ":play: Show",
+      "kind": "filled",
+      "text_color": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "actions": [
+      {
+       "when": "click",
+       "do": "film",
+       "to": "arrive"
+      }
+     ],
+     "group": 1
+    },
+    {
+     "id": "btn_stop",
+     "type": "button",
+     "x": 124,
+     "y": 216,
+     "w": 104,
+     "h": 42,
+     "props": {
+      "text": "Stop",
+      "kind": "danger",
+      "text_color": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "actions": [
+      {
+       "when": "click",
+       "do": "setvar",
+       "to": "speed",
+       "value": 0
+      }
+     ],
+     "group": 1
+    },
+    {
+     "id": "btn_photo",
+     "type": "button",
+     "x": 12,
+     "y": 266,
+     "w": 104,
+     "h": 42,
+     "props": {
+      "text": ":camera: Picture",
+      "kind": "outline",
+      "text_color": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "actions": [
+      {
+       "when": "click",
+       "do": "snapshot",
+       "value": "/sdcard/shot{n}.bmp"
+      }
+     ],
+     "group": 2
+    },
+    {
+     "id": "btn_monitor",
+     "type": "button",
+     "x": 124,
+     "y": 266,
+     "w": 104,
+     "h": 42,
+     "props": {
+      "text": "Monitor",
+      "kind": "outline",
+      "text_color": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "actions": [
+      {
+       "when": "click",
+       "do": "monitor"
+      }
+     ],
+     "group": 2
+    }
+   ],
+   "films": [
+    {
+     "id": "arrive",
+     "steps": [
+      {
+       "widget": "headline",
+       "what": "x",
+       "from": -180,
+       "to": 0,
+       "at": 0,
+       "ms": 450,
+       "ease": "back"
+      },
+      {
+       "widget": "lamp",
+       "what": "opacity",
+       "from": 0,
+       "to": 100,
+       "at": 300,
+       "ms": 400,
+       "ease": "out"
+      },
+      {
+       "widget": "card_speed",
+       "what": "x",
+       "from": 240,
+       "to": 0,
+       "at": 150,
+       "ms": 450,
+       "ease": "out"
+      },
+      {
+       "widget": "sl_speed",
+       "what": "x",
+       "from": 240,
+       "to": 0,
+       "at": 200,
+       "ms": 450,
+       "ease": "out"
+      },
+      {
+       "widget": "card_heat",
+       "what": "x",
+       "from": 240,
+       "to": 0,
+       "at": 300,
+       "ms": 450,
+       "ease": "out"
+      },
+      {
+       "widget": "sl_heat",
+       "what": "x",
+       "from": 240,
+       "to": 0,
+       "at": 350,
+       "ms": 450,
+       "ease": "out"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "displays": [
+  {
+   "format": "zerolag-ui-studio",
+   "version": 8,
+   "meta": {
+    "name": "Round gauge",
+    "created": "2026-12-28T15:00:00.000Z",
+    "modified": "2026-12-28T15:00:00.000Z",
+    "studio": "0.1.0"
+   },
+   "toolkit": "zerolag-ui",
+   "board": "esp32-gc9a01-240x240-round",
+   "display": {
+    "dpi": null,
+    "w": 240,
+    "h": 240,
+    "color": "rgb565",
+    "shape": {
+     "type": "circle"
+    }
+   },
+   "theme": "dark",
+   "colors": {},
+   "grid": {
+    "show": true,
+    "snap": true,
+    "unit": "px",
+    "spacing": 8,
+    "style": "lines",
+    "majorEvery": 4,
+    "color": "#78a0ff",
+    "opacity": 0.16
+   },
+   "fonts": {
+    "app": "",
+    "urdu": "naskh",
+    "oneSize": false
+   },
+   "assets": {
+    "fonts": [],
+    "icons": [],
+    "images": []
+   },
+   "variables": [
+    {
+     "id": "speed",
+     "type": "number",
+     "value": 40
+    }
+   ],
+   "screens": [
+    {
+     "id": "main",
+     "name": "Main",
+     "widgets": [
+      {
+       "id": "dial",
+       "type": "gauge",
+       "x": 36,
+       "y": 36,
+       "w": 168,
+       "h": 168,
+       "props": {
+        "min": 0,
+        "max": 100,
+        "value": 40,
+        "unit": "%",
+        "text_color": "",
+        "c_success": "",
+        "c_warning": "",
+        "c_danger": "",
+        "c_primary": "",
+        "c_muted": "",
+        "c_back": "",
+        "c_edge": ""
+       },
+       "hidden": false,
+       "disabled": false,
+       "bind": {
+        "value": "speed"
+       }
+      },
+      {
+       "id": "fast",
+       "type": "alert",
+       "x": 60,
+       "y": 166,
+       "w": 120,
+       "h": 34,
+       "props": {
+        "kind": "warning",
+        "text": "Too fast",
+        "closable": false,
+        "blink": false,
+        "text_color": "",
+        "c_primary": "",
+        "c_success": "",
+        "c_warning": "",
+        "c_danger": "",
+        "c_back": "",
+        "c_edge": ""
+       },
+       "hidden": false,
+       "disabled": false,
+       "bind": {
+        "show": {
+         "var": "speed",
+         "op": ">",
+         "value": 80
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

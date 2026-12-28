@@ -12,21 +12,22 @@ cd "$(dirname "$0")/.."
 ZL=third_party/zerolag-ui
 [ -f $ZL/src/zl_ui.h ] || { echo "zerolag-ui is missing: git submodule update --init"; exit 1; }
 FULL="$ZL/src/zl_ui_core.c $ZL/src/zl_ui_draw.c $ZL/src/zl_ui_mem.c $ZL/src/zl_ui_shape.c $ZL/src/zl_ui_text.c \
-      $ZL/src/zl_ui_theme.c $ZL/src/zl_ui_unidata.c $ZL/src/w_*.c $ZL/src/fonts/font_*.c $ZL/src/fonts/icons_*.c"
+      $ZL/src/zl_ui_theme.c $ZL/src/zl_ui_time.c $ZL/src/zl_ui_pic.c $ZL/src/zl_ui_ttf.c $ZL/src/zl_ui_unidata.c $ZL/src/w_*.c $ZL/src/fonts/font_*.c $ZL/src/fonts/icons_*.c"
 WORLD="$ZL/src/zl_ui_thai.c $ZL/src/zl_ui_thai_words.c $(ls $ZL/src/fonts/script_*.c | grep -v demo)"
 LITE="$ZL/lite/src/*.c"
 ENG="engine/parse.c engine/full.c engine/play.c engine/fonts.c engine/lite.c engine/pixels.c"
 INC="-I$ZL/src -I$ZL/lite/src -Iengine"
 W="-std=c99 -Wall -Wextra -Wno-missing-field-initializers -Wno-unused-parameter"
 
+NOFILES="-Dfopen=zs_fopen -Dfread=zs_fread -Dfclose=zs_fclose"
 wasm() {   # wasm <name> <flags and more files>
 	out=editor/wasm/$1.wasm; shift
 	if [ -n "$ZIG" ]; then
-		$ZIG cc -target wasm32-wasi -mexec-model=reactor -O2 $W $INC $FULL $LITE $ENG engine/wasm.c "$@" -o "$out" \
-			-Wl,--gc-sections -Wl,--export-dynamic -Wl,--initial-memory=41943040 -Wl,-z,stack-size=262144 -s
+		$ZIG cc -target wasm32-wasi -mexec-model=reactor -O2 $W $NOFILES $INC $FULL $LITE $ENG engine/wasm.c "$@" -o "$out" \
+			-Wl,--gc-sections -Wl,--export-dynamic -Wl,--initial-memory=46137344 -Wl,-z,stack-size=262144 -s
 	else
-		emcc -O2 $W $INC $FULL $LITE $ENG engine/wasm.c "$@" -o "$out" \
-			--no-entry -sSTANDALONE_WASM=1 -sINITIAL_MEMORY=41943040 -sALLOW_MEMORY_GROWTH=0 \
+		emcc -O2 $W $NOFILES $INC $FULL $LITE $ENG engine/wasm.c "$@" -o "$out" \
+			--no-entry -sSTANDALONE_WASM=1 -sINITIAL_MEMORY=46137344 -sALLOW_MEMORY_GROWTH=0 \
 			-sSTACK_SIZE=262144 -Wl,--gc-sections
 	fi
 	ls -l "$out"

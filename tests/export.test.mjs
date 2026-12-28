@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { buildScene } from '../editor/js/render/scene.js';
 import { createHeadless, loadRenderer } from '../editor/js/api/headless.js';
 import { generate } from '../editor/js/gen/generate.js';
+import { boxFont } from './export/box-font.mjs';
 import { examples } from './export/examples.mjs';
 import { fontPlan } from '../editor/js/core/text.js';
 import { Player } from '../editor/js/render/player.js';
@@ -57,10 +58,11 @@ function buildExport(name, files, edition, withUser) {
 	const inc = edition === 'lite' ? liteInc : fullInc;
 	const harness = join(root, 'tests/export', edition === 'lite' ? 'harness_lite.c' : 'harness_full.c');
 	const bin = join(d, 'harness');
+	const more = Object.keys(files).filter((f) => /^ui\d_gen\.c$|^ui_displays\.c$/.test(f)).map((f) => join(d, f));
 	const srcs = [join(d, 'ui_gen.c'), harness, ...(withUser ? [join(d, 'ui_user.c')] : [])];
 	execFileSync('cc', [...STRICT, ...inc, '-I' + d, ...srcs, edition === 'lite' ? libLite : libFull, '-lm', '-o', bin]);
 	/* events build: ui_user.c has its own main() (tests/export/events_*.c) */
-	if (name.startsWith('events-')) execFileSync('cc', [...STRICT, ...inc, '-I' + d, join(d, 'ui_gen.c'), join(d, 'ui_user.c'), edition === 'lite' ? libLite : libFull, '-lm', '-o', join(d, 'harness_ev')]);
+	if (name.startsWith('events-')) execFileSync('cc', [...STRICT, ...inc, '-I' + d, join(d, 'ui_gen.c'), join(d, 'ui_user.c'), ...more, edition === 'lite' ? libLite : libFull, '-lm', '-o', join(d, 'harness_ev')]);
 	return { d, bin };
 }
 
@@ -167,6 +169,62 @@ for (const ex of examples(studio.reg)) {
 		r = buildExport('events-urdu', uf, 'full', false); execFileSync(join(r.d, 'harness_ev'), [join(r.d, 'end.raw')]); const A = p.pixels(), B = new Uint32Array(new Uint8Array(readFileSync(join(r.d, 'end.raw'))).buffer); let n = 0; for (let i = 0; i < B.length; i++) n += B[i] !== (A[4 * i] << 16 | A[4 * i + 1] << 8 | A[4 * i + 2]); assert.equal(n, 0, 'mirrored: ' + n + ' pixels differ');
 	}
 	console.log('ok variables and languages: text, slider, arc, alert and switch follow one variable; Hindi while running; the same pixels in Play');
+	/* spacing, animations, knobs, copy and paste, pictures */
+	const mo = mk('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'dark', [
+		W('title', 'label', 10, 8, 180, 28, { text: 'Hello', size: 'title' }), { ...W('boxed', 'label', 10, 40, 220, 50, { text: 'In a box' }), space: { pad: 20, pad_v: 4, left: 10, top: 8, right: 10, bottom: 8, max_w: 90 }, look: { normal: { fill: 'color', colors: ['#224466'] } } },
+		W('ba', 'bar', 10, 96, 220, 12, { value: 10 }), { ...W('s1', 'slider', 20, 112, 200, 24, { value: 10 }), group: 1 }, { ...W('s2', 'slider', 20, 138, 200, 24, { value: 20 }), group: 2 }, { ...W('s3', 'slider', 20, 164, 200, 24, { value: 30 }), group: 1 },
+		{ ...W('bc', 'button', 10, 200, 56, 40, { text: 'Copy' }), actions: [{ when: 'click', do: 'copy', to: 'ta' }] }, { ...W('bp', 'button', 70, 200, 56, 40, { text: 'Paste' }), actions: [{ when: 'click', do: 'paste', to: 'tb' }] },
+		{ ...W('bs', 'button', 130, 200, 50, 40, { text: 'Pic' }), actions: [{ when: 'click', do: 'snapshot', to: 's1' }] }, { ...W('bb', 'button', 184, 200, 50, 40, { text: 'Back' }), actions: [{ when: 'click', do: 'film_back', to: 'intro' }] },
+		W('ta', 'textarea', 10, 250, 105, 36, { text: 'Hello' }), W('tb', 'textarea', 125, 250, 105, 36, { text: '' })], [W('t2', 'label', 0, 0, 90, 20)]);
+	mo.version = 8;
+	mo.screens[0].films = [{ id: 'intro', steps: [{ widget: 'title', what: 'x', from: -200, to: 0, at: 0, ms: 500, ease: 'curve', curve: [0.2, 0.8, 0.2, 1] }, { widget: 'title', what: 'opacity', from: 0, to: 100, at: 0, ms: 500 }, { widget: 'ba', what: 'value', from: 0, to: 80, at: 400, ms: 700, ease: 'bounce' }] }];
+	mo.screens[0].actions = [{ when: 'open', do: 'film', to: 'intro', after: 100 }];
+	const mf = generate(mo, studio.reg).files; mf['ui_user.c'] = readFileSync(join(root, 'tests/export/events_more.c'), 'utf8');
+	r = buildExport('events-more', mf, 'full', false);
+	const ml = execFileSync(join(r.d, 'harness_ev'), [join(r.d, 'end.raw')]).toString().trim(); assert.equal(ml, 'events ok', 'more: ' + ml);
+	{
+		const pics = [], p = new Player(await render.fresh(0), mo, studio.reg.toolkits.get('zerolag-ui'), { onPicture: (q) => pics.push(q) }); let t = 0;
+		const tick = (ms) => { for (let i = 0; i < ms; i += 10) p.tick(t += 10); }, tap = (x, y) => { p.pointer(x, y, true); tick(60); p.pointer(x, y, false); tick(40); };
+		p.start(); p.tick(0); tick(1500);
+		p.key(9, 1); p.key(0x13, 1); p.key(9, 2); p.key(0x13, 2); p.key(9, 1); p.key(9, 1); assert.deepEqual([p.value('s1'), p.value('s2'), p.value('s3')], [15, 25, 30]);
+		tap(40, 220); tap(100, 220); tap(160, 220); assert.equal(pics.length, 1); assert.deepEqual([pics[0].w, pics[0].h, pics[0].name], [200, 24, 'picture1.bmp']); tap(210, 220); tick(1500);
+		const A = p.pixels(), B = new Uint32Array(new Uint8Array(readFileSync(join(r.d, 'end.raw'))).buffer); let n = 0;
+		for (let i = 0; i < B.length; i++) n += B[i] !== (A[4 * i] << 16 | A[4 * i + 1] << 8 | A[4 * i + 2]);
+		if (process.env.DBG) { writeFileSync('/tmp/a.raw', A); writeFileSync('/tmp/b.raw', readFileSync(join(r.d, 'end.raw'))); }
+		assert.equal(n, 0, 'more: play and board differ at ' + n + ' pixels');
+	}
+	console.log('ok spacing, animations, two knobs, copy and paste, pictures: the board and the Play mode end with the same pixels');
+	/* a .ttf made into letters by the board: the same letters as in the preview */
+	{
+		const ttf = [process.env.TTF, '/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'].find((x) => x && existsSync(x)), data = ttf ? readFileSync(ttf) : Buffer.from(boxFont());
+		const q = mk('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'dark', ['small', 'normal', 'large', 'title', 'huge'].map((size, i) => W('l' + i, 'label', 8, 8 + i * 40, 224, 48, { text: 'Speed 12.5', size })), [W('z', 'button', 10, 10, 120, 40, { text: 'Größe' })]);
+		q.version = 8; q.fonts = { ttf: { id: 'mine', from: 'flash', letters: 'basic' } }; q.assets = { fonts: [], icons: [], images: [], ttf: [{ id: 'mine', name: 'Mine', license: 'x', data: data.toString('base64') }] };
+		for (const from of ['flash', 'file']) {
+			q.fonts.ttf.from = from; q.fonts.ttf.path = join(tmp, 'mine.ttf'); writeFileSync(join(tmp, 'mine.ttf'), data);
+			const b = buildExport('ttf-' + from, generate(q, studio.reg).files, 'full', true), tk = studio.reg.toolkits.get('zerolag-ui'); execFileSync(b.bin, [join(b.d, 'shot')]);
+			for (const [i, s] of q.screens.entries()) {
+				const pic = await render(buildScene(q, s, tk, tk.themes.find((x) => x.key === 'dark')), q, fontPlan(q, tk, s)), B = readFileSync(join(b.d, `shot.${i}.rgba`)); let n = 0;
+				for (let k = 0; k < B.length; k++) n += B[k] !== pic.rgba[k]; assert.equal(n, 0, `ttf from ${from}, screen ${i}: ${n} bytes differ`);
+			}
+		}
+		console.log(`ok a .ttf font (${ttf ? ttf.split('/').pop() : 'test font'}), in flash and as a file: the board makes the letters of the preview`);
+	}
+	/* two displays */
+	const two = mk('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'dark', [{ ...W('plus', 'button', 10, 10, 110, 40, { text: 'ui_go + "10"' }), actions: [{ when: 'click', do: 'addvar', to: 'speed', value: 10 }] }, { ...W('hi', 'button', 130, 10, 90, 40, { text: 'Hindi' }), actions: [{ when: 'click', do: 'language', to: 'Hindi' }] },
+		W('t', 'label', 10, 70, 200, 28, { text: 'Speed' }), { ...W('sl', 'slider', 10, 110, 220, 24), bind: { value: 'speed' } }], [W('t2', 'label', 0, 0, 90, 20)]);
+	two.version = 8; two.variables = [{ id: 'speed', type: 'number', value: 40 }]; two.languages = { list: ['English', 'Hindi'], show: 0, texts: { Speed: [null, 'गति'] } };
+	const d2 = mk('zerolag-ui', 'esp32-gc9a01-240x240-round', 160, 160, 'rgb565', 'light', [{ ...W('ar', 'arc', 40, 10, 80, 80), bind: { value: 'speed' } }, W('t', 'label', 20, 95, 120, 24, { text: 'Speed' }), { ...W('stop', 'button', 10, 120, 80, 36, { text: 'Stop' }), actions: [{ when: 'click', do: 'setvar', to: 'speed', value: 0 }] }], [W('x2', 'label', 0, 0, 90, 20)]);
+	d2.version = 8; d2.variables = [{ id: 'speed', type: 'number', value: 40 }]; two.displays = [d2];
+	const tf = generate(two, studio.reg).files; tf['ui_user.c'] = readFileSync(join(root, 'tests/export/events_displays.c'), 'utf8');
+	assert.deepEqual(Object.keys(tf).sort(), ['ui2_gen.c', 'ui2_gen.h', 'ui2_user.c', 'ui_displays.c', 'ui_displays.h', 'ui_gen.c', 'ui_gen.h', 'ui_user.c']); assert.match(tf['ui_gen.c'], /"ui_go \+/);
+	r = buildExport('events-displays', tf, 'full', false);
+	const tl = execFileSync(join(r.d, 'harness_ev'), [r.d]).toString().trim(); assert.equal(tl, 'events ok', 'displays: ' + tl);
+	for (const [i, q] of [two, d2].entries()) {
+		const tk = studio.reg.toolkits.get('zerolag-ui'), pic = await render(buildScene(q, q.screens[0], tk, tk.themes.find((x) => x.key === q.theme)), q, fontPlan(q, tk)), B = new Uint32Array(new Uint8Array(readFileSync(join(r.d, `d${i + 1}.raw`))).buffer); let n = 0;
+		for (let k = 0; k < B.length; k++) n += B[k] !== (pic.rgba[4 * k] << 16 | pic.rgba[4 * k + 1] << 8 | pic.rgba[4 * k + 2]);
+		assert.equal(n, 0, `display ${i + 1}: ${n} pixels differ from the preview`);
+	}
+	console.log('ok two displays in one program: each the same as its preview, touch on both, one shared variable, a language of its own');
 	/* names the generated code needs itself are refused with a clear message */
 	full.screens[0].widgets[0].id = 'go';
 	assert.throws(() => generate(full, studio.reg), /Widget id "go" gives the C name ui_go/);

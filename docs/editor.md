@@ -200,6 +200,51 @@ Select a widget, or click beside all widgets for the screen, and open **Events**
 
 The exported code has the same events, so the app works before you write a line. Your `ui_on_...` functions still run, after the events. A widget can only change widgets of its own screen. Values stay when you leave a screen; after a theme change the screen is made again. zerolag-ui lite (Uno, Nano, Mega) has no events without code.
 
+More things an event can do: play an animation (also backwards) or stop it; select, copy, cut or paste the text of a text area; choose the group that a knob moves in; take a picture of the screen; show or hide the speed monitor.
+
+**Take a picture** writes a `.bmp` on the board's SD card (`/sdcard/shot{n}.bmp`, `{n}` counts 1, 2, 3...) and calls `ui_on_picture(px, w, h)` in your code. It needs 2 bytes of heap for each pixel, 150 KB for 240 x 320. In Play you get a PNG download.
+
+## Spacing
+
+![Padding and margins of a card](screens/spacing.png)
+
+Select a widget and open **Spacing** in Properties.
+
+| | What it is |
+|---|---|
+| **Padding** | room inside, from the edge to the text: at the sides, and at top and bottom |
+| **Gap** | room between the things inside (tabs, lists, tiles) |
+| **Margin** | room outside, to the neighbours. X, Y, W, H are with the margins, so the widget keeps its place and gets smaller |
+| **Limits** | the smallest and biggest width and height |
+
+Empty = as the theme has it. In a button, a switch or a gauge padding changes little: they keep their text in the middle or draw their own inside.
+
+## Animations
+
+![An animation with several steps](screens/animations.png)
+
+Click beside all widgets, open **Animations**, **Add animation**. Each step moves one widget: sideways, up or down (px from its own place, so 0 is where you put it), its opacity, its value, and for pictures the angle and the size. **Start** is when the step begins, the second number how long it takes. **How** has six movements and a curve of your own (as `cubic-bezier` in CSS). **Try it** plays it at once.
+
+Start it in the app with an event: on the screen, *It opens* → *Play an animation* (the widgets then wait at their start), or on a button. In C: `zl_ui_timeline_play(&ui_film_intro, false, false)`.
+
+## Several knobs
+
+![Play with two knobs](screens/play-knobs.png)
+
+A board with two rotary encoders: give the widgets of the first one **Knob group** 1 and of the second one 2. Each group has a focus of its own. In your code call `ui_key(1, ZL_UI_KEY_NEXT)` for a step of the first knob and `ui_key(2, ...)` for the second. In Play the blue bar has a small knob for each group. With one knob, the event *Knob or keys move in a group* changes the group, for example for each page.
+
+## More than one display
+
+![A round gauge as the second display](screens/displays.png)
+
+Click beside all widgets, open **Displays**, **Add display**. Display 2 (and 3) has its own size, theme, screens, variables and languages; the buttons above the screen switch between them, and undo works for all of them together. A number variable with the same name on two displays is one value: a slider on the first moves the gauge on the second. Play runs the display that is open.
+
+In the C code the names of display 2 start with `ui2_`. [export.md](export.md#more-than-one-display) has the details. All displays need a color screen (zerolag-ui, not lite).
+
+## Speed monitor
+
+**Speed monitor** (under *When the app runs*) shows pictures a second, pixels, draw time and memory in the corner, in Play and on the board. The draw time needs a microsecond clock: `zl_ui_set_clock_us()`.
+
 ## Variables and languages
 
 ![A variable in a Hindi text, two languages](screens/data-laptop.png)
@@ -293,7 +338,7 @@ See [fonts-and-icons.md](fonts-and-icons.md): the **Icons** panel (zerolag-ui's 
 ## Not yet (next phases)
 
 - Phase 2 (WebAssembly preview) and phase 3 (code export, Command API, MCP server) are done.
-- Phase 4 (events without code, variables, languages) is done. See [architecture.md](architecture.md).
+- Phase 4 (events without code, variables, languages, animations, several displays) is done. See [architecture.md](architecture.md).
 
 ---
 <sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>

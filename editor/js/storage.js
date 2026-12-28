@@ -21,7 +21,7 @@ export class Storage {
 	}
 
 	now() {
-		const d = this.app.model.design;
+		const d = this.app.model.root;
 		if (!d) return;
 		try { localStorage.setItem(KEY, JSON.stringify(d)); }
 		catch (e) {
@@ -42,7 +42,7 @@ export class Storage {
 	}
 
 	download() {
-		const d = this.app.model.design;
+		const d = this.app.model.root;
 		const name = (d.meta.name || 'design').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || 'design';
 		const blob = new Blob([JSON.stringify(d, null, 2) + '\n'], { type: 'application/json' });
 		const a = document.createElement('a');

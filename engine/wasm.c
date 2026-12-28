@@ -10,12 +10,19 @@
 #include "engine.h"
 #include <string.h>
 
+#ifdef fopen           /* the picture and font files of zerolag-ui: a browser has none (engine/build.sh) */
+#include <stdio.h>
+FILE *fopen(const char *p, const char *m) { (void)p; (void)m; return NULL; }
+size_t fread(void *b, size_t s, size_t n, FILE *f) { (void)b; (void)s; (void)n; (void)f; return 0; }
+int fclose(FILE *f) { (void)f; return 0; }
+#endif
+
 #define EXPORT __attribute__((used, visibility("default")))
 
 static char scene_buf[ZS_SCENE_MAX + 1];
 static zs_scene scene;
 static uint8_t pool[ZS_POOL];
-static uint8_t rgba[ZS_MAX_PX * 4];
+static uint8_t rgba[ZS_MAX_PX * 4] __attribute__((aligned(4)));
 static uint32_t line_buf[ZS_MAX_W * ZS_ROWS];
 static zl_ui_display disp;
 static zll_display ldisp;
@@ -99,4 +106,13 @@ EXPORT int zs_play_moving(void) { return zl_ui_screen_moving(); }
 EXPORT void zs_play_set_theme(int id, int own) { zs_play_theme(id, own); }
 EXPORT void zs_play_rtl(int on) { zs_play_mirror(on); }
 EXPORT void zs_play_hover(int x, int y) { zl_ui_hover((zl_coord)x, (zl_coord)y); }
+EXPORT void zs_play_mon(int on) { zs_play_monitor(on); }
+EXPORT int zs_play_group_key(int group, int k) { return zs_play_keys(group, (uint32_t)k); }
+/* the picture is in zs_pixels() until zs_play_snap_done(), which draws the screen there again */
+EXPORT int zs_play_snapshot(int i) { return zs_play_snap(i, (uint32_t *)(void *)rgba, ZS_MAX_PX, disp.fmt); }
+EXPORT void zs_play_snap_done(void) { memset(rgba, 0, (size_t)cur_w * cur_h * 4); zl_ui_invalidate(zl_ui_screen()); zl_ui_refresh(); }
+EXPORT void zs_play_film(int repeat) { zs_film_new(repeat); }
+EXPORT void zs_play_film_step(int i, int what, int from, int to, int at, int ms, int ease) { zs_film_step(i, what, from, to, at, ms, ease); }
+EXPORT void zs_play_film_do(int f, int op) { zs_film_do(f, op); }
+EXPORT void zs_play_curve(int slot, int x1, int y1, int x2, int y2) { zl_ui_ease_curve(slot, (float)x1 / 1000, (float)y1 / 1000, (float)x2 / 1000, (float)y2 / 1000); }   /* thousandths */
 EXPORT void zs_play_fingers(int n, int x0, int y0, int x1, int y1) { zl_ui_touch((zl_coord[2]){ (zl_coord)x0, (zl_coord)x1 }, (zl_coord[2]){ (zl_coord)y0, (zl_coord)y1 }, n); }

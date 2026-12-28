@@ -80,6 +80,12 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `arrangeGrid` | `ids`, `cols`, `gap`?, `x`? `y`? `w`? `h`?, `stretch`? | Widgets into equal cells, row by row. |
 | `setVariables` | `variables` | The variables of the app: `[{ id, type, value, dec }]`. |
 | `bindWidget` | `id`, `value`?, `show`?, `enable`? | What a widget follows. |
+| `setSpacing` | `id`, `space` | Padding, gap, margins, size limits; `null` puts one back. |
+| `setKeyGroup` | `ids`, `group` | Widgets of one knob (1 to 9, 0 = none). |
+| `setAnimations` | `animations`, `screen`? | Animations of a screen: steps on a time line. |
+| `setMonitor` | `on` | Speed monitor in the running app. |
+| `setBoardFont` | `data`?, `name`?, `from`?, `path`?, `letters`?, `own`?, `remove`? | A .ttf that the board reads itself. |
+| `listDisplays`, `addDisplay`, `openDisplay`, `deleteDisplay` | `display`; `board` or `w`, `h` | Several displays on one board; the other commands work on the open one. |
 | `setLanguages` | `list`?, `texts`?, `show`? | Languages and translations; returns the texts that are missing. |
 | `setActions` | `id` or `screen`, `actions` | Events without code: a list of `{ when, do, to, value, anim, ms, after }`. The list replaces the old one. |
 | `playSteps` | `steps`, `screen`?, `picture`? | Runs the design: `{tap}`, `{double}`, `{hold, ms}`, `{swipe, on}`, `{drag}`, `{wait}`; returns the events, the screen at the end, the values and a PNG. |

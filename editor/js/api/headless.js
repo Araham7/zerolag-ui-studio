@@ -70,6 +70,7 @@ export async function createHeadlessStudio({ design, preview = true } = {}) {
 	core.state = { screen: null };
 	core.draw = DRAW;
 	core.load = (d) => { core.model.set(d); core.cmds.clear(); core.state.screen = d.screens[0].id; };
+	core.bus.on('display:changed', () => { core.state.screen = core.model.design.screens[0].id; });
 	if (preview) {
 		core.render = await loadRenderer();
 		core.engine = core.render.fresh;

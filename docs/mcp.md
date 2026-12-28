@@ -72,18 +72,24 @@ All [Command API](api.md#commands) commands are tools, with the same names, desc
 | `setLook` | gradients, shadows, outlines, borders and corners of one widget, also for pressed, checked, focused and disabled |
 | `arrangeGrid` | widgets into equal cells |
 | `setVariables`, `bindWidget` | one value for a slider, a gauge and a text; show or enable a widget by a value |
+| `setAnimations` | several widgets on one time line; `playSteps` shows the result |
+| `setSpacing` | padding, margins, size limits |
+| `setKeyGroup`, `setMonitor` | widgets for each knob; the speed monitor |
+| `setBoardFont` | a .ttf that the board reads itself |
+| `listDisplays`, `addDisplay`, `openDisplay`, `deleteDisplay` | two or three displays on one board |
 | `setLanguages` | **the AI translates the app**: it gets the missing texts and gives them in every language |
 | `setActions` | events without code: a tap goes to a screen, a swipe goes back, a switch hides a widget |
 | `playSteps` | **the AI uses its own app**: taps, swipes and drags, and gets the events, the values and a picture back |
 | `renderPreview` | **a PNG of a screen, drawn by zerolag-ui itself**: the AI looks at its work and fixes overlaps (returned as an MCP image) |
 | `estimate`, `exportCode` | flash / RAM, and every file of an export as text |
 
-And four that only the server has:
+And five that only the server has:
 
 | Tool | What it does |
 |---|---|
 | `liveLink` | `{ "action": "start" }` starts the live link and returns the port and a 6-digit code to tell you; `status`, `stop` |
 | `addImageFile` | `{ "path": "photos/logo.png" }`: `addImage` for a file on your computer (needs `--allow-read` or `--allow-write`) |
+| `setBoardFontFile` | `{ "file": "fonts/Roboto.ttf" }`: `setBoardFont` for a file on your computer (needs `--allow-read` or `--allow-write`) |
 | `saveDesign` | `{ "path": "fan.design.json" }`: saves the design (needs `--allow-write`) |
 | `exportToFolder` | `{ "target": "esp-idf", "folder": "fan" }`: writes the project; an existing `ui_user.c` is kept and reported (needs `--allow-write`) |
 

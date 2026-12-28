@@ -72,6 +72,29 @@ A design with a round or other shaped display also gets the table of the rows th
 
 The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`8610034`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
 
+### More than one display
+
+A design with several displays gets, next to `ui_gen.c`, `ui_gen.h` and `ui_user.c`:
+
+- `ui2_gen.c`, `ui2_gen.h`, `ui2_user.c` (and `ui3_...`): the same for display 2. Its names start with `ui2_` and `UI2_`.
+- `ui_displays.c`, `ui_displays.h`: start all displays, `ui_displays_tick(ms)`, touch with `ui_display_pointer(2, x, y, down)`. zerolag-ui works for one display at a time: before you change widgets of another one call `ui_display_use(2)`, and `ui_display_use(1)` after it.
+
+| Target | Display 2 |
+|---|---|
+| Arduino, ESP-IDF | on the same SPI bus, with its own CS, DC and RST pins (and touch CS) at the top of the main file |
+| Linux framebuffer | `/dev/fb1`; touch works display 1 |
+| STM32 | display 1 is the LTDC; write `ui2_flush()` for the second one (an SPI panel) |
+| Plain C | a `flush2()` in `main_example.c` |
+
+```mermaid
+flowchart LR
+    T["ui_displays_tick()"] --> A["display 1<br/>ui_gen.c"] --> P1["ILI9341"]
+    T --> B["display 2<br/>ui2_gen.c"] --> P2["GC9A01"]
+    A <-- "variable with the same name" --> B
+```
+
+Both displays are checked against their previews pixel for pixel in one program (`tests/export/events_displays.c`). This was not tried with two real panels yet.
+
 ## The three ways to save an export
 
 ```mermaid

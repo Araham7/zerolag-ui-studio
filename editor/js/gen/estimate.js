@@ -10,7 +10,7 @@
 import { varsIn, textKey } from '../core/data.js';
 import { findImage, imageBytes } from '../image/store.js';
 import SIZES from './sizes.js';
-import { ownSets } from '../core/text.js';
+import { ownSets, findTtf, ttfRam } from '../core/text.js';
 
 /* what a look of its own and the label extras take in the pool (measured on 64 bit, which needs more than a board) */
 function extraPool(w) {
@@ -18,6 +18,7 @@ function extraPool(w) {
 	if (w.type === 'label' && ['letter', 'line', 'underline', 'strike', 'markup'].some((k) => Number(w.p[k]))) n += 72 + (Number(w.p.markup) ? 48 + new TextEncoder().encode(w.p.text || '').length + 16 * (String(w.p.text).split('[#').length - 1) : 0);
 	if (w.type === 'table') { const c = String(w.p.cells || '').split(/[|\n]/).filter(Boolean); n += c.reduce((a, x) => a + 24 + new TextEncoder().encode(x).length, 0); if (w.p.merge || w.p.cell_colors) n += 16 + 12 * w.p.rows * w.p.cols; if (w.p.widths) n += 40; }
 	if (w.type === 'calendar' && w.p.marks) n += 16 + 8 * (8 + String(w.p.marks).split('\n').length);
+	if (w.space) n += 80;
 	if (w.bind) n += 120 * Object.keys(w.bind).length;
 	if (varsIn({ variables: w.vars || [] }, w.raw?.[textKey(w.type)]).length) n += 160;
 	return n;
@@ -50,6 +51,7 @@ export function estimate(ir) {
 		if (ir.fonts.thai) flash += F.thai_words;
 		const sizes = new Set(Object.values(ir.metrics.font));
 		for (const s of ownSets(ir.design, ir.fonts)) if (!s.name || sizes.has(s.px)) flash += Math.floor(s.set.data.length * 3 / 4);
+		const T = findTtf(ir.design); if (T) { flash += 9000 + (T.from === 'file' ? 0 : Math.floor(T.data.length * 3 / 4)); ram += ttfRam(T, sizes); }
 		for (const id of ir.fonts.images) { const r = findImage(ir.design, id); flash += imageBytes(r) + 12 * r.frames.length; }
 	}
 	if (ir.edition !== 'full') for (const p of new Set(all.filter((w) => w.type === 'image' && w.p.src).map((w) => w.p.src))) flash += (p.length - 5) / 2;
@@ -66,6 +68,7 @@ export function estimate(ir) {
 			if (p > most) { second = most; most = p; } else second = Math.max(second, p);
 		}
 		if (two) most += second;
+		if (ir.design.monitor || acts.some((a) => a.do === 'monitor')) most += 400;
 		pool = Math.ceil(most * 1.25 / 1024) * 1024;   /* 25% room for text you set later */
 		pool = Math.max(pool, 8192);
 		/* the measuring program's own pool and line buffer out, this design's in */

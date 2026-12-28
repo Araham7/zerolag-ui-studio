@@ -23,7 +23,8 @@ const jobs = [
 	['esp-idf', 'esp32', ex['full-motor']], ['arduino', 'round', ex['full-round-watch']], ['esp-idf', 'ai-fan', ex['full-ai-fan']], ['esp-idf', 'esp32s3', onBoard(ex['full-dark'], 'esp32s3-st7796-320x480')],
 	['stm32', 'motor', onBoard(ex['full-motor'], 'stm32f429-disco-240x320')], ['stm32', 'all', onBoard(ex['full-dark'], 'stm32f429-disco-240x320')],
 	['arduino', 'hindi', ex['full-hindi']], ['esp-idf', 'own', onBoard(ex['full-own'], 'esp32-ili9341-240x320')], ['stm32', 'languages', onBoard(ex['full-languages2'], 'stm32f429-disco-240x320')],
-	['linux-fb', 'motor', ex['full-motor']], ['linux-fb', 'xrgb', ex['full-xrgb']],
+	['linux-fb', 'motor', ex['full-motor']],
+	...['plain-c', 'arduino', 'esp-idf', 'linux-fb'].map((t) => [t, 'two', ex['full-two-displays']]), ['stm32', 'two', onBoard(ex['full-two-displays'], 'stm32f429-disco-240x320')], ['linux-fb', 'xrgb', ex['full-xrgb']],
 ];
 const list = [];
 for (const [target, name, design] of jobs) {

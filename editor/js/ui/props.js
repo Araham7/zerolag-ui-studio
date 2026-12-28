@@ -13,6 +13,7 @@ import { outlineOf, place, isRect, withDefaults, simplifyClosed, toFraction, sha
 import { fontsForm, bindFonts, pickIcon, iconPicture } from './fonts.js';
 import { lookForm, bindLook } from './look.js';
 import { dataForm, bindData, followForm, bindFollow } from './data.js';
+import { spaceForm, bindSpace, filmsForm, bindFilms, runForm, bindRun, ttfForm, bindTtf } from './more.js';
 import { actionsForm, bindActions } from './actions.js';
 import { svgToPoints } from './svg-import.js';
 
@@ -84,7 +85,7 @@ export class Props {
 			const parts = def.props.filter((p) => p.part), own = parts.filter((p) => val(p)).length;
 			if (parts.length) html += `<details class="parts" data-fold="parts"${fold.parts ? ' open' : ''}><summary>Colours${own ? ` <small>${own} of your own</small>` : ''}</summary>${parts.map((p) => this.field(p, val(p))).join('')}${own ? '<div class="row-btns"><button class="btn" type="button" data-parts-back>All back to the theme</button></div>' : ''}</details>`;
 		}
-		if (def) html += lookForm(app, w) + followForm(app, w);
+		if (def) html += lookForm(app, w) + spaceForm(app, w) + followForm(app, w);
 		if (def) html += actionsForm(app, app.screen(), w);
 		html += '<h3>State</h3>';
 		html += `<div class="f"><span>Hidden</span><input type="checkbox" data-key="hidden"${w.hidden ? ' checked' : ''}></div>`;
@@ -168,6 +169,7 @@ export class Props {
 			f.onkeydown = (e) => { if (e.key === 'Enter' && f.tagName !== 'TEXTAREA') f.blur(); };
 		}
 		bindLook(app, this.el, w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Look')));
+		if (def) bindSpace(app, this.el, w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Spacing')));
 		bindFollow(app, this.el, w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Data')));
 		bindActions(app, this.el, app.screen(), w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Events')));
 		this.bindFolds();
@@ -363,6 +365,7 @@ export class Props {
 			<div class="f"><span>C name</span><input type="text" data-s="id" value="${esc(s.id)}" spellcheck="false"></div>
 			<div class="err" id="sid-err" hidden></div>
 			${actionsForm(app, s, null)}
+			${filmsForm(app, s)}
 			${dataForm(app)}
 			<h3>Design</h3>
 			<div class="f"><span>Board</span><select data-d="board">${boards.map((b) => `<option value="${b.id}"${b.id === d.board ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
@@ -376,10 +379,14 @@ export class Props {
 			<div class="f"><span>Theme</span><select data-d="theme">${tk.themes.map((t) => `<option value="${t.key}"${t.key === d.theme ? ' selected' : ''}>${t.id}: ${esc(t.name)}</option>`).join('')}</select></div>
 			${this.themeForm()}
 			${fontsForm(app)}
+			${tk.mono ? '' : ttfForm(app)}
+			${runForm(app)}
 			${this.gridForm()}
 			<p class="hint">Select a widget on the screen to edit it.</p>`;
 		bindActions(app, this.el, s, null, (before, after) => app.run(updateScreen(s.id, before, after, 'Events')));
+		bindFilms(app, this.el, s, (before, after) => app.run(updateScreen(s.id, before, after, 'Animations')));
 		bindData(app, this.el);
+		bindRun(app, this.el); bindTtf(app, this.el);
 		this.bindTheme();
 		this.bindGrid();
 		this.bindShape();

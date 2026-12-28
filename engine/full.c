@@ -546,9 +546,20 @@ void zs_full_widgets(const zs_scene *s, zl_ui_obj *scr)
 			if (c != NO_COLOR) zl_ui_set_color(o, PARTS[k].part, c);
 		}
 		if (*zs_s(w, "look", "")) looks(o, zs_s(w, "look", ""));
+		/* spacing (core/space.js): pad, pad_v, gap, left, top, right, bottom, min_w, min_h, max_w, max_h; the margins are inside the design's x, y, w, h */
+		int sp[11], ns = 0;
+		for (const char *p = zs_s(w, "space", ""); *p && ns < 11; ns++) if (*p == ',') { sp[ns] = -1; p++; } else sp[ns] = num(&p);
+		for (; ns < 11; ns++) sp[ns] = -1;
+#define SP(k) (sp[k] < 0 ? 0 : sp[k])
+		uint8_t pv = o->st.pad_v == 255 ? o->st.pad : o->st.pad_v;       /* pad is left and right only: top and bottom stay */
+		if (sp[0] >= 0 || sp[2] >= 0) zl_ui_set_pad(o, sp[0] >= 0 ? (uint8_t)sp[0] : o->st.pad, sp[2] >= 0 ? (uint8_t)sp[2] : o->st.gap);
+		if (sp[1] >= 0) zl_ui_set_pad_v(o, (uint8_t)sp[1]); else if (sp[0] >= 0) zl_ui_set_pad_v(o, pv);
 		if (strcmp(w->type, "shade")) {          /* the shade always covers the whole screen */
 			zl_ui_set_pos(o, (zl_coord)w->x, (zl_coord)w->y);
-			zl_ui_set_size(o, (zl_coord)w->w, (zl_coord)w->h);
+			zl_ui_set_size(o, (zl_coord)(w->w - SP(3) - SP(5)), (zl_coord)(w->h - SP(4) - SP(6)));
+			if (SP(3) || SP(4) || SP(5) || SP(6)) zl_ui_set_margin(o, SP(3), SP(4), SP(5), SP(6));
+			if (SP(7) || SP(8)) zl_ui_set_min_size(o, (zl_coord)SP(7), (zl_coord)SP(8));
+			if (SP(9) || SP(10)) zl_ui_set_max_size(o, (zl_coord)SP(9), (zl_coord)SP(10));
 		}
 		if (w->flags & 2) zl_ui_set_flag(o, ZL_UI_DISABLED, true);
 		if (w->flags & 1) zl_ui_set_hidden(o, true);

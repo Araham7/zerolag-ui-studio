@@ -12,6 +12,7 @@ import { request } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { createHeadlessStudio } from '../editor/js/api/headless.js';
 import { StudioAPI, COMMANDS } from '../editor/js/api/commands.js';
+import { boxFont } from './export/box-font.mjs';
 import { unb64 } from '../editor/js/core/text.js';
 import { ZEROLAG_UI_REF } from '../editor/plugins/exporters/plugin.js';
 
@@ -28,23 +29,6 @@ const design = () => core.model.design;
 const sub = readFileSync(join(root, '.git/modules/third_party/zerolag-ui/HEAD'), 'utf8').trim();
 assert.equal(ZEROLAG_UI_REF, sub, 'ZEROLAG_UI_REF in editor/plugins/exporters/plugin.js = the submodule commit');
 
-/* a small TrueType font: every letter is a box (cmap 4, short loca) */
-function boxFont() {
-	const G = 191, u16 = (...a) => a.flatMap((v) => [(v >> 8) & 255, v & 255]), u32 = (v) => [(v >>> 24) & 255, (v >> 16) & 255, (v >> 8) & 255, v & 255];
-	const g = [...u16(1, 100, 0, 500, 700, 3, 0), 1, 1, 1, 1, ...u16(100, 400, 0, -400), ...u16(0, 0, 700, 0)];
-	const T = {
-		head: [...u32(0x10000), ...u32(0), ...u32(0), ...u32(0x5F0F3CF5), ...u16(0, 1000), ...Array(28).fill(0), ...u16(0, 0), 0, 0],
-		hhea: [...u32(0x10000), ...u16(900, -300, 0), ...Array(24).fill(0), ...u16(1)],
-		hmtx: [...u16(600), ...Array(G * 2).fill(0)],
-		cmap: [...u16(0, 1, 3, 1), ...u32(12), ...u16(4, 40, 0, 6, 0, 0, 0, 126, 255, 0xFFFF, 0, 32, 160, 0xFFFF, 1 - 32, 96 - 160, 1, 0, 0, 0)],
-		loca: Array.from({ length: G + 1 }, (_, i) => u16(i ? ((i - 1) * g.length) / 2 : 0)).flat(),
-		glyf: Array(G).fill(g).flat(),
-	};
-	const n = Object.keys(T), out = [...u32(0x10000), ...u16(n.length, 0, 0, 0)];
-	let o = 12 + n.length * 16;
-	for (const k of n) { out.push(...[...k].map((c) => c.charCodeAt(0)), ...u32(0), ...u32(o), ...u32(T[k].length)); o += T[k].length; }
-	return new Uint8Array(out.concat(...Object.values(T)));
-}
 
 await bad('getDesign', {}, /No design is open/);
 const boards = await T('listBoards', {});
@@ -277,6 +261,35 @@ await bad('loadDesign', { design: { format: 'x' } }, /not a zerolag-ui Studio de
 	assert.match((await call('exportCode', { target: 'c' })).files['ui_gen.c'], /ui_go_anim\(UI_SCREEN_\w+, ZL_UI_SCR_MOVE_LEFT, 250\)/);
 }
 
+/* spacing, knobs, animations, monitor, a font on the board, several displays */
+{
+	await call('newDesign', { board: 'esp32-ili9341-240x320' }); const code = async (f = 'ui_gen.c') => (await call('exportCode', { target: 'c' })).files[f];
+	for (const [type, wid, y, h] of [['label', 'lab', 10, 40], ['slider', 'k1', 60, 24], ['slider', 'k2', 90, 24], ['textarea', 'from', 130, 40], ['textarea', 'into', 180, 40], ['button', 'doit', 240, 40]]) await call('addWidget', { type, id: wid, x: 10, y, w: 200, h, ...(wid === 'from' ? { props: { text: 'abc' } } : {}) });
+	assert.deepEqual((await T('setSpacing', { id: 'lab', space: { pad: 12, left: 5, max_w: 120 } })).space, { pad: 12, left: 5, max_w: 120 }); assert.deepEqual((await call('setSpacing', { id: 'lab', space: { left: null, gap: 3 } })).space, { pad: 12, max_w: 120, gap: 3 });
+	await bad('setSpacing', { id: 'lab', space: { padding: 3 } }, /no spacing "padding"/); await bad('setSpacing', { id: 'lab', space: { pad: -1 } }, /0 to 120/); await bad('setSpacing', { id: 'lab', space: { min_w: 200 } }, /min_w is more than max_w/);
+	assert.match(await code(), /zl_ui_set_pad\(o, 12, 3\);[\s\S]*zl_ui_set_max_size\(o, 120, 0\);/);
+	await T('setKeyGroup', { ids: ['k1', 'doit'], group: 1 }); await call('setKeyGroup', { ids: ['k2'], group: 2 }); assert.match(await code('ui_gen.h'), /void ui_key\(int group, uint32_t key\)/);
+	const an = await T('setAnimations', { animations: [{ id: 'intro', steps: [{ widget: 'lab', what: 'y', from: -60, to: 0, ms: 300 }, { widget: 'k1', what: 'value', from: 0, to: 70, at: 200 }] }] }); assert.equal(an.animations[0].ms, 600);
+	await bad('setAnimations', { animations: [{ id: 'a', steps: [{ widget: 'lab', what: 'angle', from: 0, to: 1 }] }] }, /angle does not work for a label/); await bad('setAnimations', { animations: [{ id: 'a', steps: [{ widget: 'zz', what: 'x', from: 0, to: 1 }] }] }, /no widget "zz"/); await bad('setAnimations', { animations: [{ id: '1', steps: [] }] }, /the name must be/);
+	const scr = (await call('listScreens')).current; await call('setActions', { screen: scr, actions: [{ when: 'open', do: 'film', to: 'intro' }] });
+	await call('setActions', { id: 'doit', actions: [{ when: 'click', do: 'copy', to: 'from' }, { when: 'click', do: 'paste', to: 'into' }, { when: 'click', do: 'snapshot', value: '/sdcard/s{n}.bmp' }, { when: 'click', do: 'monitor' }] });
+	await bad('setActions', { id: 'doit', actions: [{ when: 'click', do: 'copy', to: 'k1' }] }, /slider has no/); await bad('setActions', { id: 'doit', actions: [{ when: 'click', do: 'film', to: 'nope' }] }, /no animation "nope"/); await bad('setActions', { id: 'doit', actions: [{ when: 'click', do: 'keys', value: 12 }] }, /0 to 9/);
+	const pl = await call('playSteps', { steps: [{ wait: 800 }, { tap: 'doit' }, { key: 'next', group: 2 }, { key: 'right', group: 2 }] }); assert.equal(pl.values.k1, 70); assert.equal(pl.values.k2, (await call('listWidgets')).find((w) => w.id === 'k2').props.value + 5); assert.deepEqual(pl.pictures.map((q) => [q.name, q.w, q.h]), [['/sdcard/s1.bmp', 240, 320]]);
+	await bad('playSteps', { steps: [{ key: 'nokey' }] }, /no key "nokey"/);
+	await call('renameWidget', { id: 'lab', newId: 'head' }); assert.equal(design().screens[0].films[0].steps[0].widget, 'head', 'animations follow a rename'); await call('undo');
+	assert.equal((await T('setMonitor', { on: true })).monitor, true); assert.match(await code(), /ui_monitor_on = true;/); await call('setMonitor', { on: false }); assert.equal('monitor' in design(), false);
+	const F = Buffer.from(boxFont()).toString('base64'), f0 = (await call('renderPreview')).image, bf = await T('setBoardFont', { name: 'My Boxes', data: F }); assert.equal(bf.font.id, 'my_boxes'); assert.ok(bf.ramKB > 10); assert.notEqual((await call('renderPreview')).image, f0, 'the preview shows the font');
+	assert.match(await code(), /zl_ui_ttf_make\(ui_ttf_data, sizeof ui_ttf_data, px\[i\], " !/); await call('setBoardFont', { from: 'file', path: '/sd/a.ttf', letters: 'latin' }); assert.match(await code(), /zl_ui_ttf_load\("\/sd\/a\.ttf", px\[i\], NULL\)/);
+	await bad('setBoardFont', { data: Buffer.alloc(300).toString('base64') }, /not a \.ttf/); await bad('setBoardFont', { letters: 'own', own: '' }, /needs own/); await call('setBoardFont', { remove: true }); assert.equal((await call('renderPreview')).image, f0); await bad('setBoardFont', { letters: 'latin' }, /No board font/);
+	/* displays */
+	const two = await T('addDisplay', { w: 160, h: 80, name: 'Small' }); assert.deepEqual([two.open, two.displays.length, two.displays[1].w], [2, 2, 160]); await call('addWidget', { type: 'label', id: 'lab', x: 0, y: 0 }); assert.equal(design().screens[0].widgets.length, 1);
+	await T('openDisplay', { display: 1 }); assert.equal(design().screens[0].widgets.length, 6); await call('undo'); assert.equal((await T('listDisplays')).open, 2, 'undo opens the display of the change'); assert.equal(design().screens[0].widgets.length, 0); await call('redo');
+	const all = await call('getDesign'); assert.equal(all.displays.length, 1); assert.match((await call('exportCode', { target: 'esp-idf' })).files['main/CMakeLists.txt'], /ui2_gen\.c.*ui_displays\.c/);
+	await call('loadDesign', { design: all }); assert.equal((await call('listDisplays')).displays[1].name, 'Small'); await bad('openDisplay', { display: 3 }, /no display 3/); await bad('addDisplay', {}, /Give board, or w and h/);
+	await bad('addDisplay', { board: 'uno-ssd1306-128x64' }, /zerolag-ui lite/); await T('deleteDisplay', { display: 2 }); assert.equal('displays' in design(), false); await call('undo'); assert.equal(design().displays.length, 1); await bad('deleteDisplay', { display: 3 }, /no display 3/);
+	await bad('loadDesign', { design: { ...all, displays: [{ ...all.displays[0], displays: [] }] } }, /only in the design itself/);
+}
+
 for (const n of Object.keys(COMMANDS)) assert.ok(tried.has(n), 'no test for command ' + n);
 console.log(`ok Command API: all ${Object.keys(COMMANDS).length} commands, undo / redo, error messages`);
 
@@ -316,6 +329,7 @@ assert.equal(JSON.parse(readFileSync(join(dir, 'fan.design.json'), 'utf8')).form
 await call('newDesign', { board: 'custom' }); await call('addImage', { code: P2, name: 'f' });
 writeFileSync(join(dir, 'f.png'), Buffer.from((await call('convertImage', { id: 'f', to: 'png' })).base64, 'base64'));
 assert.match((await tool('addImageFile', { path: 'f.png', place: false })).content[0].text, /"id": "f"/);
+writeFileSync(join(dir, 'box.ttf'), Buffer.from(boxFont())); assert.match((await tool('setBoardFontFile', { file: 'box.ttf' })).content[0].text, /"id": "box"/); assert.ok(!(await tool('getDesign', {})).content[0].text.includes(Buffer.from(boxFont()).toString('base64').slice(0, 40))); await tool('setBoardFont', { remove: true });
 for (const p of ['../../etc/passwd', '/etc/passwd', 'none.png']) assert.match((await tool('addImageFile', { path: p })).content[0].text, /not in the allowed folder/);
 symlinkSync('/etc/passwd', join(dir, 'link.png')); assert.match((await tool('addImageFile', { path: 'link.png' })).content[0].text, /not in the allowed folder/, 'a link out of the folder');
 assert.equal(JSON.parse((await tool('getDesign', {})).content[0].text).assets.images[0].frames, 1, 'getDesign: how many frames, not their data');

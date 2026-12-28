@@ -80,9 +80,31 @@ const zl_ui_image_dsc *zs_own_image(const char *id, int *n, const uint16_t **ms)
 	return NULL;
 }
 
+/* ------------------------------------------- own .ttf files (design.fonts.ttf)
+ * The letters are made here by zerolag-ui's own zl_ui_ttf_make, as on the board. */
+#define TTF_ROOM (3 * 1024 * 1024)
+static uint8_t ttf_mem[TTF_ROOM] __attribute__((aligned(8)));
+static size_t ttf_used, ttf_last;
+static void *ttf_get(size_t n) { n = (n + 7) & ~(size_t)7; if (n > TTF_ROOM - ttf_used) return NULL; ttf_last = ttf_used; ttf_used += n; return ttf_mem + ttf_last; }
+static void ttf_put(void *p) { if (p == ttf_mem + ttf_last) ttf_used = ttf_last; }        /* only the last one: the work memory */
+static struct { const char *id, *chars; const uint8_t *d; uint32_t n; } ttf;                  /* one for the app */
+static struct { int px; const zl_ui_font *f; } ttf_made[8];
+static int n_ttf;
+static const zl_ui_font *ttf_font(const zl_ui_font *f)
+{
+	for (int i = 0; i < n_ttf; i++) if (ttf_made[i].px == f->px) return ttf_made[i].f ? ttf_made[i].f : f;
+	if (n_ttf == 8) return f;
+	zl_ui_pic_memory(ttf_get, ttf_put);
+	ttf_made[n_ttf].px = f->px;
+	ttf_made[n_ttf].f = zl_ui_ttf_make(ttf.d, ttf.n, f->px, *ttf.chars ? ttf.chars : NULL);
+	zl_ui_pic_memory(NULL, NULL);
+	return ttf_made[n_ttf].f ? ttf_made[n_ttf++].f : (n_ttf++, f);
+}
+
 int zs_assets_load(int len)
 {
 	n_own = 0; n_img = 0;
+	ttf.id = NULL; n_ttf = 0; ttf_used = 0;
 	if (len <= 0) return 0;
 	if (len < 8 || len > ZS_ASSETS_MAX || own_buf[0] != 0x3141535Au) return -1;
 	const uint8_t *b = (const uint8_t *)own_buf;
@@ -91,6 +113,12 @@ int zs_assets_load(int len)
 		if (end - o < sizeof(own_head)) return -2;
 		const own_head *h = (const own_head *)(b + o);
 		const uint8_t *d = b + o + sizeof *h;
+		if (h->icons == 3) {                /* a .ttf: its letters as text, 0 at the end, then the file from byte `count` on */
+			if (h->bytes > end - o - sizeof *h || h->id[31] || !h->count || h->count >= h->bytes || d[h->count - 1]) return -6;
+			ttf.id = h->id; ttf.chars = (const char *)d; ttf.d = d + h->count; ttf.n = h->bytes - h->count;
+			o += (uint32_t)sizeof *h + ((h->bytes + 3) & ~3u);
+			continue;
+		}
 		if (h->icons == 2) {                /* a picture: count = format, px x line_h, base frames */
 			if (h->bytes > end - o - sizeof *h || h->id[31] || !add_image(h, d)) return -5;
 			o += (uint32_t)sizeof *h + ((h->bytes + 3) & ~3u);
@@ -155,6 +183,11 @@ void zs_app_font(const zs_scene *s)
 {
 	if (!s->app || !*s->app) return;
 	zl_ui_theme t = *zl_ui_theme_get();
+	if (ttf.id && !strcmp(s->app, ttf.id)) {
+		t.small = ttf_font(t.small); t.normal = ttf_font(t.normal); t.large = ttf_font(t.large); t.title = ttf_font(t.title); t.huge = ttf_font(t.huge);
+		zl_ui_set_theme(&t);
+		return;
+	}
 	t.small = zs_own_font(s->app, t.small); t.normal = zs_own_font(s->app, t.normal); t.large = zs_own_font(s->app, t.large);
 	t.title = zs_own_font(s->app, t.title); t.huge = zs_own_font(s->app, t.huge);
 	zl_ui_set_theme(&t);

@@ -5,13 +5,14 @@
 
 import { dataProblem } from './data.js';
 import { cleanLook } from './look.js';
+import { spaceProblem } from './space.js';
 import { THEME_COLOURS } from './theme.js';
 import { GRID_DEFAULTS, normalizeGrid } from './grid.js';
 import { SHAPE_DEFAULT, normalizeShape, shapeProblems } from './shape.js';
 import { FONTS_DEFAULT, ASSETS_DEFAULT, assetProblems } from './text.js';
 
 export const FORMAT = 'zerolag-ui-studio';
-export const VERSION = 7;
+export const VERSION = 8;
 export const STUDIO_VERSION = '0.1.0';
 
 const C_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
@@ -35,13 +36,24 @@ export class Model {
 		this.design = null;
 	}
 
+	/* design = what is worked on: display 1 is the design itself (root), display 2 and 3 are
+	 * designs of their own inside it (root.displays). at = 0, 1, 2: which one. */
 	set(design) {
-		this.design = design;
+		this.root = this.design = design;
+		this.at = 0;
 		this.bus.emit('design:loaded', design);
+	}
+	openDisplay(at) {
+		const d = at ? this.root.displays?.[at - 1] : this.root;
+		if (!d || at === this.at) return !!d;
+		this.at = at; this.design = d;
+		this.bus.emit('display:changed', at);
+		this.bus.emit('design:loaded', d);
+		return true;
 	}
 
 	touch() {
-		if (this.design) this.design.meta.modified = new Date().toISOString();
+		if (this.design) this.design.meta.modified = this.root.meta.modified = new Date().toISOString();
 	}
 
 	screen(id) { return this.design.screens.find((s) => s.id === id); }
@@ -155,6 +167,9 @@ const migrations = {
 	 * core/actions.js). Old designs have none. */
 	/* also in 7: widget.look, see core/look.js */
 	6(old) { return { ...JSON.parse(JSON.stringify(old)), version: 7 }; },
+	/* 7 -> 8: widget.space and widget.group, screen.films, design.monitor, fonts.ttf and
+	 * more displays (design.displays). Old designs have none. */
+	7(old) { return { ...JSON.parse(JSON.stringify(old)), version: 8 }; },
 };
 
 function versionOf(obj) {
@@ -163,19 +178,21 @@ function versionOf(obj) {
 	return -1;
 }
 
+export const MAX_DISPLAYS = 3;
 export function migrate(obj) {
 	let v = versionOf(obj);
 	if (v < 0) throw new Error('This is not a zerolag-ui Studio design file.');
 	if (v > VERSION) throw new Error('This design was made with a newer Studio (format version ' + v + '). Please update Studio.');
 	let d = obj;
 	while (v < VERSION) { d = migrations[v](d); v = versionOf(d); }
+	if (Array.isArray(d.displays)) d = { ...d, displays: d.displays.map((q) => migrate(q)) };
 	return d;
 }
 
 const actionProblems = (l, who) => (l === undefined ? [] : !Array.isArray(l) || l.some((a) => !a || typeof a !== 'object' || typeof a.when !== 'string' || typeof a.do !== 'string') ? [`${who}: actions must be a list of { when, do, to }.`] : []);
 
 /* Returns a list of problems; empty list = the design is fine. */
-export function validate(d) {
+export function validate(d, sub = false) {
 	const err = [];
 	if (!d || typeof d !== 'object') return ['Not a JSON object.'];
 	if (d.format !== FORMAT) err.push('format must be "' + FORMAT + '".');
@@ -184,6 +201,10 @@ export function validate(d) {
 	if (d.display && d.display.dpi != null && !(d.display.dpi > 0)) err.push('display.dpi must be a positive number or null.');
 	if (d.display && d.display.shape !== undefined) err.push(...shapeProblems(d.display.shape));
 	for (const [k, v] of Object.entries(d.colors || {})) if (!THEME_COLOURS.includes(k) || !/^(#[0-9a-fA-F]{6})?$/.test(v)) err.push(`colors.${k} must be one of ${THEME_COLOURS.join(', ')} with a value like "#22c55e".`);
+	if (d.displays !== undefined) {
+		if (sub || !Array.isArray(d.displays) || d.displays.length >= MAX_DISPLAYS) err.push(`displays must be a list of at most ${MAX_DISPLAYS - 1} more displays, only in the design itself.`);
+		else d.displays.forEach((q, i) => { err.push(...validate(q, true).map((m) => `Display ${i + 2}: ${m}`)); if (q?.toolkit !== 'zerolag-ui' || d.toolkit !== 'zerolag-ui') err.push(`Display ${i + 2}: several displays need zerolag-ui (color screens) on all of them.`); });
+	}
 	const dp = dataProblem(d, isCName); if (dp) err.push(dp + '.');
 	err.push(...assetProblems(d));
 	if (!Array.isArray(d.screens) || !d.screens.length) err.push('screens must be a list with at least one screen.');
@@ -193,6 +214,7 @@ export function validate(d) {
 		if (ids.has(s.id)) err.push('Id "' + s.id + '" is used twice.');
 		ids.add(s.id);
 		err.push(...actionProblems(s.actions, `Screen "${s.id}"`));
+		if (s.films !== undefined && (!Array.isArray(s.films) || s.films.some((f) => !f || !isCName(f.id) || !Array.isArray(f.steps) || f.steps.some((q) => !q || typeof q !== 'object' || typeof q.widget !== 'string' || !Number.isFinite(q.from) || !Number.isFinite(q.to))))) err.push(`Screen "${s.id}": films must be a list of { id, steps }.`);
 		if (!Array.isArray(s.widgets)) { err.push('Screen "' + s.id + '" has no widgets list.'); continue; }
 		for (const w of s.widgets) {
 			if (!isCName(w.id)) err.push('Widget id "' + w.id + '" is not a valid C name.');
@@ -203,6 +225,8 @@ export function validate(d) {
 			err.push(...actionProblems(w.actions, `Widget "${w.id}"`));
 			if (w.bind !== undefined && (!w.bind || typeof w.bind !== 'object')) err.push(`Widget "${w.id}": bind must be an object.`);
 			if (w.look !== undefined) { try { cleanLook(w.look, null, (m) => { throw new Error(m); }); } catch (e) { err.push(`Widget "${w.id}": ${e.message}`); } }
+			if (w.space !== undefined) { const p = spaceProblem(w.space); if (p) err.push(`Widget "${w.id}": ${p}.`); }
+			if (w.group !== undefined && !(Number.isInteger(w.group) && w.group >= 1 && w.group <= 9)) err.push(`Widget "${w.id}": group must be 1 to 9.`);
 			if (w.props && typeof w.props !== 'object') err.push('Widget "' + w.id + '" props must be an object.');
 		}
 	}
@@ -219,6 +243,7 @@ export function normalize(d) {
 	d.assets = { ...ASSETS_DEFAULT(), ...(d.assets || {}) };
 	d.variables = d.variables || [];
 	d.toolkit = d.toolkit || 'zerolag-ui';
+	for (const q of d.displays || []) normalize(q);
 	for (const s of d.screens) {
 		s.name = s.name || s.id;
 		for (const w of s.widgets) { w.props = w.props || {}; w.hidden = !!w.hidden; w.disabled = !!w.disabled; }

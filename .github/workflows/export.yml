@@ -117,6 +117,7 @@ jobs:
           build arduino-round esp32:esp32:esp32
           build arduino-all esp32:esp32:esp32s3
           build arduino-hindi esp32:esp32:esp32
+          build arduino-two esp32:esp32:esp32
 
   esp-idf:
     name: ESP-IDF ${{ matrix.project }}
@@ -129,6 +130,7 @@ jobs:
           - { target: esp32s3, project: esp32s3 }
           - { target: esp32, project: ai-fan }
           - { target: esp32, project: own }
+          - { target: esp32, project: two }
     steps:
       - uses: actions/checkout@v4
         with:

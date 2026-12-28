@@ -68,7 +68,7 @@ function meter(est, board) {
 
 export async function exportDialog(app) {
 	addCss();
-	const d = app.model.design, reg = app.reg, tk = reg.toolkits.get(d.toolkit);
+	const d = app.model.root, reg = app.reg, tk = reg.toolkits.get(d.toolkit);
 	const targets = [...reg.exporters.values()].filter((e) => !e.editions || e.editions.includes(tk.edition));
 	const pick = localStorage.getItem('zls.exportTarget');
 	let target = targets.find((t) => t.id === pick)?.id || targets.find((t) => t.id === (tk.mono ? 'arduino-lite' : d.board.startsWith('esp32') ? 'esp-idf' : d.board.startsWith('stm32') ? 'stm32' : /rpi|linux/.test(d.board) ? 'linux-fb' : 'arduino'))?.id || targets[0].id;
@@ -84,7 +84,7 @@ export async function exportDialog(app) {
 	[['cancel', 'Close'], ['folder', 'Export to folder…'], ['update', 'Update (ui_gen only)'], ['zip', 'Download project .zip', 'primary']]);
 	const $ = (id) => document.getElementById(id);
 	const show = () => {
-		try { res = generate(app.model.design, reg, target); }
+		try { res = generate(app.model.root, reg, target); }
 		catch (e) { $('ex-desc').textContent = e.message; $('ex-files').innerHTML = ''; $('ex-code').textContent = ''; res = null; return; }
 		const t = reg.exporters.get(target);
 		$('ex-desc').textContent = t.description;

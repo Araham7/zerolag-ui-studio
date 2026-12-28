@@ -16,7 +16,7 @@
 #include "zl_ui.h"
 
 #define ZS_MAX_WIDGETS 256
-#define ZS_MAX_PROPS   32
+#define ZS_MAX_PROPS   48
 
 typedef struct {
 	const char *type;
@@ -66,6 +66,12 @@ int  zs_play_next(const char *scene, int len, int anim, uint32_t ms);
 int  zs_play_pop(int *what, int *value);           /* widget, -1 the screen, -2 nothing left */
 int  zs_play_do(int i, int op, int v, const char *txt);
 void zs_play_theme(int id, int own);
+void zs_play_monitor(int on);                      /* the speed monitor over everything */
+int  zs_play_snap(int i, uint32_t *px, long max, int fmt);   /* a picture of widget i (-1 = the screen) as RGBA: width << 16 | height, 0 = no */
+int  zs_play_keys(int group, uint32_t key);        /* group 0 = the one that was chosen last (none: all) */
+void zs_film_new(int repeat);                      /* animations of the shown screen: a film, its steps, then zs_film_do */
+void zs_film_step(int i, int what, int from, int to, int at, int ms, int ease);
+void zs_film_do(int film, int op);                 /* 0 to its start, 1 play, 2 play backwards, 3 stop */
 void zs_play_mirror(int on);                       /* right to left, for the next screen */
 /* lite.c: build on a lite screen (after zll_init) and show it. */
 void zs_lite_build(const zs_scene *s);

@@ -67,7 +67,7 @@ export function buildIR(design, reg) {
 			return {
 				id: w.id, type: w.type, known: known.has(w.type), name: def?.name || w.type,
 				x: Math.round(w.x), y: Math.round(w.y), w: Math.round(w.w), h: Math.round(w.h),
-				hidden: !!D.hidden, disabled: !!D.disabled, p: S, raw: p, vars: design.variables, bind: tk.mono ? null : w.bind, look: tk.mono ? null : w.look, actions: tk.mono ? [] : liveActions(design, s, w),
+				hidden: !!D.hidden, disabled: !!D.disabled, p: S, raw: p, vars: design.variables, bind: tk.mono ? null : w.bind, look: tk.mono ? null : w.look, space: tk.mono ? null : w.space, group: tk.mono ? 0 : w.group || 0, actions: tk.mono ? [] : liveActions(design, s, w),
 			};
 		}),
 	}));

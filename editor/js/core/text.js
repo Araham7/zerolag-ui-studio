@@ -26,6 +26,28 @@ export const FONT_SIZES = [12, 14, 16, 20, 28, 40];    /* every size zerolag-ui'
 export const FONTS_DEFAULT = { app: '', urdu: 'naskh', oneSize: false };
 export const ASSETS_DEFAULT = () => ({ fonts: [], icons: [], images: [] });
 
+/* A .ttf file that the board itself turns into letters (zl_ui_ttf_make / zl_ui_ttf_load):
+ *   design.assets.ttf = [{ id, name, license, data (base64) }]
+ *   design.fonts.ttf  = { id, from: 'flash' | 'file', path: '/sdcard/font.ttf', letters: 'basic' | 'latin' | 'own', own: '0123456789:' }
+ * It is the font of the whole app; what it does not have comes from zerolag-ui's fonts. */
+export const TTF_MAX = 1536 * 1024;
+const BASIC = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('');
+export const ttfLetters = (t) => (t.letters === 'latin' ? '' : t.letters === 'own' && t.own ? t.own : BASIC);      /* '' = English and Western Europe */
+export const findTtf = (design) => { const t = design.fonts?.ttf, a = t && (design.assets?.ttf || []).find((x) => x.id === t.id); return a ? { from: 'flash', path: '/sdcard/font.ttf', letters: 'basic', ...t, data: a.data, name: a.name, license: a.license } : null; };
+/* '' or why zerolag-ui can not read the file */
+export function ttfProblem(u) {
+	if (u.length < 100 || u.length > TTF_MAX) return u.length < 100 ? 'this is not a font file' : `the file is bigger than ${TTF_MAX / 1024} KB`;
+	const v = new DataView(u.buffer, u.byteOffset, u.length), k = v.getUint32(0);
+	if (k === 0x4f54544f) return 'this font has PostScript outlines (.otf); zerolag-ui reads TrueType outlines (.ttf)';
+	if (k !== 0x00010000 && k !== 0x74727565) return 'this is not a .ttf file (.woff and .woff2 do not work here)';
+	const n = v.getUint16(4), have = new Set();
+	for (let i = 0; i < n && 28 + i * 16 <= u.length; i++) have.add(String.fromCharCode(...u.subarray(12 + i * 16, 16 + i * 16)));
+	const miss = ['head', 'hhea', 'maxp', 'cmap', 'glyf', 'loca', 'hmtx'].filter((x) => !have.has(x));
+	return miss.length ? `the font has no "${miss[0]}" table` : '';
+}
+/* RAM the letters take on the board, about: 16 bytes and a fifth of the size's square for each letter */
+export const ttfRam = (t, sizes) => { const n = [...(ttfLetters(t) || BASIC + BASIC)].length; return [...new Set(sizes)].reduce((a, px) => a + n * Math.round(16 + px * px * 0.22), 0); };
+
 /* name -> the character that draws the icon ('' when there is no such icon) */
 export function iconChar(name, design) {
 	if (!name) return '';
@@ -133,7 +155,7 @@ export function fontPlan(design, tk, screen) {
 	for (const s of screens) for (const o of [s, ...s.widgets]) for (const a of o.actions || []) if (typeof a.value === 'string') text += expandIcons(a.value, design);
 	const f = { ...FONTS_DEFAULT, ...(design.fonts || {}) };
 	const have = new Set((design.assets?.fonts || []).map((x) => x.id));
-	const app = have.has(f.app) ? f.app : '';
+	const app = have.has(f.app) && !findTtf(design) ? f.app : '';
 	if (app) own.add(app);
 	const scripts = scriptsOf(text), add = [];
 	const m = tk.metrics(design.display.w, design.display.h).font;
@@ -145,7 +167,8 @@ export function fontPlan(design, tk, screen) {
 		for (const p of px) if (use.has(p)) add.push(k + '_' + p);
 	}
 	const icons = /[\uF000-\uF8FF]/.test(text) ? OWN_SIZES.filter((p) => p <= 24 || p <= big) : [];
-	return { add, scripts, thai: scripts.includes('thai'), level: scripts.some((k) => SCRIPTS[k].big) ? 2 : scripts.length ? 1 : 0,
+	const ttf = findTtf(design);
+	return { ttf: ttf ? { id: ttf.id, letters: ttfLetters(ttf) } : null, add, scripts, thai: scripts.includes('thai'), level: scripts.some((k) => SCRIPTS[k].big) ? 2 : scripts.length ? 1 : 0,
 		app, fonts: [...own].filter((id) => have.has(id)), icons, images: [...pics] };
 }
 
@@ -220,6 +243,10 @@ export function assetBlob(design, plan) {
 		for (const f of fr) { u.set(f, o); o += al(f.length); }
 		parts.push({ name: id, u, head: [ZL_FORMATS.indexOf(rec.fmt), rec.w, rec.h, fr.length, 2] });
 	}
+	if (plan.ttf) {
+		const l = new TextEncoder().encode(plan.ttf.letters), f = unb64(findTtf(design).data), at = (l.length + 4) & ~3, u = new Uint8Array(at + f.length);
+		u.set(l); u.set(f, at); parts.push({ name: plan.ttf.id, u, head: [at, 0, 0, 0, 3] });
+	}
 	if (!parts.length) return null;
 	const size = 8 + parts.reduce((a, p) => a + 56 + ((p.u.length + 3) & ~3), 0);
 	const out = new Uint8Array(size), dv = new DataView(out.buffer), enc = new TextEncoder();
@@ -260,6 +287,13 @@ export function assetProblems(d) {
 		ids.add('i:' + i.id);
 		for (const [px, s] of Object.entries(i.px || {})) if (!OWN_SIZES.includes(Number(px)) || bytes(s) !== ((Number(px) + 1) >> 1) * px) err.push(`Icon "${i.id}" ${px} px is damaged.`);
 	}
+	for (const t of d.assets?.ttf || []) {
+		if (!ok(t.id) || ids.has(t.id)) { err.push(`Font id "${t.id}" is not usable.`); continue; }
+		ids.add(t.id);
+		const p = bytes(t.data) < 0 ? 'it is damaged' : ttfProblem(unb64(t.data)); if (p) err.push(`Font "${t.id}": ${p}.`);
+	}
+	const T = d.fonts?.ttf;
+	if (T && (!(d.assets?.ttf || []).some((x) => x.id === T.id) || (T.from && !['flash', 'file'].includes(T.from)) || (T.letters && !['basic', 'latin', 'own'].includes(T.letters)) || (T.path !== undefined && (typeof T.path !== 'string' || T.path.length > 80)))) err.push('fonts.ttf must be { id of a font in assets.ttf, from: flash or file, path, letters: basic, latin or own }.');
 	err.push(...imageProblems(d));
 	return err;
 }

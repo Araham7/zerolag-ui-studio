@@ -8,12 +8,14 @@
 
 import { rtlLangs, languages, translations, varsIn, numberVars, textKey, findVar, printVar, OPS } from '../core/data.js';
 import { toCName } from '../core/model.js';
+import { spaceCode, innerSize } from '../core/space.js';
+import { filmTables, MOVE_C, curves } from '../core/films.js';
 import { lookCode } from '../core/look.js';
 import { WHEN, TEXT, setKind, actionCode } from '../core/actions.js';
 import { valText, cInt, cFixed, cColor, lines } from './ir.js';
 import { PART_C } from '../../plugins/zerolag-ui/parts.js';
 import { THEME_COLOURS } from '../core/theme.js';
-import { expandIcons, CP_ICON, OWN_ICON0, FONT_SIZES, ownSets, unpackGlyphs } from '../core/text.js';
+import { findTtf, ttfLetters, unb64, expandIcons, CP_ICON, OWN_ICON0, FONT_SIZES, ownSets, unpackGlyphs } from '../core/text.js';
 import { imageData, imageBytes } from '../image/store.js';
 import { pixelFormat, cBytes, cWords } from '../image/formats.js';
 import { cstr as rawstr, ccom, hex6, genHeader } from './c.js';
@@ -71,7 +73,7 @@ function fontCode(ir) {
 	for (const n of plan.add) add.push(n.startsWith('icons_') ? `\tzl_ui_icons_add(&zl_ui_${n});` : `\tzl_ui_font_add(&zl_ui_font_${n});`);
 	if (plan.thai) add.push('\tzl_ui_use_thai_words();');
 	for (const p of plan.icons) add.push(`\tzl_ui_icons_add(&ui_icons_${p});`);
-	if (plan.icons.length) decl.push('/* your own icons: use them in any text */', ...A.icons.map((ic, i) => `#define UI_ICON_${ic.id.toUpperCase()} ${rawstr(String.fromCodePoint(OWN_ICON0 + i))}`));
+	if (plan.icons.length) decl.push('/* your own icons: use them in any text */', ...A.icons.map((ic, i) => `#define UI_ICON_${ic.id.toUpperCase()} ${rawstr(String.fromCodePoint(OWN_ICON0 + i + (ir.iconShift || 0)))}`));
 	const cname = (s) => (s.name ? `ui_font_${s.name}_${s.px}` : `ui_icons_${s.px}`);
 	if (sets.length) decl.push(`extern const zl_ui_font ${sets.map(cname).join(', ')};`, '');
 	if (plan.app) {
@@ -79,8 +81,8 @@ function fontCode(ir) {
 		theme.push('\t{', '\t\tzl_ui_theme t = *zl_ui_theme_get();   /* your font for the whole app */',
 			...['small', 'normal', 'large', 'title', 'huge'].map((k) => `\t\tt.${k} = &ui_font_${plan.app}_${m[k]};`), '\t\tzl_ui_set_theme(&t);', '\t}');
 	}
-	const pics = imageCode(ir, decl);
-	if (!sets.length) return { add, decl, theme, file: pics };
+	const pics = imageCode(ir, decl) + ttfCode(ir, theme);
+	if (!sets.length) return { add, decl, theme, file: pics, fwd: findTtf(ir.design) };
 	const wrap = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push('\t' + a.slice(i, i + n).join(',') + ','); return o; };
 	const near = (px) => FONT_SIZES.reduce((a, b) => (Math.abs(b - px) < Math.abs(a - px) ? b : a));
 	const credits = A.fonts.filter((f) => plan.fonts.includes(f.id)).map((f) => ` * - ${String(f.name).replace(/\*\//g, '')}: ${String(f.license || 'license: see where you got the font').replace(/\*\//g, '')}`)
@@ -89,11 +91,28 @@ function fontCode(ir) {
 		const g = unpackGlyphs(s.set), n = cname(s), bits = [];
 		const gl = g.map((x) => { const o = bits.length; bits.push(...x.bits); return `{${o},${x.adv},${x.w},${x.h},${x.x},${x.y}}`; });
 		return [`/* ${s.name || 'icons'}, ${s.px} px: ${g.length} characters */`, `static const uint8_t ${n}_px[] = {`, ...(bits.length ? wrap(bits, 32) : ['\t0']), '};',
-			`static const uint32_t ${n}_cp[] = {`, ...wrap(g.map((x) => x.cp), 24), '};', `static const zl_ui_glyph ${n}_gl[] = {`, ...wrap(gl, 8), '};',
+			`static const uint32_t ${n}_cp[] = {`, ...wrap(g.map((x) => (s.name ? x.cp : x.cp + (ir.iconShift || 0))), 24), '};', `static const zl_ui_glyph ${n}_gl[] = {`, ...wrap(gl, 8), '};',
 			`const zl_ui_font ${n} = { ${s.set.line_h}, ${s.set.base}, 4, ${g.length}, ${n}_cp, ${n}_gl, ${n}_px, ${s.name ? '&zl_ui_font_' + near(s.px) : 'NULL'}, NULL, ${s.px} };`, ''];
 	});
 	return { add, decl, theme, file: ['/* ------------------------------------------------ your own fonts and icons, as pictures',
-		' * These shapes come from other people\'s fonts and icons and keep their licenses:', ...credits, ' */', '', ...body].join('\n') + pics };
+		' * These shapes come from other people\'s fonts and icons and keep their licenses:', ...credits, ' */', '', ...body].join('\n') + pics, fwd: findTtf(ir.design) };
+}
+
+/* a .ttf that the board turns into letters: the font of the whole app */
+function ttfCode(ir, theme) {
+	const t = findTtf(ir.design), m = ir.metrics.font;
+	if (!t) return '';
+	const letters = ttfLetters(t), L = letters ? rawstr(letters) : 'NULL', S = ['small', 'normal', 'large', 'title', 'huge'];
+	theme.push(`\tui_ttf_theme();   ${ccom(String(t.name).replace(/\*\//g, ''))}`);
+	const u = t.from === 'file' ? null : unb64(t.data);
+	return ['', '/* ------------------------------------------------ your .ttf font, made into letters on the board', ` * ${String(t.name).replace(/\*\//g, '')}: ${String(t.license || 'its own license applies').replace(/\*\//g, '')} */`,
+		'#include <stdlib.h>', '#ifndef UI_MALLOC          /* other memory, such as PSRAM: define UI_MALLOC(n) for the build, with the header it needs */', '#define UI_MALLOC malloc', '#endif',
+		...(u ? [`static const uint8_t ui_ttf_data[${u.length}] = {`, cBytes(u, 24), '};'] : []),
+		'static void *ui_ttf_get(size_t n) { return UI_MALLOC(n); }',
+		'static void ui_ttf_theme(void)', '{', '\tstatic const zl_ui_font *f[5];', '\tstatic bool made;', `\tstatic const uint8_t px[5] = { ${S.map((k) => m[k]).join(', ')} };`,
+		'\tif (!made) {', '\t\tzl_ui_pic_memory(ui_ttf_get, free);', '\t\tfor (int i = 0; i < 5; i++) {', '\t\t\tfor (int k = 0; k < i; k++) if (px[k] == px[i]) f[i] = f[k];',
+		`\t\t\tif (!f[i]) f[i] = ${u ? `zl_ui_ttf_make(ui_ttf_data, sizeof ui_ttf_data, px[i], ${L})` : `zl_ui_ttf_load(${rawstr(t.path)}, px[i], ${L})`};`, '\t\t}', '\t\tzl_ui_pic_memory(NULL, NULL);', '\t\tmade = true;', '\t}',
+		'\tzl_ui_theme t = *zl_ui_theme_get();   /* a size that could not be made keeps zerolag-ui\'s font */', ...S.map((k, i) => `\tif (f[${i}]) t.${k} = f[${i}];`), '\tzl_ui_set_theme(&t);', '}', ''].join('\n');
 }
 
 /* the design's pictures: zl_ui_image_dsc tables at the end of ui_gen.c */
@@ -535,7 +554,9 @@ export function emitFull(ir) {
 	const whens = (o) => Object.entries(WHEN).map(([k, [, test]]) => [test, o.actions.filter((a) => a.when === k)]).filter(([, l]) => l.length).map(([test, l]) => `if (${test}) { ${doIt(l)} }`).join('\n\t');
 	const extra = known.filter((w) => w.actions.length && !FULL_EVENTS.has(w.type));          /* a label or picture that is tapped */
 	const touched = ir.screens.filter((s) => s.actions.some((a) => a.when !== 'open')), later = ir.screens.flatMap((s) => s.actions.filter((a) => a.when === 'open').map((a) => ({ s, a })));
-	const acts = [...known, ...ir.screens].flatMap((o) => o.actions);
+	const acts = [...known, ...ir.screens].flatMap((o) => o.actions), does = (...k) => acts.some((a) => k.includes(a.do));
+	const films = filmTables(D), autos = new Set(ir.screens.flatMap((s) => s.actions.filter((a) => a.when === 'open' && a.do === 'film').map((a) => a.to)));
+	const groups = known.filter((w) => w.group), knobs = groups.length > 0 || does('keys'), mon = D.monitor || does('monitor');
 
 	/* ---- screens ---- */
 	const builds = ir.screens.map((s) => {
@@ -551,7 +572,10 @@ export function emitFull(ir) {
 			if (tc !== null) out.push(`\t\t${w.type === 'segment_display' ? 'zl_ui_set_accent(o' : 'zl_ui_set_color(o, ZL_UI_C_TEXT'}, ${hex6(tc)});`);
 			for (const [k, n] of Object.entries(PART_C)) { const c = cColor(w.p[k], null); if (c !== null) out.push(`\t\tzl_ui_set_color(o, ZL_UI_C_${n}, ${hex6(c)});`); }
 			if (w.look) for (const l of lookCode(w.look, ir.design)) out.push('\t\t' + l);
-			out.push(`\t\t${w.type === 'shade' ? 'ui_flags(o' : `ui_place(o, ${w.x}, ${w.y}, ${w.w}, ${w.h}`}, ${(w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)});`);
+			const [pads, outside] = w.space ? spaceCode(w.space, w.type !== 'shade') : [[], []];
+			for (const l of pads) out.push('\t\t' + l);
+			out.push(`\t\t${w.type === 'shade' ? 'ui_flags(o' : `ui_place(o, ${w.x}, ${w.y}, ${innerSize(w).join(', ')}`}, ${(w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)});`);
+			for (const l of outside) out.push('\t\t' + l);
 			if (extra.includes(w)) out.push('\t\tzl_ui_set_flag(o, ZL_UI_CLICKABLE, true);');
 			if (FULL_EVENTS.has(w.type) || extra.includes(w)) out.push(`\t\tzl_ui_set_cb(o, cb_${w.id}, NULL);`);
 			const B = w.bind || {}, tkey = textKey(w.type), ids = tkey ? varsIn(D, w.raw[tkey]) : [];
@@ -565,10 +589,15 @@ export function emitFull(ir) {
 			out.push(`\t\tui_${w.id} = o;`);
 			out.push('\t}');
 		}
+		for (const f of films.filter((q) => q.screen.id === s.id)) {
+			f.L.forEach((q, i) => out.push(`\tui_steps_${f.film.id}[${i}].o = ui_${q.id};`));
+			out.push(autos.has(f.film.id) ? `\tzl_ui_timeline_seek(&ui_film_${f.film.id}, 0);   ${ccom('it plays when the screen opens: from its start')}` : `\tui_film_${f.film.id}.pos = 0;`);
+		}
 		out.push('}');
 		return out.join('\n');
 	});
 
+	const curveLines = curves(D).map((c, i) => `\tzl_ui_ease_curve(${i}, ${c.map((v) => (v / 1000).toFixed(3) + 'f').join(', ')});`);
 	const fonts = fontCode(ir);
 	const rows = ir.display.rows;   /* display shape: visible span per row, or null */
 
@@ -594,7 +623,12 @@ export function emitFull(ir) {
 			? [`extern int32_t ui_lo_${w.id}, ui_hi_${w.id};`]
 			: [`extern int32_t ui_val_${w.id};   /* ${FULL_VARS[w.type]} */`])), '',
 		...(VARS.length ? ['/* variables: change them with zl_ui_var_set(&ui_var_..., n) or zl_ui_var_set_text, the widgets follow */', ...VARS.map((v) => `extern zl_ui_var ui_var_${v.id};${v.dec ? `   /* ${v.dec} decimals: ${v.value} = ${printVar(v)} */` : ''}`), ''] : []),
+		...(ir.many ? ['void ui_shared_use(void);    /* ui_displays.c: this display works now */', ''] : []),
 		...(langs.length > 1 ? ['/* languages */', `enum { ${langs.map((l) => 'UI_LANG_' + toCName(l, 'x').toUpperCase()).join(', ')} };`, 'void ui_set_language(int language);   /* shows the screen again in that language */', ''] : []),
+		...(films.length ? ['/* animations: zl_ui_timeline_play(&ui_film_..., backwards, repeat), zl_ui_timeline_stop(...); only while their screen is shown */', ...films.map((f) => `extern zl_ui_timeline ui_film_${f.film.id};`), ''] : []),
+		...(knobs ? ['/* Several knobs (encoders) or key pads: each group of widgets has a focus of its own. Call this for every step',
+			' * of a knob: ui_key(1, ZL_UI_KEY_NEXT), ZL_UI_KEY_PREV, ZL_UI_KEY_ENTER, _LEFT, _RIGHT... Group 0: the group',
+			' * that an event has chosen, or all widgets. */', 'void ui_key(int group, uint32_t key);', ''] : []),
 		'void ui_init(void);          /* after zl_ui_init(): sets the theme and shows the first screen */',
 		'void ui_show(int screen);    /* show a screen now (not from inside a widget callback) */',
 		'void ui_go(int screen);      /* show a screen on the next zl_ui_tick(): safe from callbacks */',
@@ -607,6 +641,7 @@ export function emitFull(ir) {
 		'/* your code (ui_user.c); each has an empty default, so leave out what you do not need */',
 		'void ui_user_init(void);                      /* once, after the first screen is shown */',
 		'void ui_on_screen(int screen);                /* after a screen was built */',
+		...(does('snapshot') ? ['void ui_on_picture(const uint16_t *px, int w, int h);   /* a picture was taken: w x h pixels RGB565, only valid now */'] : []),
 		...VARS.map((v) => `void ui_on_var_${v.id}(zl_ui_var *v);         /* the variable changed */`),
 		...events.flatMap((w) => [`void ui_on_${w.id}(zl_ui_obj *o, zl_ui_event *e);`,
 			...((use.actions || []).includes(w.id) ? [`void ui_on_${w.id}_action(int button);     /* a button on the right of the bar, 0 = the first */`] : [])]), '',
@@ -618,6 +653,33 @@ export function emitFull(ir) {
 	if (use.heat) helpers.push('static uint8_t ui_sample_heat[64 * 64];   /* sample heatmap values; fill with yours */', '');
 	if (use.canvas) helpers.push('static uint32_t ui_sample_canvas[160 * 120];   /* canvas pixels (XRGB8888) */', '');
 	if (use.image) helpers.push('static uint16_t ui_sample_image_px[64 * 64];', 'static zl_ui_image_dsc ui_sample_image;', '');
+	const extras = [];   /* before the callbacks */
+	if (mon) extras.push(`static bool ui_monitor_on${D.monitor ? ' = true' : ''};`, '');
+	if (knobs) extras.push('static int ui_group_now;                       /* 0 = all widgets */', 'static zl_ui_obj *ui_group_at[10];             /* where each group is */',
+		'static zl_ui_obj **const ui_group_of[] = {', ...groups.map((w) => `\t&ui_${w.id},`), '\tNULL };', `static const uint8_t ui_group_no[] = { ${groups.map((w) => w.group + ', ').join('')}0 };`,
+		'static void ui_group_list(zl_ui_obj *o, zl_ui_obj **l, int *n)', '{', '\tif (o->flags & (ZL_UI_HIDDEN | ZL_UI_DISABLED)) return;',
+		'\tif (*n < 48 && !o->cls->touch_only && (o->flags & (ZL_UI_CLICKABLE | ZL_UI_FOCUSABLE))) l[(*n)++] = o;', '\tfor (zl_ui_obj *c = o->child; c; c = c->next) ui_group_list(c, l, n);', '}',
+		'void ui_key(int group, uint32_t key)', '{', '\tzl_ui_obj *l[48];', '\tint n = 0, at = -1;', '\tif (group <= 0) group = ui_group_now;', '\tif (group <= 0 || group > 9) { zl_ui_key(key); return; }',
+		'\tfor (int i = 0; ui_group_of[i]; i++) if (ui_group_no[i] == group && *ui_group_of[i]) ui_group_list(*ui_group_of[i], l, &n);', '\tif (!n) return;',
+		'\tfor (int i = 0; i < n; i++) if (l[i] == ui_group_at[group]) at = i;', '\tbool step = key == ZL_UI_KEY_NEXT || key == ZL_UI_KEY_PREV;',
+		'\tif (step && at >= 0) at = (at + (key == ZL_UI_KEY_NEXT ? 1 : n - 1)) % n;', '\tif (at < 0) at = 0;',
+		'\tif (zl_ui_focused() != l[at]) { zl_ui_focus(NULL); zl_ui_focus_group(l[at]); zl_ui_key(ZL_UI_KEY_NEXT); zl_ui_focus_group(NULL); }',
+		'\tui_group_at[group] = l[at];', '\tif (!step) zl_ui_key(key);', '}', '');
+	if (does('copy', 'cut')) extras.push('/* the selected text, or all of it */', 'static void ui_copy_text(zl_ui_obj *o, bool cut)', '{', '\tint a, b;', '\tif (!zl_ui_textarea_selection(o, &a, &b)) zl_ui_textarea_select(o, 0, 65535);', '\tzl_ui_textarea_copy(o, cut);', '}', '');
+	if (does('snapshot')) extras.push('UI_WEAK void ui_on_picture(const uint16_t *px, int w, int h) { (void)px; (void)w; (void)h; }',
+		'static bool ui_save_bmp(const char *path, const uint16_t *px, int w, int h)', '{', '\tFILE *f = fopen(path, "wb");', '\tif (!f) return false;',
+		'\tuint32_t row = ((uint32_t)w * 3 + 3) & ~3u, v[13] = { 54 + row * (uint32_t)h, 0, 54, 40, (uint32_t)w, (uint32_t)h, 1 | 24 << 16, 0, row * (uint32_t)h, 2835, 2835, 0, 0 };',
+		'\tbool ok = fwrite("BM", 1, 2, f) == 2;', '\tfor (int i = 0; i < 13; i++) { uint8_t b[4] = { (uint8_t)v[i], (uint8_t)(v[i] >> 8), (uint8_t)(v[i] >> 16), (uint8_t)(v[i] >> 24) }; ok = fwrite(b, 1, 4, f) == 4 && ok; }',
+		'\tfor (int y = h - 1; y >= 0; y--) {', '\t\tfor (int x = 0; x < w; x++) {', '\t\t\tuint16_t p = px[(size_t)y * (size_t)w + (size_t)x];', '\t\t\tint r = p >> 11 & 31, g = p >> 5 & 63, b = p & 31;',
+		'\t\t\tuint8_t q[3] = { (uint8_t)(b << 3 | b >> 2), (uint8_t)(g << 2 | g >> 4), (uint8_t)(r << 3 | r >> 2) };', '\t\t\tok = fwrite(q, 1, 3, f) == 3 && ok;', '\t\t}',
+		'\t\tfor (uint32_t k = (uint32_t)w * 3; k < row; k++) ok = fputc(0, f) != EOF && ok;', '\t}', '\treturn fclose(f) == 0 && ok;', '}',
+		'/* a picture of a widget or the screen: into a file (.bmp; {n} in the name becomes 1, 2, 3...) and to ui_on_picture() */',
+		'static void ui_take_picture(zl_ui_obj *o, const char *path)', '{', '\tstatic int count;', '\tif (!o) return;', '\tint w = o->a.x1 - o->a.x0, h = o->a.y1 - o->a.y0;', '\tif (w < 1 || h < 1) return;',
+		'\tsize_t n = (size_t)w * (size_t)h * 2;', '\tuint16_t *px = malloc(n);   /* from the heap: 2 bytes a pixel, 150 KB for 240 x 320 */', '\tif (px && zl_ui_snapshot(o, ZL_UI_FMT_RGB565, px, n)) {', '\t\tcount++;',
+		'\t\tif (path) {', '\t\t\tchar name[96];', '\t\t\tconst char *q = strstr(path, "{n}");', '\t\t\tif (q) snprintf(name, sizeof name, "%.*s%d%s", (int)(q - path), path, count, q + 3); else snprintf(name, sizeof name, "%s", path);',
+		'\t\t\tui_save_bmp(name, px, w, h);', '\t\t}', '\t\tui_on_picture(px, w, h);', '\t}', '\tfree(px);', '}', '');
+	if (films.length) extras.push('/* ---- animations */', ...MOVE_C.filter((l) => films.some((f) => f.code.some((x) => x.includes(/ui_move_\w+/.exec(l)[0])))), ...films.flatMap((f) => f.code),
+		'static void ui_films_stop(void) { ' + films.map((f) => `zl_ui_timeline_stop(&ui_film_${f.film.id});`).join(' ') + ' }', '');
 	const samples = [];
 	if (use.heat) samples.push('\tfor (int i = 0; i < 64 * 64; i++) ui_sample_heat[i] = (uint8_t)((i % 64) * 3 + (i / 64) * 5 + ((i * 37) % 23) * 4);');
 	if (use.canvas) samples.push('\tfor (int y = 0; y < 120; y++)', '\t\tfor (int x = 0; x < 160; x++) ui_sample_canvas[y * 160 + x] = (uint32_t)((x * 255 / 159) << 16 | (y * 255 / 119) << 8 | 0x60);');
@@ -647,7 +709,7 @@ export function emitFull(ir) {
 	const fill = ['\tzl_ui_set_pad(scr, 0, 0);', '\tzl_ui_set_flag(scr, ZL_UI_SCROLLABLE, false);', ...(rtlLangs(D).length ? [`\tzl_ui_set_rtl(scr, ${rtlLangs(D).map((i) => 'zl_ui_tr_lang() == ' + i).join(' || ')});`] : [])];
 
 	const c = [genHeader('ui_gen.c', ir, 'your UI as C code. Written new on every export: do not edit, put your code in ui_user.c.'), '',
-		'#include "ui_gen.h"', '', '#if defined(__GNUC__) || defined(__clang__)', '#define UI_WEAK __attribute__((weak))', '#else',
+		'#include "ui_gen.h"', ...(does('snapshot') ? ['#include <stdio.h>', '#include <stdlib.h>', '#include <string.h>'] : []), '', '#if defined(__GNUC__) || defined(__clang__)', '#define UI_WEAK __attribute__((weak))', '#else',
 		'#define UI_WEAK   /* no weak symbols: write every ui_on_... in ui_user.c */', '#endif', '',
 		...(rows ? ['/* the rows the glass shows: x0, x1 (x1 not included) for each of the ' + ir.display.h + ' rows */',
 			'const uint16_t ui_visible_rows[2 * UI_SCREEN_H] = {',
@@ -656,26 +718,28 @@ export function emitFull(ir) {
 		...vars.map((w) => (FULL_VARS[w.type] === 'range'
 			? `int32_t ui_lo_${w.id} = ${cInt(w.p.lo, 25)}, ui_hi_${w.id} = ${cInt(w.p.hi, 75)};`
 			: `int32_t ui_val_${w.id} = ${varInit(w)};`)), '',
+		...(fonts.fwd ? ['static void ui_ttf_theme(void);', ''] : []),
 		'static int ui_cur = -1, ui_next = -1, ui_go_timer = -1, ui_go_how, ui_go_hist[8], ui_go_nhist;', 'static uint32_t ui_go_ms;', '',
 		...(VARS.length ? [...VARS.flatMap((v) => [`UI_WEAK void ui_on_var_${v.id}(zl_ui_var *v) { (void)v; }`, `zl_ui_var ui_var_${v.id} = { ${v.type === 'text' ? 0 : Math.round(v.value)}, ${v.dec || 0}, ${v.type === 'text' ? rawc(v.value) : 'NULL'}, ui_on_var_${v.id}, NULL };`]), ''] : []),
 		...(use.ui_button_text ? ['static void ui_button_text(zl_ui_obj *o, const char *t) { zl_ui_label_set_text(zl_ui_child(o, 0), t); }'] : []),
 		...(use.ui_qrcode_text ? ['static void ui_qrcode_text(zl_ui_obj *o, const char *t) { zl_ui_qrcode_set(o, t); }'] : []),
 		...(langs.length > 1 ? ['/* the texts in ' + langs.slice(1).join(', ').replace(/\*\//g, '') + ' */', ...[...table.values()].map((a, i) => `static const char *const ui_tr_${i}[] = { ${a.map((x) => (x === null ? 'NULL' : rawc(x))).join(', ')} };`),
 			`static const zl_ui_translation ui_tr[] = {`, ...([...table.keys()].map((k, i) => `\t{ ${rawc(k)}, ui_tr_${i} },`)), ...(table.size ? [] : ['\t{ "", NULL }']), '};', '',
-			'void ui_set_language(int language)', '{', '\tif (language < 0 || language >= ' + langs.length + ' || language == zl_ui_tr_lang()) return;', '\tzl_ui_tr_use(language);', '\tif (ui_cur >= 0) ui_go(ui_cur);', '}', ''] : []),
-		'UI_WEAK void ui_user_init(void) {}', 'UI_WEAK void ui_on_screen(int screen) { (void)screen; }', ...cbs, '',
+			...(ir.many ? [`static int ui_lang = ${D.languages.show || 0};`] : []),
+			'void ui_set_language(int language)', '{', '\tif (language < 0 || language >= ' + langs.length + ' || language == zl_ui_tr_lang()) return;', '\tzl_ui_tr_use(language);', ...(ir.many ? ['\tui_lang = language;'] : []), '\tif (ui_cur >= 0) ui_go(ui_cur);', '}', ''] : []),
+		'UI_WEAK void ui_user_init(void) {}', 'UI_WEAK void ui_on_screen(int screen) { (void)screen; }', '', ...extras, ...cbs, '',
 		...helpers,
 		'static void ui_flags(zl_ui_obj *o, int flags)', '{', '\tif (!o) return;',
 		'\tif (flags & 2) zl_ui_set_flag(o, ZL_UI_DISABLED, true);', '\tif (flags & 1) zl_ui_set_hidden(o, true);', '}', '',
 		'static void ui_place(zl_ui_obj *o, zl_coord x, zl_coord y, zl_coord w, zl_coord h, int flags)', '{',
 		'\tif (!o) return;', '\tzl_ui_set_pos(o, x, y);', '\tzl_ui_set_size(o, w, h);', '\tui_flags(o, flags);', '}', '',
 		...builds.flatMap((b) => [b, '']),
-		'static void ui_forget(void)', '{', ...known.map((w) => `\tui_${w.id} = NULL;`), '}', '',
-		'static void ui_fill_screen(int screen, zl_ui_obj *scr)', '{', '\tzl_ui_obj_clean(zl_ui_top_layer());', '\tui_forget();', ...fill, '\tui_cur = screen;', '\tswitch (screen) {',
+		'static void ui_forget(void)', '{', ...known.map((w) => `\tui_${w.id} = NULL;`), ...(knobs ? ['\tfor (int i = 0; i < 10; i++) ui_group_at[i] = NULL;'] : []), '}', '',
+		'static void ui_fill_screen(int screen, zl_ui_obj *scr)', '{', ...(films.length ? ['\tui_films_stop();'] : []), '\tzl_ui_obj_clean(zl_ui_top_layer());', ...(mon ? ['\tif (ui_monitor_on) zl_ui_monitor(true);'] : []), '\tui_forget();', ...fill, '\tui_cur = screen;', '\tswitch (screen) {',
 		...ir.screens.map((s) => `\tcase ${SID(s)}: build_${s.id}(scr); break;`), '\t}', ...opened, '\tui_on_screen(screen);', '}', '',
 		'void ui_show(int screen)', '{', '\tif (screen < 0 || screen >= UI_SCREEN_COUNT) return;', '\tzl_ui_obj *scr = zl_ui_screen();',
 		'\t/* inside a timer or an event zerolag-ui frees the old widgets after the callback */',
-		'\tzl_ui_obj_clean(scr);', '\tzl_ui_set_cb(scr, NULL, NULL);', '\tui_fill_screen(screen, scr);', '}', '',
+		...(films.length ? ['\tui_films_stop();'] : []), '\tzl_ui_obj_clean(scr);', '\tzl_ui_set_cb(scr, NULL, NULL);', '\tui_fill_screen(screen, scr);', '}', '',
 		'static void ui_go_cb(void *user)', '{', '\t(void)user;', '\tzl_ui_timer_del(ui_go_timer);', '\tui_go_timer = -1;',
 		'\tint to = ui_next, back = to < 0;', '\tif (back && !ui_go_nhist) return;', '\tif (back) to = ui_go_hist[--ui_go_nhist];',
 		'\telse if (to != ui_cur && ui_cur >= 0) {', '\t\tif (ui_go_nhist == 8) { for (int i = 0; i < 7; i++) ui_go_hist[i] = ui_go_hist[i + 1]; ui_go_nhist = 7; }', '\t\tui_go_hist[ui_go_nhist++] = ui_cur;', '\t}',
@@ -685,7 +749,8 @@ export function emitFull(ir) {
 		'void ui_previous_screen(int anim, uint32_t ms) { ui_go_anim(-1, anim, ms); }', '',
 		'void ui_go(int screen) { if (screen >= 0) ui_go_anim(screen, ZL_UI_SCR_NONE, 0); }', '',
 		'int ui_current(void) { return ui_cur; }', '',
-		'void ui_init(void)', '{', ...samples, ...fonts.add, ...themeCode(ir), ...fonts.theme, ...(langs.length > 1 ? [`\tzl_ui_tr_table(ui_tr, ${table.size});`, `\tzl_ui_tr_use(${D.languages.show || 0});`] : []), ...(later.length ? [`\tfor (int i = 0; i < ${later.length}; i++) ui_after_open[i] = -1;`] : []), '\tui_show(0);', '\tui_user_init();', '}', ''].join('\n');
+		...(ir.many ? ['void ui_shared_use(void)', '{', ...curveLines, ...(langs.length > 1 ? [`\tzl_ui_tr_table(ui_tr, ${table.size});`, '\tzl_ui_tr_use(ui_lang);'] : ['\tzl_ui_tr_use(0);']), '}', ''] : []),
+		'void ui_init(void)', '{', ...samples, ...curveLines, ...fonts.add, ...themeCode(ir), ...fonts.theme, ...(langs.length > 1 ? [`\tzl_ui_tr_table(ui_tr, ${table.size});`, `\tzl_ui_tr_use(${D.languages.show || 0});`] : []), ...(later.length ? [`\tfor (int i = 0; i < ${later.length}; i++) ui_after_open[i] = -1;`] : []), '\tui_show(0);', '\tui_user_init();', '}', ''].join('\n');
 
 	/* ---- ui_user.c (written once) ---- */
 	const u = ['/* ui_user.c: YOUR code for the UI "' + String(ir.name).replace(/\*\//g, '* /') + '".',

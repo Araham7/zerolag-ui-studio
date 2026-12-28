@@ -100,9 +100,30 @@ async function work(name, page, shot, phone) {
 	await st(() => zlStudio.play.start()); await page.waitForFunction(() => zlStudio.play.on); await wait(500);
 	const lay = await page.locator('.play-layer').boundingBox(), sl = await st(() => { const d = zlStudio.model.design, w = zlStudio.screen().widgets.find((x) => x.id === 'sli'); return [w.x / d.display.w, (w.y + w.h / 2) / d.display.h, w.w / d.display.w]; });
 	await page.mouse.move(lay.x + (sl[0] + sl[2] * 0.2) * lay.width, lay.y + sl[1] * lay.height); await page.mouse.down(); await page.mouse.move(lay.x + (sl[0] + sl[2] * 0.8) * lay.width, lay.y + sl[1] * lay.height, { steps: 6 }); await page.mouse.up(); await wait(400);
-	assert.match(await page.locator('.play-bar span').textContent(), /^sli: its value changes to \d+|^sli: /); assert.ok(await st(() => zlStudio.play.p.value('sli')) > 60, 'the slider follows the finger in Play'); await shot('3f-play');
-	await page.locator('.play-bar button').click(); await wait(200); assert.equal(await st(() => zlStudio.play.on), false);
+	assert.match(await page.locator('.play-bar [role=status]').textContent(), /^sli: its value changes to \d+|^sli: /); assert.ok(await st(() => zlStudio.play.p.value('sli')) > 60, 'the slider follows the finger in Play'); await shot('3f-play');
+	await page.locator('.play-bar .btn').click(); await wait(200); assert.equal(await st(() => zlStudio.play.on), false);
 	await st(() => { while (zlStudio.screen().widgets.find((w) => w.id === 'sli').actions?.length) zlStudio.cmds.undo(); }); assert.equal(await st(() => JSON.stringify(zlStudio.model.design.screens)), before, 'Play changes nothing'); if (phone) await st(() => zlStudio.openPanel?.('props')); await wait(200);
+	/* spacing, a knob group, an animation, the monitor, two displays; then all undone */
+	{
+		const D = () => st(() => JSON.stringify(zlStudio.model.root, (k, v) => (k === 'modified' ? undefined : v))), was = await D(), n1 = await st(() => zlStudio.cmds.undoList.length), fill = async (q, v) => { const f = page.locator(q); await f.scrollIntoViewIfNeeded(); await f.fill(v); await page.keyboard.press('Tab'); await wait(120); };
+		await st(() => zlStudio.select(['title'])); await wait(150); await page.locator('[data-fm=space] > summary').click(); await fill('[data-sp=pad]', '12'); await fill('[data-sp=left]', '6'); await fill('[data-sp=max_w]', '150');
+		assert.deepEqual(await st(() => zlStudio.selected()[0].space), { pad: 12, left: 6, max_w: 150 }); await page.locator('[data-fm=space]').scrollIntoViewIfNeeded(); rows.space = await places(page); await shot('3j-spacing');
+		await st(() => zlStudio.select(['sli'])); await wait(120); await choose('[data-group]', '1'); await wait(120); await st(() => zlStudio.select(['speed'])); await wait(120); await choose('[data-group]', '2'); await wait(120);
+		await st(() => zlStudio.select([])); await wait(150); await page.locator('[data-fm=films] > summary').click(); await page.locator('[data-f-add]').click(); await wait(150); await choose('[data-step="0"] [data-q=widget]', 'title'); await wait(120); await fill('[data-step="0"] [data-q=from]', '-150'); await page.locator('[data-q-add]').click(); await wait(120);
+		await choose('[data-step="1"] [data-q=what]', 'opacity'); await wait(120); await choose('[data-step="1"] [data-q=ease]', 'curve'); await wait(120); await fill('[data-film="0"] [data-f=id]', 'intro');
+		assert.deepEqual(await st(() => zlStudio.screen().films), [{ id: 'intro', steps: [{ widget: 'title', what: 'x', from: -150, to: 0, at: 0, ms: 400, ease: 'out' }, { widget: 'title', what: 'opacity', from: 0, to: 100, at: 400, ms: 400, ease: 'curve', curve: [0.4, 0, 0.2, 1] }] }]);
+		await page.locator('[data-film="0"]').scrollIntoViewIfNeeded(); rows.films = await places(page); await shot('3k-animations');
+		await page.locator('[data-f-try]').click(); await page.waitForFunction(() => zlStudio.play.on); await wait(300); await page.locator('.knob').nth(0).locator('[data-k="9"]').click(); await wait(80); const v0 = await st(() => zlStudio.play.p.value('sli')); await page.locator('.knob').nth(0).locator('[data-k="19"]').click(); await wait(80);
+		assert.ok(await st(() => zlStudio.play.p.value('sli')) > v0, 'the knob moves the slider'); await page.locator('.knob').nth(1).locator('[data-k="9"]').click(); await wait(900); await st(() => zlStudio.play.p.run({ do: 'monitor' })); await wait(700); await shot('3l-knobs');
+		const [dl] = await Promise.all([page.waitForEvent('download'), st(() => zlStudio.play.p.run({ do: 'snapshot', value: '/sdcard/shot{n}.bmp' }))]); assert.equal(dl.suggestedFilename(), 'shot1.png'); await page.locator('.play-bar .btn').click(); await wait(200);
+		if (phone) await st(() => zlStudio.openPanel?.('props')); await wait(200);
+		await page.locator('[data-fm=displays] > summary').click(); await page.locator('[data-d-add]').click(); await wait(200); await page.locator('dialog[open] button', { hasText: 'Add' }).last().click(); await wait(400);
+		assert.deepEqual(await st(() => [zlStudio.model.at, zlStudio.model.design.display.w, document.querySelectorAll('#display-tabs button').length]), [1, 240, 2]); await st(() => zlStudio.addWidget('gauge')); await wait(200); await st(() => zlStudio.select([])); await wait(150); rows.displays = await places(page); await shot('3m-displays');
+		assert.match(await st(async () => { const { generate } = await import('/editor/js/gen/generate.js'); return Object.keys(generate(zlStudio.model.root, zlStudio.reg, 'esp-idf').files).join(); }), /main\/ui2_gen\.c.*main\/ui_displays\.c/); await st(() => zlStudio.storage.now()); assert.match(await st(() => localStorage.getItem('zls.autosave.v1')), /"displays":\[\{/);
+		await page.locator('#display-tabs button').first().click(); await wait(200); assert.equal(await st(() => zlStudio.model.at), 0);
+		await st((n) => { while (zlStudio.cmds.undoList.length > n) zlStudio.cmds.undo(); }, n1); assert.deepEqual(JSON.parse(await D()), JSON.parse(was), 'spacing, animations and displays are undone'); assert.equal(await st(() => zlStudio.model.at), 0); await wait(200);
+		for (const k of ['films', 'displays']) if (await page.locator(`[data-fm=${k}][open]`).count()) await page.locator(`[data-fm=${k}] > summary`).click();
+	}
 	/* Icon Maker: draw in colour, close asks in Studio's own box */
 	await st(() => zlStudio.images.drawIcon()); await wait(500);
 	const ink = () => st(() => { const m = zlStudio.images.editor.frame; let n = 0; for (let i = 3; i < m.d.length; i += 4) n += m.d[i] > 0; return n; });

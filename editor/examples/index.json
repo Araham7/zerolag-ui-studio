@@ -15,6 +15,11 @@
       "id": "pump-hindi",
       "name": "Pump station in Hindi (ESP32-S3 320 x 480)",
       "file": "pump-hindi.design.json"
+    },
+    {
+      "id": "two-displays",
+      "name": "Two displays, animations and two knobs (ESP32: ILI9341 2.8\" + GC9A01 round)",
+      "file": "two-displays.design.json"
     }
   ]
 }

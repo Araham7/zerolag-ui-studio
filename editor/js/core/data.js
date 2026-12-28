@@ -40,6 +40,9 @@ function pieces(d) {
 	if (!c || c.n !== n || c.k !== Object.keys(T).length) { c = { n, k: Object.keys(T).length, m: new Map() }; for (const [k, v] of Object.entries(T)) putPieces(c.m, k, Array.from({ length: n - 1 }, (_, i) => v?.[i + 1] || null)); cache.set(T, c); }
 	return c.m;
 }
+/* languages that are written from right to left: the running app mirrors its screens (numbers in the list) */
+export const isRtl = (name) => /urdu|arab|hebrew|persian|farsi|pashto|sindhi|uyghur|اردو|عرب|فارس|עברית/i.test(name);
+export const rtlLangs = (d) => (d.languages?.mirror === false ? [] : languages(d).flatMap((l, i) => (isRtl(l) ? [i] : [])));
 export function translate(d, text, lang = d.languages?.show || 0) {
 	if (!lang || !text || !d.languages) return text;
 	const m = pieces(d), get = (t) => m.get(t)?.[lang - 1];

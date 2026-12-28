@@ -77,6 +77,7 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `move` | `id`, `x`, `y` | Move a widget to x, y (pixels, top left corner). |
 | `resize` | `id`, `w`, `h` | Change a widget's width and height (pixels). |
 | `setLook` | `id`, `look` | The look of one widget for each state: `{ normal: { fill, colors, angle, shadow... }, pressed: {...}, ms }`. `{}` takes it away. |
+| `arrangeGrid` | `ids`, `cols`, `gap`?, `x`? `y`? `w`? `h`?, `stretch`? | Widgets into equal cells, row by row. |
 | `setVariables` | `variables` | The variables of the app: `[{ id, type, value, dec }]`. |
 | `bindWidget` | `id`, `value`?, `show`?, `enable`? | What a widget follows. |
 | `setLanguages` | `list`?, `texts`?, `show`? | Languages and translations; returns the texts that are missing. |

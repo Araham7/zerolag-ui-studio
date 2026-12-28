@@ -5,7 +5,7 @@
 import { buildScene } from './scene.js';
 import { sendAssets } from './wasm.js';
 import { themeOf } from '../core/theme.js';
-import { findVar, languages, translate, fillVars, varsIn, textKey, holds } from '../core/data.js';
+import { rtlLangs, findVar, languages, translate, fillVars, varsIn, textKey, holds } from '../core/data.js';
 import { fontPlan, expandIcons } from '../core/text.js';
 import { FULL_VARS } from '../gen/emit-full.js';
 import { WHEN, liveActions, animNumber, setKind } from '../core/actions.js';
@@ -25,6 +25,7 @@ export class Player {
 	}
 	scene(id) {
 		this.screen = this.design.screens.find((s) => s.id === id);
+		this.x.zs_play_rtl(rtlLangs(this.design).includes(this.design.languages?.show || 0) ? 1 : 0);
 		return this.put(buildScene(this.design, this.screen, this.tk, themeOf(this.design, this.tk), true));
 	}
 
@@ -110,6 +111,9 @@ export class Player {
 		return n > 0;
 	}
 	pointer(px, py, down) { this.x.zs_play_pointer(px | 0, py | 0, down ? 1 : 0); this.events(); }
+	hover(px, py) { this.x.zs_play_hover(px | 0, py | 0); this.events(); }
+	/* fingers: [[x, y], [x, y]], one, or none */
+	touch(f) { const [a = [0, 0], b = [0, 0]] = f; this.x.zs_play_fingers(Math.min(2, f.length), a[0] | 0, a[1] | 0, b[0] | 0, b[1] | 0); this.events(); }
 	key(code) { this.x.zs_play_key(code); this.events(); }
 	value(id) { return this.x.zs_play_get(this.screen.widgets.findIndex((w) => w.id === id)); }
 	moving() { return !!this.x.zs_play_moving(); }

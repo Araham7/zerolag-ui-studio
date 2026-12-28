@@ -162,15 +162,19 @@ The widget changes while you turn; **Done** makes one undo step, **Cancel** puts
 
 **Look** in Properties gives one widget its own background (a colour, or a gradient: straight at any angle, from the middle, or around, with up to 4 colours), a picture behind it, shadow, outline, border sides, corners, text colour and opacity. Start with one of the six **Ready looks** (Sunset, Ocean, Neon, Metal, Block, Ring) and change it.
 
-**State** chooses what you change: Normal, On / checked, Focused, Pressed or Disabled. A state holds only what is different. **Soft change** is the time from one state to the next. See it with **Play**.
+**State** chooses what you change: Normal, On / checked, Focused, Pressed, Disabled, or Mouse over it. A state holds only what is different. **Soft change** is the time from one state to the next. See it with **Play**.
 
 A label also has letter spacing, line spacing, underline, line through and coloured pieces: switch on **Coloured pieces** and write `Speed [#ff8800]1450[/] rpm`.
+
+## Arrange in a grid
+
+Select several widgets: **Arrange in a grid** puts them into equal cells, row by row in the order you selected them. Choose columns, the space between, the area, and whether they fill their cells.
 
 ## Pictures, charts, tables
 
 ![Turned pictures, text on a circle, dashed lines, charts, table, calendar](screens/more-widgets.png)
 
-- **Image**: turn, zoom, or as big as the widget. **Picture button**: other pictures while it is pressed or on.
+- **Image**: turn, zoom, or as big as the widget; two fingers can zoom and turn it in the app. **Picture button**: other pictures while it is pressed or on.
 - **Text on a circle**: at any place, also Hindi and other scripts.
 - **Line**: five shapes, and dashes.
 - **Chart**: line, curve, area, bars, stacked bars, dots; write your own values, one line for each series.
@@ -205,6 +209,8 @@ Click beside all widgets to see the design's form, then **Data**.
 **Variables**: one value for many widgets. Add `speed`, choose it as **Its value** for a slider and a gauge, and write `Speed {speed} rpm` in a label: move the slider and all three change. A widget can be **Shown** or **Enabled** only while a variable is more than, less than... a number. Events can set a variable or add to it. In your code: `zl_ui_var_set(&ui_var_speed, 1450)`, and `ui_on_var_speed()` is called after every change.
 
 **Languages**: add Hindi, Urdu or any other language, press **Texts** and write the translations. **Shown** is the language of the preview and the one the app starts in; the event **Change the language** switches it while the app runs (`ui_set_language(UI_LANG_HINDI)` in C). Studio adds the fonts of every language.
+
+For Urdu, Arabic, Hebrew and Persian the running app is **mirrored**: everything goes from right to left. Play shows it; in the editor the places stay as you put them.
 
 <img src="screens/texts-phone.png" alt="Texts in every language, on a phone" height="480">
 

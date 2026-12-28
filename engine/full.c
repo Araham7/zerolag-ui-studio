@@ -155,6 +155,7 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		o = zl_ui_image_create(scr, &image_dsc);
 		}
 		if (IS("image")) {
+			if (I("pinch", 0)) zl_ui_image_set_pinch(o, true);
 			if (I("angle", 0)) zl_ui_image_set_angle(o, I("angle", 0) * 10);
 			if (I("fit", 0) || I("zoom", 100) != 100) zl_ui_image_set_zoom(o, I("fit", 0) ? 0 : I("zoom", 100) * 256 / 100);
 		}

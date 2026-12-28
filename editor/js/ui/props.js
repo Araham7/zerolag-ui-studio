@@ -9,7 +9,7 @@ import { icon } from './icons.js';
 import { updateWidgets, updateScreen, updateDesign } from '../core/commands.js';
 import { isCName } from '../core/model.js';
 import { UNITS, GRID_DEFAULTS, clampSpacing, convertSpacing, dpiOf, gridStep } from '../core/grid.js';
-import { outlineOf, place, isRect, withDefaults, simplifyClosed, toFraction, shapeCenter, arrangeOnCircle } from '../core/shape.js';
+import { outlineOf, place, isRect, withDefaults, simplifyClosed, toFraction, shapeCenter, arrangeOnCircle, arrangeInGrid } from '../core/shape.js';
 import { fontsForm, bindFonts, pickIcon, iconPicture } from './fonts.js';
 import { lookForm, bindLook } from './look.js';
 import { dataForm, bindData, followForm, bindFollow } from './data.js';
@@ -270,8 +270,10 @@ export class Props {
 				<button class="btn" data-act="dup">${icon('copy')} Duplicate</button>
 				<button class="btn danger" data-act="del">${icon('trash')} Delete</button>
 			</div>
+			${this.cellsForm(list)}
 			${this.circleForm(list)}
 			<p class="hint">Shift + click (or Ctrl + click) adds or removes a widget. Drag on an empty spot to select with a box. On a touch screen, turn on "Select several" in the bar above the screen.</p>`;
+		this.bindCells(list);
 		this.bindCircle(list);
 		for (const b of this.el.querySelectorAll('[data-al]')) b.onclick = () => app.align(b.dataset.al);
 		this.el.querySelector('[data-act="dup"]').onclick = () => app.duplicate();
@@ -512,6 +514,25 @@ export class Props {
 	/* ---------------------------------------- circular layout helper
 	 * Puts the selected widgets on a circle or an arc, centre on the
 	 * line, like the numbers of a watch dial. One undo step. */
+
+	cellsForm(list) {
+		const d = this.app.model.design.display, o = this.cells || {}, g = o.gap ?? 8, v = this.cellVals = { cols: o.cols ?? Math.ceil(Math.sqrt(list.length)), gap: g, stretch: o.stretch ?? true, x: o.x ?? g, y: o.y ?? Math.max(g, Math.min(...list.map((w) => w.y))), w: o.w ?? d.w - 2 * g, h: o.h };
+		v.h ??= Math.max(list.length * 4, d.h - v.y - g);
+		const f = (k, label, min, max) => `<label>${label}<input type="number" data-ce="${k}" value="${v[k]}" min="${min}" max="${max}" step="1"></label>`;
+		return `<h3>Arrange in a grid</h3>
+			<div class="xywh" style="grid-template-columns:1fr 1fr">${f('cols', 'Columns', 1, 24)}${f('gap', 'Space between', 0, 200)}</div>
+			<div class="xywh">${f('x', 'X', -4096, 8192)}${f('y', 'Y', -4096, 8192)}${f('w', 'W', 1, 8192)}${f('h', 'H', 1, 8192)}</div>
+			<div class="f"><span>Fill the cells</span><input type="checkbox" data-ce="stretch"${v.stretch ? ' checked' : ''}></div>
+			<div class="row-btns"><button class="btn primary" type="button" data-act="cells">${icon('grid')} Arrange ${list.length}</button></div>`;
+	}
+	bindCells(list) {
+		const app = this.app;
+		for (const f of this.el.querySelectorAll('[data-ce]')) f.onchange = () => { const v = f.type === 'checkbox' ? f.checked : Math.max(+f.min, Math.min(+f.max, Math.round(+f.value || 0))); this.cells = { ...this.cells, [f.dataset.ce]: v }; this.render(); };
+		this.el.querySelector('[data-act="cells"]').onclick = () => {
+			const order = app.state.sel.map((id) => list.find((w) => w.id === id)).filter(Boolean), K = ['x', 'y', 'w', 'h'], of = (w) => Object.fromEntries(K.map((k) => [k, w[k]]));
+			app.run(updateWidgets(app.state.screen, arrangeInGrid(order, this.cellVals).map((p) => ({ id: p.id, before: of(app.widget(p.id)), after: of(p) })), 'Arrange in a grid'));
+		};
+	}
 
 	circleForm(list) {
 		const d = this.app.model.design, c = shapeCenter(d.display);

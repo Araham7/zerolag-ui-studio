@@ -20,9 +20,13 @@ export class PlayMode {
 		this.bar.className = 'play-bar'; this.bar.hidden = true;
 		$('stage-bar').after(this.bar);
 		const at = (e) => { const r = this.layer.getBoundingClientRect(), { w, h } = this.p.design.display; return [(e.clientX - r.left) * w / r.width, (e.clientY - r.top) * h / r.height]; };
-		this.layer.addEventListener('pointerdown', (e) => { if (e.button > 0 || this.id !== undefined) return; e.preventDefault(); this.id = e.pointerId; this.layer.setPointerCapture(e.pointerId); this.p.pointer(...at(e), true); });
-		this.layer.addEventListener('pointermove', (e) => { if (e.pointerId === this.id) this.p.pointer(...at(e), true); });
-		for (const n of ['pointerup', 'pointercancel']) this.layer.addEventListener(n, (e) => { if (e.pointerId === this.id) { this.id = undefined; this.p?.pointer(...at(e), false); } });
+		/* mouse and pen: one pointer and hover; touch: up to two fingers */
+		this.f = new Map();
+		const fingers = () => this.p?.touch([...this.f.values()].slice(0, 2));
+		this.layer.addEventListener('pointerdown', (e) => { if (e.button > 0 || this.f.size > 1) return; e.preventDefault(); this.layer.setPointerCapture(e.pointerId); this.f.set(e.pointerId, at(e)); fingers(); });
+		this.layer.addEventListener('pointermove', (e) => { if (this.f.has(e.pointerId)) { this.f.set(e.pointerId, at(e)); fingers(); } else if (e.pointerType === 'mouse' && this.p) this.p.hover(...at(e)); });
+		this.layer.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !this.f.size) this.p?.hover(-1, -1); });
+		for (const n of ['pointerup', 'pointercancel']) this.layer.addEventListener(n, (e) => { if (this.f.delete(e.pointerId)) fingers(); });
 		addEventListener('keydown', (e) => {
 			if (!this.p || $('dlg').open || e.target.closest?.('input, textarea, select, button')) return;
 			if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return this.stop(); }
@@ -54,7 +58,7 @@ export class PlayMode {
 		step();
 	}
 	stop() {
-		this.p = null; this.id = undefined;
+		this.p = null; this.f.clear();
 		document.body.classList.remove('playing');
 		this.layer.hidden = this.bar.hidden = true;
 		this.app.canvas.render(); $('tg-play')?.focus({ preventScroll: true });

@@ -70,6 +70,7 @@ All [Command API](api.md#commands) commands are tools, with the same names, desc
 | `convertColor` | one colour in every notation, with RGB565 for C code |
 | `bringInside` | after a change of board: brings widgets back onto the screen |
 | `setLook` | gradients, shadows, outlines, borders and corners of one widget, also for pressed, checked, focused and disabled |
+| `arrangeGrid` | widgets into equal cells |
 | `setVariables`, `bindWidget` | one value for a slider, a gauge and a text; show or enable a widget by a value |
 | `setLanguages` | **the AI translates the app**: it gets the missing texts and gives them in every language |
 | `setActions` | events without code: a tap goes to a screen, a swipe goes back, a switch hides a widget |

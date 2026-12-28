@@ -66,6 +66,7 @@ int  zs_play_next(const char *scene, int len, int anim, uint32_t ms);
 int  zs_play_pop(int *what, int *value);           /* widget, -1 the screen, -2 nothing left */
 int  zs_play_do(int i, int op, int v, const char *txt);
 void zs_play_theme(int id, int own);
+void zs_play_mirror(int on);                       /* right to left, for the next screen */
 /* lite.c: build on a lite screen (after zll_init) and show it. */
 void zs_lite_build(const zs_scene *s);
 int  zs_lite_hit(int x, int y);

@@ -15,6 +15,8 @@ static unsigned q_in, q_out;
 static zs_scene sc[2];                                 /* the old screen still draws while the new one comes */
 static char text[2][ZS_SCENE_MAX + 1];
 static int cur;
+static bool rtl;
+void zs_play_mirror(int on) { rtl = on != 0; }
 
 static void on(zl_ui_obj *o, zl_ui_event *e)
 {
@@ -51,6 +53,7 @@ int zs_play_first(const char *scene, int len)
 	int r = zs_parse(&sc[0], text[0], len);
 	if (r) return r;
 	zs_full_look(&sc[0]);
+	zl_ui_set_rtl(zl_ui_screen(), rtl);
 	zs_full_widgets(&sc[0], zl_ui_screen());
 	hooks(&sc[0], zl_ui_screen());
 	return 0;
@@ -65,6 +68,7 @@ int zs_play_next(const char *scene, int len, int anim, uint32_t ms)
 	zl_ui_obj *s = zl_ui_screen_create();
 	if (!s) return -20;
 	zl_ui_obj_clean(zl_ui_top_layer());
+	zl_ui_set_rtl(s, rtl);
 	zs_full_widgets(&sc[cur], s);
 	hooks(&sc[cur], s);
 	zl_ui_screen_load_anim(s, (uint8_t)anim, ms, true);

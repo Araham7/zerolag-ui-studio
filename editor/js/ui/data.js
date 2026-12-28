@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import { isCName } from '../core/model.js';
 import { updateDesign } from '../core/commands.js';
 import { setKind, canText } from '../core/actions.js';
-import { OPS, languages, designTexts, printVar } from '../core/data.js';
+import { isRtl, OPS, languages, designTexts, printVar } from '../core/data.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const opt = (v, label, cur) => `<option value="${esc(v)}"${String(v) === String(cur ?? '') ? ' selected' : ''}>${esc(label)}</option>`;
@@ -27,6 +27,7 @@ export function dataForm(app) {
 	<details class="parts" data-fd="langs"${open.langs ? ' open' : ''}><summary>Languages${L.length > 1 ? ` <small>${L.length}</small>` : ''}</summary>
 		${L.length > 1 ? `<div class="act-row"><span>Shown</span><select data-l-show aria-label="Shown language">${L.map((l, i) => opt(i, l, show)).join('')}</select></div>
 			<p class="hint">The app starts in this language. An event "Change the language" switches it.</p>
+			${L.some(isRtl) ? `<div class="f"><span>Mirror for ${esc(L.filter(isRtl).join(', '))}</span><input type="checkbox" data-l-mirror${d.languages.mirror === false ? '' : ' checked'}></div><p class="hint">The app shows everything from right to left in these languages. See it with Play; here the places stay.</p>` : ''}
 			${L.map((l, i) => `<div class="act-row"><span>${i ? 'Language ' + (i + 1) : 'Your texts'}</span><input type="text" data-l-name="${i}" value="${esc(l)}" aria-label="Language ${i + 1}">${i ? `<button class="mini" type="button" data-l-rm="${i}" title="Delete this language">${icon('trash')}</button>` : ''}</div>`).join('')}
 			<div class="row-btns"><button class="btn" type="button" data-l-texts>${icon('edit')} Texts${missing ? ` (${missing} missing)` : ''}</button></div>` : '<p class="hint">Give the app a second language: every text gets a translation, and a button can switch it while the app runs.</p>'}
 		<div class="act-row"><span>Add</span><select data-l-add aria-label="Add a language">${opt('', 'Choose…', '')}${COMMON.filter((x) => !L.includes(x)).map((x) => opt(x, x)).join('')}${opt('?', 'Another one…')}</select></div></details>`;
@@ -63,14 +64,15 @@ export function bindData(app, el) {
 		let n = sel.value; if (!n) return;
 		if (n === '?') { const r = await app.dialog('Add a language', '<div class="f"><span>Name</span><input type="text" name="name" required maxlength="40"></div>', [['cancel', 'Cancel'], ['ok', 'Add', 'primary']]); n = r.button === 'ok' ? r.data.name.trim() : ''; }
 		if (!n || L.includes(n)) return app.props.render();
-		open.langs = true; lang({ show: was?.show || 0, texts: was?.texts || {}, list: [...(L.length ? L : ['English']), n] });
+		open.langs = true; lang({ ...was, show: was?.show || 0, texts: was?.texts || {}, list: [...(L.length ? L : ['English']), n] });
 	};
 	const sh = el.querySelector('[data-l-show]'); if (!sh) return;
 	sh.onchange = () => lang({ ...was, show: +sh.value });
+	const mi = el.querySelector('[data-l-mirror]'); if (mi) mi.onchange = () => { const n = { ...was }; if (mi.checked) delete n.mirror; else n.mirror = false; lang(n); };
 	for (const f of q('[data-l-name]')) f.onchange = () => { const n = f.value.trim(), i = +f.dataset.lName; if (!n || L.some((x, k) => x === n && k !== i)) return app.props.render();
 		const scr = JSON.parse(JSON.stringify(d.screens)); for (const s of scr) for (const o of [s, ...s.widgets]) for (const a of o.actions || []) if (a.do === 'language' && a.to === L[i]) a.to = n;
 		app.run(updateDesign({ languages: was, screens: d.screens }, { languages: { ...was, list: L.map((x, k) => (k === i ? n : x)) }, screens: scr }, 'Languages')); };
-	for (const b of q('[data-l-rm]')) b.onclick = () => { const i = +b.dataset.lRm, list = L.filter((_, k) => k !== i); lang(list.length < 2 ? undefined : { list, show: was.show === i ? 0 : was.show > i ? was.show - 1 : was.show, texts: Object.fromEntries(Object.entries(was.texts).map(([k, v]) => [k, v.filter((_, n) => n !== i)])) }); };
+	for (const b of q('[data-l-rm]')) b.onclick = () => { const i = +b.dataset.lRm, list = L.filter((_, k) => k !== i); lang(list.length < 2 ? undefined : { ...was, list, show: was.show === i ? 0 : was.show > i ? was.show - 1 : was.show, texts: Object.fromEntries(Object.entries(was.texts).map(([k, v]) => [k, v.filter((_, n) => n !== i)])) }); };
 	el.querySelector('[data-l-texts]').onclick = async () => {
 		const T = designTexts(d, app.toolkit());
 		const r = await app.dialog('Texts in every language', `<p class="hint">Keep <code>{name}</code> and <code>:icon:</code> as they are. Lines stay lines. Empty = your own text is shown.</p><div class="tr-list">${T.map(({ text }, i) => `<div class="act"><b>${esc(text).replace(/\n/g, '<br>')}</b>${L.slice(1).map((l, k) => `<label>${esc(l)}<textarea name="t_${i}_${k + 1}" rows="${Math.min(5, text.split('\n').length)}" dir="auto">${esc(was.texts[text]?.[k + 1] || '')}</textarea></label>`).join('')}</div>`).join('')}</div>`, [['cancel', 'Cancel'], ['ok', 'Save', 'primary']]);

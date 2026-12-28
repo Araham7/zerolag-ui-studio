@@ -97,3 +97,6 @@ EXPORT int zs_play_act(int i, int op, int v) { return zs_play_do(i, op, v, scene
 EXPORT int zs_play_get(int i) { return zs_full_get(i); }
 EXPORT int zs_play_moving(void) { return zl_ui_screen_moving(); }
 EXPORT void zs_play_set_theme(int id, int own) { zs_play_theme(id, own); }
+EXPORT void zs_play_rtl(int on) { zs_play_mirror(on); }
+EXPORT void zs_play_hover(int x, int y) { zl_ui_hover((zl_coord)x, (zl_coord)y); }
+EXPORT void zs_play_fingers(int n, int x0, int y0, int x1, int y1) { zl_ui_touch((zl_coord[2]){ (zl_coord)x0, (zl_coord)x1 }, (zl_coord[2]){ (zl_coord)y0, (zl_coord)y1 }, n); }

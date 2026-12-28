@@ -161,6 +161,11 @@ for (const ex of examples(studio.reg)) {
 		for (let i = 0; i < B.length; i++) n += B[i] !== (A[4 * i] << 16 | A[4 * i + 1] << 8 | A[4 * i + 2]);
 		assert.equal(n, 0, 'data: play and board differ at ' + n + ' pixels');
 	}
+	{	/* Urdu: the app is mirrored */
+		const u = JSON.parse(JSON.stringify(dat)); u.languages.list[1] = 'Urdu'; u.languages.show = 1; u.screens[0].widgets[1].actions = []; const p = new Player(await render.fresh(1), u, studio.reg.toolkits.get('zerolag-ui')); p.start(); for (let t = 0; t < 1500; t += 10) p.tick(t);
+		const uf = generate(u, studio.reg).files; uf['ui_user.c'] = '#include "zl_ui_sim.h"\n#include "ui_gen.h"\n#include <stdio.h>\nstatic uint8_t pool[UI_POOL_SIZE];\nint main(int c, char **v) { zl_ui_sim s; (void)c; zl_ui_sim_open(&s, UI_SCREEN_W, UI_SCREEN_H, ZL_UI_FMT_RGB565, 40, pool, sizeof pool); ui_init(); for (int t = 0; t < 1500; t += 10) zl_ui_tick((uint32_t)t); FILE *f = fopen(v[1], "wb"); if (!f) return 1; fwrite(s.fb, 4, (size_t)UI_SCREEN_W * UI_SCREEN_H, f); fclose(f); return ui_plus->a.x0 == 120 ? 0 : 2; }\n';
+		r = buildExport('events-urdu', uf, 'full', false); execFileSync(join(r.d, 'harness_ev'), [join(r.d, 'end.raw')]); const A = p.pixels(), B = new Uint32Array(new Uint8Array(readFileSync(join(r.d, 'end.raw'))).buffer); let n = 0; for (let i = 0; i < B.length; i++) n += B[i] !== (A[4 * i] << 16 | A[4 * i + 1] << 8 | A[4 * i + 2]); assert.equal(n, 0, 'mirrored: ' + n + ' pixels differ');
+	}
 	console.log('ok variables and languages: text, slider, arc, alert and switch follow one variable; Hindi while running; the same pixels in Play');
 	/* names the generated code needs itself are refused with a clear message */
 	full.screens[0].widgets[0].id = 'go';

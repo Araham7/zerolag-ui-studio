@@ -32,7 +32,7 @@ const widgets = [
 	W('badge', 'Badge', 'Basic', 'zl_ui_badge_create', 24, 20, [N('value', 'Number', 3, 0, 999)]),
 	W('chip', 'Chip', 'Basic', 'zl_ui_chip_create', 72, 28, [T('text', 'Text', 'Tag'), B('closable', 'Close mark', true)]),
 	W('card', 'Card', 'Basic', 'zl_ui_card_create', 160, 100, [T('title', 'Title', 'Card')]),
-	W('image', 'Image', 'Basic', 'zl_ui_image_create', 64, 64, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }, N('angle', 'Turn (degrees)', 0, -360, 360), N('zoom', 'Zoom (%)', 100, 10, 1000), B('fit', 'As big as the widget', false)]),
+	W('image', 'Image', 'Basic', 'zl_ui_image_create', 64, 64, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }, N('angle', 'Turn (degrees)', 0, -360, 360), N('zoom', 'Zoom (%)', 100, 10, 1000), B('fit', 'As big as the widget', false), B('pinch', 'Two fingers zoom and turn it', false)]),
 	W('imgbutton', 'Picture button', 'Basic', 'zl_ui_imgbutton_create', 64, 64, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }, { key: 'pressed', label: 'While pressed', kind: 'image', default: '' }, { key: 'checked', label: 'While on (stays on)', kind: 'image', default: '' }]),
 	W('arctext', 'Text on a circle', 'Basic', 'zl_ui_arctext_create', 120, 120, [T('text', 'Text', 'ZEROLAG UI'), N('mid', 'Middle of the text (0 right, 90 below, 270 top)', 270, 0, 359), B('inward', 'For the bottom: letters stand upright there', false), SIZE('normal'), F()]),
 	W('icon', 'Icon', 'Basic', 'zl_ui_icon_create', 28, 28, [I('symbol', 'Icon', 'home')]),

@@ -37,7 +37,7 @@ Same text = same picture, so a screen that did not change is not drawn again.
 | Imports | none (no Emscripten JS glue, no WASI): loaded with plain `WebAssembly.instantiate` |
 | Memory | no malloc: a 2 MB object pool, a 40-line draw buffer, 4 MB for own fonts and icons, and the RGBA picture are static |
 | Biggest screen | 2048 px wide, 2048 x 1600 pixels; bigger custom screens use the JS drawing |
-| zerolag-ui version | git submodule `third_party/zerolag-ui`, pinned to commit `60816a4` (no release tag yet; it moves to a tag later). It brought 16 new full and 5 new lite widgets, the 194 icons and the new shaper |
+| zerolag-ui version | git submodule `third_party/zerolag-ui`, pinned to commit `ff58b83` (no release tag yet; it moves to a tag later). It brought 16 new full and 5 new lite widgets, the 194 icons and the new shaper |
 | Fallback | if the .wasm file can't load or a render fails, the phase 1 JS drawing is used; ⋯ menu → Preview switches between them, `editor/?renderer=js` opens with the JS drawing |
 
 ## Checked pixel for pixel

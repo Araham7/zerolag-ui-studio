@@ -6,7 +6,7 @@
  * lookScene() is what the engine reads (engine/full.c), lookCode() the same as C. */
 import { parseColor, toHex, COLOR_HELP } from './color.js';
 
-export const STATES = { normal: 'Normal', checked: 'On / checked', focused: 'Focused', pressed: 'Pressed', disabled: 'Disabled' };   /* ZL_UI_STATE_* order */
+export const STATES = { normal: 'Normal', checked: 'On / checked', focused: 'Focused', pressed: 'Pressed', disabled: 'Disabled', hover: 'Mouse over it' };   /* ZL_UI_STATE_* order */
 export const FILLS = { color: 'One colour', linear: 'Gradient, straight', radial: 'Gradient, from the middle', conic: 'Gradient, around' };
 export const SIDES = { left: 1, top: 2, right: 4, bottom: 8 };
 /* key: [kind, min, max, start value] */

@@ -21,7 +21,7 @@ import { fontPlan, ICON_CP, FONTS_DEFAULT, SCRIPTS } from '../core/text.js';
 import { ICONS, LITE8, LITE16 } from '../core/icon-names.js';
 import { reactIconsIn } from '../core/react-icons.js';
 import { findOnline, addOnlineIcon, addGoogleFont, putIcon, googleFonts, packInfo } from '../core/online.js';
-import { outsideWidgets, bringInside } from '../core/shape.js';
+import { outsideWidgets, bringInside, arrangeInGrid } from '../core/shape.js';
 import { buildScene } from '../render/scene.js';
 import { dataProblem, bindProblem, designTexts } from '../core/data.js';
 import { cleanLook } from '../core/look.js';
@@ -487,6 +487,18 @@ export const COMMANDS = {
 			if (c.model.allIds().has(a.newId)) fail(`The id "${a.newId}" is already used.`);
 			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before: { id: w.id }, after: { id: a.newId } }], 'Rename'));
 			return { id: a.newId };
+		},
+	},
+	arrangeGrid: {
+		description: 'Put widgets of one screen into equal cells, row by row in the order given (one undo step). Default area: the whole screen inside the gap. stretch false: they keep their size in the middle of their cell.',
+		input: obj({ ids: { type: 'array', items: { type: 'string' } }, cols: { type: 'integer', minimum: 1, maximum: 24 }, gap: NUM('px between cells, default 8'), x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number', minimum: 1 }, h: { type: 'number', minimum: 1 }, stretch: { type: 'boolean' } }, ['ids', 'cols']),
+		run(c, a) {
+			if (!a.ids.length) fail('Give ids.');
+			const all = a.ids.map((id) => findWidget(c, id)), s = all[0].s, D = c.model.design.display, gap = a.gap ?? 8, x = a.x ?? gap, y = a.y ?? gap;
+			if (all.some((q) => q.s !== s)) fail('Arrange widgets of one screen at a time.');
+			const of = (w) => ({ x: w.x, y: w.y, w: w.w, h: w.h }), to = arrangeInGrid(all.map((q) => q.w), { cols: a.cols, gap, x, y, w: a.w ?? D.w - x - gap, h: a.h ?? D.h - y - gap, stretch: a.stretch ?? true });
+			c.cmds.run(updateWidgets(s.id, to.map((p, i) => ({ id: p.id, before: of(all[i].w), after: of(p) })), 'Arrange in a grid'));
+			return { widgets: to };
 		},
 	},
 	bringInside: {

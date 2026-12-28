@@ -6,7 +6,7 @@
  * output natively and checks it against the WebAssembly preview, pixel for
  * pixel, for every widget. */
 
-import { languages, translations, varsIn, numberVars, textKey, findVar, printVar, OPS } from '../core/data.js';
+import { rtlLangs, languages, translations, varsIn, numberVars, textKey, findVar, printVar, OPS } from '../core/data.js';
 import { toCName } from '../core/model.js';
 import { lookCode } from '../core/look.js';
 import { WHEN, TEXT, setKind, actionCode } from '../core/actions.js';
@@ -206,6 +206,7 @@ function widget(w, use, ir) {
 	}
 	case 'image': {
 		const turn = () => {
+			if (I('pinch', 0)) add(`zl_ui_image_set_pinch(o, true);   ${ccom('your touch driver calls zl_ui_touch() with two fingers')}`);
 			if (I('angle', 0)) add(`zl_ui_image_set_angle(o, ${I('angle', 0) * 10});   ${ccom('tenths of a degree; zl_ui_anim() can turn it')}`);
 			if (I('fit', 0) || I('zoom', 100) !== 100) add(`zl_ui_image_set_zoom(o, ${I('fit', 0) ? 0 : Math.trunc(I('zoom', 100) * 256 / 100)});   ${ccom(I('fit', 0) ? 'as big as the widget' : '256 = 100 %')}`);
 		};
@@ -639,7 +640,7 @@ export function emitFull(ir) {
 		'\tif (id != UI_THEME) zl_ui_use_theme((uint8_t)id);', ...(themeCode(ir).length === 1 ? ['\telse zl_ui_use_theme(UI_THEME);'] : ['\telse', ...themeCode(ir)]), ...fonts.theme, '\tui_go(ui_cur);', '}'].join('\n'));
 	const opened = later.length ? [`\tfor (int i = 0; i < ${later.length}; i++) if (ui_after_open[i] >= 0) { zl_ui_timer_del(ui_after_open[i]); ui_after_open[i] = -1; }`,
 		...later.map(({ s, a }, i) => `\tif (screen == ${SID(s)}) ui_after_open[${i}] = zl_ui_timer_add(${Math.round(a.after || 0)}, later_${i}, NULL);`)] : [];
-	const fill = ['\tzl_ui_set_pad(scr, 0, 0);', '\tzl_ui_set_flag(scr, ZL_UI_SCROLLABLE, false);'];
+	const fill = ['\tzl_ui_set_pad(scr, 0, 0);', '\tzl_ui_set_flag(scr, ZL_UI_SCROLLABLE, false);', ...(rtlLangs(D).length ? [`\tzl_ui_set_rtl(scr, ${rtlLangs(D).map((i) => 'zl_ui_tr_lang() == ' + i).join(' || ')});`] : [])];
 
 	const c = [genHeader('ui_gen.c', ir, 'your UI as C code. Written new on every export: do not edit, put your code in ui_user.c.'), '',
 		'#include "ui_gen.h"', '', '#if defined(__GNUC__) || defined(__clang__)', '#define UI_WEAK __attribute__((weak))', '#else',

@@ -210,6 +210,16 @@ export function shapeCenter(display) {
  * like a watch dial. A full circle (span 360) spaces n widgets 360 / n
  * apart; an arc puts the first and last widget on its two ends.
  * Returns [{ id, x, y }] with whole pixels. */
+/* widgets into equal cells of a grid: { cols, gap, x, y, w, h, stretch }; row by row.
+ * stretch: they fill their cells, else they keep their size in the middle of it */
+export function arrangeInGrid(widgets, { cols, gap = 8, x, y, w, h, stretch = true }) {
+	const rows = Math.ceil(widgets.length / cols), cw = (w - gap * (cols - 1)) / cols, ch = (h - gap * (rows - 1)) / rows;
+	return widgets.map((q, i) => {
+		const c = i % cols, r = Math.floor(i / cols), x0 = Math.round(x + c * (cw + gap)), y0 = Math.round(y + r * (ch + gap)), x1 = Math.round(x + c * (cw + gap) + cw), y1 = Math.round(y + r * (ch + gap) + ch);
+		return stretch ? { id: q.id, x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) } : { id: q.id, x: Math.round((x0 + x1 - q.w) / 2), y: Math.round((y0 + y1 - q.h) / 2), w: q.w, h: q.h };
+	});
+}
+
 export function arrangeOnCircle(widgets, { cx, cy, r, start = 0, span = 360 }) {
 	const n = widgets.length;
 	if (!n) return [];

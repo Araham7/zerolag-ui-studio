@@ -28,7 +28,7 @@ A microcontroller has no React, so Studio does not import the `react-icons` pack
 ## Import a Google Font
 
 1. Open **Fonts**. The list has all 1891 fonts of Google Fonts; each name is drawn in its own letters. Search, or pick a kind (Sans, Serif, Display, Handwriting, Code).
-2. Tap a font, then tap a weight (400 = normal, 700 = bold).
+2. Tap a font, then tap a weight (Regular, Bold...).
 3. The whole app uses it now. For one text only, select that label or marquee first.
 
 **Font file** takes a `.ttf`, `.otf`, `.woff` or `.woff2` from your device. The first row (zerolag-ui) goes back to the built-in font.

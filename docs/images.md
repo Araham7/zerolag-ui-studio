@@ -96,9 +96,11 @@ The file says in a comment how to call the library. *High byte first* swaps the 
 
 ## Icon Maker
 
-**Images → Draw an icon** (also in **Icons → Yours**) opens the same editor with a pixel grid, 8 x 8 to 48 x 48. Draw with the pen, line, box and circle, mirror the drawing, move it, swap on and off. **Save icon** makes it one of your icons: use it in every icon setting, or as `:my_icon:` in a text.
+**Images → Draw an icon** (also in **Icons → Yours**) opens the same editor with a pixel grid. **Icon size** has 8 x 8 to 48 x 48, and **Own size…** takes any width and height from 4 to 256, also not square (for example 40 x 20). Draw with the pen, line, box and circle, mirror the drawing, move it, swap on and off. **Save icon** makes it one of your icons: use it in every icon setting, or as `:my_icon:` in a text.
 
-<img src="screens/icon-maker-phone.png" width="260" alt="Drawing an icon on a phone">
+<img src="screens/icon-maker-phone.png" width="260" alt="Drawing an icon on a phone"> <img src="screens/icon-maker-own-size.png" width="260" alt="An icon with its own size, 40 x 20">
+
+Icons in texts and buttons are kept at 16, 24, 32 and 48 pixels, so another size is fitted into those. To have your drawing on the board at exactly your size, press **Use at 40 × 20** (it becomes a picture, 16 colours, see-through), or take the C code under **Save**.
 
 An icon has one colour, the colour of its text. For a drawing with more colours use **Empty picture**.
 

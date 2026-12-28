@@ -21,6 +21,7 @@ export function download(data, name, type = 'application/octet-stream') { const 
 const TOOLS = [['size', 'Size', 'resize'], ['crop', 'Crop', 'crop'], ['turn', 'Turn', 'rotate'], ['colour', 'Colour', 'sliders'], ['effects', 'Effects', 'wand'], ['draw', 'Draw', 'pen'], ['select', 'Select', 'select'], ['save', 'Save', 'save']];
 const PENS = [['pen', 'Pen', 'pen'], ['eraser', 'Eraser', 'eraser'], ['line', 'Line', 'line'], ['rect', 'Box', 'box'], ['oval', 'Circle', 'oval'], ['fill', 'Fill', 'bucket'], ['cut', 'Clear a colour', 'wand'], ['pick', 'Pick colour', 'dropper'], ['text', 'Text', 'text']];
 const RATIOS = { Free: 0, '1:1': 1, '4:3': 4 / 3, '3:4': 3 / 4, '16:9': 16 / 9, '9:16': 9 / 16 };
+const ICON_MAX = 256;
 let clip = null;   /* copied picture, kept between two pictures */
 
 export class ImageEditor {
@@ -31,8 +32,8 @@ export class ImageEditor {
 	/* doc: { name, frames, svg?, id? (picture of the design), icon?: true (Icon Maker) } */
 	open(doc) {
 		if (this.root) this.close(true);
-		Object.assign(this, { name: doc.name || 'picture', frames: doc.frames, svg: doc.svg || null, id: doc.id || null, isIcon: !!doc.icon, cur: 0, hist: [], redos: [], draft: null, sel: null, float: null, play: 0, dirty: !!doc.dirty, tool: null, eff: null, adj: {}, rot: {}, view: null, onDone: doc.onDone });
-		this.out.what = doc.icon ? 'icon' : 'design';
+		Object.assign(this, { name: doc.name || 'picture', frames: doc.frames, svg: doc.svg || null, id: doc.id || null, isIcon: !!doc.icon, cur: 0, hist: [], redos: [], draft: null, sel: null, float: null, play: 0, dirty: !!doc.dirty, tool: null, own: false, eff: null, adj: {}, rot: {}, view: null, onDone: doc.onDone });
+		this.out.what = doc.icon ? 'icon' : 'design'; if (doc.icon) this.out.designFmt = null;
 		this.pen.smooth = !doc.icon && Math.max(this.frame.w, this.frame.h) > 96;
 		if (doc.icon) Object.assign(this.pen, { tool: 'pen', size: 1, colour: '#ffffff' });
 		this.build();
@@ -429,7 +430,21 @@ export class ImageEditor {
 		if (['pen', 'eraser', 'line', 'rect', 'oval'].includes(p.tool)) { this.choice('Mirror', ['off', 'left / right', 'up / down', 'both'], p.mirror, (v) => { p.mirror = v; this.draw(); }); this.check_('Smooth edges', p.smooth, (v) => { p.smooth = v; }); }
 		if (this.isIcon) {
 			const m = this.frame, n = [8, 16, 24, 32, 48], mv = (x, y) => () => this.apply((q) => O.paste(O.image(q.w, q.h), q, x, y), { all: false });
-			this.choice('Icon size', n.map((v) => [String(v), `${v} × ${v}`]).concat(n.includes(m.w) && m.w === m.h ? [] : [['', `${m.w} × ${m.h}`]]), n.includes(m.w) && m.w === m.h ? String(m.w) : '', (v) => { if (v) { this.apply((q) => O.resizeTo(q, +v, +v, 'fit', 'pixel')); this.setTool('draw', true); } });
+			const ready = n.includes(m.w) && m.w === m.h, own = this.own || !ready, to = (w, h) => { this.own = !(w === h && n.includes(w)); if (w !== m.w || h !== m.h) this.apply((q) => O.resizeTo(q, w, h, 'fit', 'pixel')); this.setTool('draw', true); };
+			this.choice('Icon size', [...n.map((v) => [String(v), `${v} × ${v}`]), ['own', 'Own size…']], own ? 'own' : String(m.w), (v) => { if (v === 'own') { this.own = true; this.setTool('draw', true); this.panel.querySelector('.ied-own input').focus(); } else to(+v, +v); });
+			if (own) {
+				const d = this.add(`<div class="ied-own"><input type="number" inputmode="numeric" min="4" max="${ICON_MAX}" value="${m.w}" aria-label="Icon width"><span>×</span><input type="number" inputmode="numeric" min="4" max="${ICON_MAX}" value="${m.h}" aria-label="Icon height"><button type="button" class="btn primary">Set</button></div>`), [iw, ih] = d.querySelectorAll('input');
+				for (const i of [iw, ih]) i.onfocus = () => i.select();
+				d.querySelector('button').onclick = () => {
+					const [w, h] = [iw, ih].map((i) => Math.round(Number(i.value)));
+					if (![w, h].every((v) => v >= 4 && v <= ICON_MAX)) return this.app.toast(`Width and height: 4 to ${ICON_MAX} pixels.`, true);
+					to(w, h);
+				};
+				if (!ready) {
+					this.add(`<p class="hint">As an icon in texts and buttons, the board has it at 16, 24, 32 and 48 pixels. To keep it exactly ${m.w} × ${m.h}, use it as a picture.</p>`);
+					this.row([[`Use at ${m.w} × ${m.h}`, () => { this.out.what = 'design'; this.setTool('save'); }]]);
+				}
+			}
 			this.row([['←', mv(-1, 0)], ['→', mv(1, 0)], ['↑', mv(0, -1)], ['↓', mv(0, 1)], ['Swap on / off', () => this.apply((q) => O.mapPixels(q, (r, g, b, a) => (a > 127 ? [0, 0, 0, 0] : [255, 255, 255, 255])), { all: false })], ['Empty', () => this.apply((q) => O.image(q.w, q.h), { all: false })]]);
 		}
 		this.add('<p class="hint">Two fingers (or the wheel) zoom and move the picture.</p>');
@@ -447,7 +462,7 @@ export class ImageEditor {
 
 	options() { const o = this.out; return { dither: o.dither || 'none', level: o.level ?? 128, invert: !!o.invert, palette: o.palette || 'auto', bg: o.bg || '#000000', swap: !!o.swap }; }
 	/* the format this board uses when nothing is chosen */
-	best() { const mono = this.app.toolkit().mono, a = O.hasAlpha(this.frame); return mono ? 'mono_page' : a ? 'argb8888' : 'rgb565'; }
+	best() { const mono = this.app.toolkit().mono, a = O.hasAlpha(this.frame); return mono ? 'mono_page' : this.isIcon ? 'i4' : a ? 'argb8888' : 'rgb565'; }
 	p_save() {
 		const o = this.out, mono = this.app.toolkit().mono, app = this.app; o.what ||= this.isIcon ? 'icon' : 'design';
 		const seg = el('div', 'seg'); seg.style.gridTemplateColumns = 'repeat(4, auto)';

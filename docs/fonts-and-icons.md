@@ -94,6 +94,7 @@ Your browser draws the letters once at the sizes that zerolag-ui's themes use (1
 **Limits**
 
 - An own font holds Latin letters (ASCII, Western European), digits and common signs. Hindi, Urdu, Bangla and other scripts keep zerolag-ui's fonts, because their joining rules can't be read in the browser. For Poppins or another Google Font in those scripts use zerolag-ui's tool on your PC: [tools/google-font.py](https://github.com/Araham7/zerolag-ui/blob/main/docs/google-fonts.md).
+- **Rupee sign.** A few fonts, Orbitron for example, have no ₹. Studio then draws one in the height and weight of that font, so `₹250` always works. Other signs a font lacks come from zerolag-ui's own font.
 - Two browsers can smooth the letters a little differently. The pictures are made once and saved, so a design looks the same everywhere after that.
 - A font adds about 200 KB to the `.design.json` file.
 

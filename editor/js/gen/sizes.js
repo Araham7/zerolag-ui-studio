@@ -1,8 +1,8 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* MEASURED by tools/measure-sizes.mjs on 2026-12-27 with zerolag-ui 4effd32. Do not edit by hand. */
+/* MEASURED by tools/measure-sizes.mjs on 2026-12-28 with zerolag-ui 73196c5. Do not edit by hand. */
 export default {
- "measured": "2026-12-27",
- "zerolagUi": "4effd32",
+ "measured": "2026-12-28",
+ "zerolagUi": "73196c5",
  "fonts": {
   "shaper": 28927,
   "thai_words": 135728,
@@ -61,9 +61,9 @@ export default {
  },
  "full": {
   "arch": "Cortex-M4F (STM32F4), arm-none-eabi-gcc -Os",
-  "measured": "2026-12-27",
+  "measured": "2026-12-28",
   "base": {
-   "flash": 156097,
+   "flash": 161481,
    "ram": 9816
   },
   "harnessRam": 7936,
@@ -846,14 +846,14 @@ export default {
    "ram": 6108
   },
   "all": {
-   "flash": 286581,
+   "flash": 291965,
    "ram": 105448
   },
   "poolUnknown": 425
  },
  "lite": {
   "arch": "ATmega328P (Arduino Uno), avr-gcc -Os",
-  "measured": "2026-12-27",
+  "measured": "2026-12-28",
   "base": {
    "flash": 1368,
    "ram": 163

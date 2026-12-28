@@ -70,7 +70,7 @@ If the picture is mirrored, set `lcd.mirror = 1`. If a GC9A01 or ST7796S module 
 
 A design with a round or other shaped display also gets the table of the rows the glass shows (`ui_visible_rows`), and every main program sets `disp.visible = UI_VISIBLE_ROWS;` before `zl_ui_init()`. For a rectangle it is `NULL`. See [display-shapes.md](display-shapes.md#option-b-the-shape-in-exported-code).
 
-The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`13819d5`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
+The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`73196c5`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
 
 ## The three ways to save an export
 
@@ -120,11 +120,11 @@ The Export dialog shows how much flash and RAM the design needs, next to the boa
 
 | Design | Real flash | Estimate | | Real RAM | Estimate |
 |---|---|---|---|---|---|
-| All 76 widgets and the icons (Cortex-M4F) | 311,713 | 310,983 | -0.2% | 105,448 | 105,448 |
-| Studio's starter (Cortex-M4F) | 186,717 | 179,782 | -3.7% | 15,996 | 15,996 |
-| Hard texts and an icon (Cortex-M4F) | 247,005 | 240,931 | -2.5% | 15,972 | 15,972 |
-| A page in Hindi, 4 sizes (Cortex-M4F) | 648,064 | 647,433 | -0.1% | 44,376 | 44,381 |
-| Own font and icons (Cortex-M4F) | 297,893 | 301,631 | 1.3% | 24,312 | 24,312 |
+| All 76 widgets and the icons (Cortex-M4F) | 317,097 | 316,367 | -0.2% | 105,448 | 105,448 |
+| Studio's starter (Cortex-M4F) | 192,101 | 185,166 | -3.6% | 15,996 | 15,996 |
+| Hard texts and an icon (Cortex-M4F) | 252,389 | 246,315 | -2.4% | 15,972 | 15,972 |
+| A page in Hindi, 4 sizes (Cortex-M4F) | 653,448 | 652,817 | -0.1% | 44,376 | 44,381 |
+| Own font and icons (Cortex-M4F) | 303,277 | 307,015 | 1.2% | 24,312 | 24,312 |
 | All 51 lite widgets (128 KB chip) | 34,912 | 34,656 | -0.7% | 1,544 | 1,508 |
 | Lite hard texts (ATmega328P) | 6,208 | 6,205 | 0.0% | 281 | 285 |
 

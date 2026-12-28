@@ -14,6 +14,7 @@ import { updateDesign } from '../core/commands.js';
 import { buildScene } from '../render/scene.js';
 import { engineDraw } from '../render/wasm.js';
 import { assetsOf, CHARS } from '../core/online.js';
+import { rupee, RUPEE } from '../core/raster.js';
 import * as online from '../core/online.js';
 import { icon } from './icons.js';
 
@@ -141,6 +142,8 @@ export async function rasterizeFont(buffer) {
 		};
 		const cps = CHARS.filter((cp) => cp === 32 || cp === 0xA0 || has(String.fromCodePoint(cp)));
 		if (cps.length < 10) throw new Error('this font has no Latin letters. For Hindi, Urdu, Bangla and other languages Studio uses zerolag-ui\'s own fonts.');
+		g.font = `400px ${fam}`;
+		const mH = g.measureText('H'), mb = g.measureText('-'), cap = mH.actualBoundingBoxAscent / 400, bar = (mb.actualBoundingBoxAscent + mb.actualBoundingBoxDescent) / 400;
 		for (const px of FONT_SIZES) {
 			g.font = `${px}px ${fam}`;
 			const m0 = g.measureText('Hg'), base = Math.ceil(m0.fontBoundingBoxAscent), line_h = base + Math.ceil(m0.fontBoundingBoxDescent);
@@ -159,6 +162,7 @@ export async function rasterizeFont(buffer) {
 				for (let i = 0; i < a.length; i++) a[i] = p[i * 4 + 3];
 				return { cp, adv, w, h, x: Math.max(-128, Math.min(127, x0)), y: Math.max(-128, Math.min(127, base + y0)), bits: pack4(a, w, h) };
 			});
+			if (!cps.includes(RUPEE)) glyphs.push(rupee(px, cap, bar, base));
 			sizes[px] = packGlyphs(glyphs, px, line_h, base);
 		}
 		return sizes;

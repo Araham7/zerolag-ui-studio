@@ -8,7 +8,7 @@
 
 /* zerolag-ui version the exports are written and tested against (= the
  * submodule third_party/zerolag-ui; tests/api.test.mjs checks they match) */
-export const ZEROLAG_UI_REF = '13819d5ba0923e121ee3abd6bcaa5857974ae7c2';
+export const ZEROLAG_UI_REF = '73196c51244b0dbdb3aef913094010af910108da';
 const ZL_GIT = 'https://github.com/Araham7/zerolag-ui.git';
 const ZL_ZIP = `https://github.com/Araham7/zerolag-ui/archive/${ZEROLAG_UI_REF}.zip`;
 

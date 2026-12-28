@@ -120,7 +120,7 @@ await bad('addFont', { family: 'Bebas Neue', weight: 700 }, /has the weights 400
 const plain = () => { const { meta, ...d } = design(); return JSON.stringify(d); }, undoBefore = plain();
 const pf = await T('addFont', { family: 'poppins', weight: 700 });
 assert.deepEqual([pf.font, pf.app, design().fonts.app], ['poppins_700', true, 'poppins_700']);
-assert.equal(design().assets.fonts[0].sizes[20].count, 95 + 95, 'every Latin letter of the font');
+assert.equal(design().assets.fonts[0].sizes[20].count, 95 + 95 + 1, 'every Latin letter of the font, and a drawn rupee sign');
 assert.ok((await call('renderPreview', {})).image.length > 300);
 await call('undo', {});
 assert.ok(plain() === undoBefore, 'font and app font are one undo step');

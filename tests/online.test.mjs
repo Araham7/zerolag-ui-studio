@@ -41,6 +41,9 @@ for (const [family, weight] of [['Poppins', 400], ['Orbitron', 700], ['Bebas Neu
 	console.log(`ok addFont ${family} ${weight} -> ${f.font}`);
 }
 await tool('addFont', { family: 'Poppins' });
+/* Orbitron has no rupee sign: Studio draws it */
+const d = await tool('getDesign');
+assert.ok(d.assets.fonts.some((f) => f.id === 'orbitron_700'));
 const code = (await tool('exportCode', { files: ['ui_gen.c'] })).files['ui_gen.c'];
 assert.match(code, /zl_ui_font_add/);
 const pic = (await raw('renderPreview', { scale: 2 })).content[0];

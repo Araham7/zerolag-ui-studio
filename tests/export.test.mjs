@@ -7,6 +7,7 @@
 // WebAssembly preview. Also: events reach the ui_on_... hooks, values follow
 // the widgets, and changing screens works.
 // Needs: cc, editor/wasm/zerolag-ui.wasm.  Run: node tests/export.test.mjs [out-dir]
+import { ZEROLAG_UI_REF } from '../editor/plugins/exporters/plugin.js';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -23,7 +24,8 @@ const root = new URL('..', import.meta.url).pathname;
 const ZL = join(root, 'third_party/zerolag-ui');
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
-const tmp = join(tmpdir(), 'zls-export-test');
+/* one folder per zerolag-ui commit, so a new pin never meets an old build */
+const tmp = join(tmpdir(), 'zls-export-test-' + ZEROLAG_UI_REF.slice(0, 7));
 mkdirSync(tmp, { recursive: true });
 
 const studio = await createHeadless();

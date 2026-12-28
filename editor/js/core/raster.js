@@ -221,6 +221,20 @@ function turn(p) {
 	return q;
 }
 
+/* ---------------------------------------------------------- letters */
+
+/* The rupee sign for a font that has none (Orbitron, for example), drawn from
+ * lines in the font's own height and weight. px: size, cap: height of H and
+ * bar: thickness of the hyphen, both as a part of the size, base: baseline. */
+export const RUPEE = 0x20B9;
+export function rupee(px, cap, bar, base) {
+	const h = cap * px, t = Math.max(1, Math.min(0.135 * h, Math.max(0.07 * h, bar * px))), w = Math.max(3, 0.62 * h), m = t / 2, side = Math.max(1, Math.round(0.08 * h));
+	const mid = 0.52 * h, up = 0.26 * h + m / 2, r = (mid - t) / 2 + m / 2;   /* the bowl: from the top bar round to the middle */
+	const subs = pathLines(`M0 ${m}H${w}M0 ${up}H${w}M0 ${m}H${w * 0.3}C${w * 0.3 + r * 2} ${m} ${w * 0.3 + r * 2} ${mid} ${w * 0.3} ${mid}H0M${w * 0.14} ${mid}L${w * 0.72} ${h - m * 0.6}`);
+	const W = Math.ceil(w), H = Math.ceil(h), a = fillPolys(strokePolys(subs, t, 'butt', 'miter', 4), W, H);
+	return { cp: RUPEE, adv: Math.min(255, W + 2 * side), w: W, h: H, x: side, y: Math.round(base - h), bits: pack4(Uint8Array.from(a, (v) => Math.round(v * 255)), W, H) };
+}
+
 /* ---------------------------------------------------------- TrueType */
 
 /* .ttf bytes -> { ascent, descent, upem, glyph(code point) -> { adv, subs } | null } */
@@ -302,10 +316,12 @@ export function readTtf(buffer) {
 export function fontPictures(buffer, chars) {
 	const f = readTtf(buffer), list = chars.map((cp) => [cp, f.glyph(cp)]).filter(([, g]) => g), sizes = {};
 	if (list.length < 10) throw new Error('this font has no Latin letters');
+	const top = (cp) => Math.max(0, ...(f.glyph(cp)?.subs || []).flatMap((p) => p.filter((_, i) => i % 2))) / f.upem;
+	const low = (cp) => Math.min(...(f.glyph(cp)?.subs || [[0, 0]]).flatMap((p) => p.filter((_, i) => i % 2))) / f.upem;
 	for (const px of FONT_SIZES) {
 		const k = px / f.upem, base = Math.round(f.ascent * k), line_h = base + Math.round(f.descent * k);
 		if (line_h > 255) throw new Error('its lines are too high');
-		sizes[px] = packGlyphs(list.map(([cp, g]) => {
+		const glyphs = list.map(([cp, g]) => {
 			const adv = Math.max(0, Math.min(255, Math.round(g.adv * k))), polys = g.subs.map((p) => p.map((v, i) => (i % 2 ? -v * k : v * k)));
 			let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
 			for (const p of polys) for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
@@ -314,7 +330,9 @@ export function fontPictures(buffer, chars) {
 			if (!(w > 0 && h > 0)) return { cp, adv, w: 0, h: 0, x: 0, y: 0, bits: new Uint8Array(0) };
 			const a = Uint8Array.from(fillPolys(polys.map((p) => p.map((v, i) => v - (i % 2 ? y0 : x0))), w, h), (v) => Math.round(v * 255));
 			return { cp, adv, w, h, x: Math.max(-128, Math.min(127, x0)), y: Math.max(-128, Math.min(127, base + y0)), bits: pack4(a, w, h) };
-		}), px, line_h, base);
+		});
+		if (!f.glyph(RUPEE)) glyphs.push(rupee(px, top(72), top(45) - low(45), base));
+		sizes[px] = packGlyphs(glyphs, px, line_h, base);
 	}
 	return sizes;
 }

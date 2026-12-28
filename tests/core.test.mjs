@@ -3,6 +3,7 @@
 // (undo / redo). Run: node tests/core.test.mjs  (no packages needed)
 import assert from 'node:assert/strict';
 import { EventBus } from '../editor/js/core/events.js';
+import { rupee } from '../editor/js/core/raster.js';
 import { reactIcon, reactIconsIn } from '../editor/js/core/react-icons.js';
 import * as TX from '../editor/js/core/text.js';
 import { Model, createDesign, migrate, validate, normalize, isCName, VERSION } from '../editor/js/core/model.js';
@@ -324,6 +325,15 @@ test('own icons on zerolag-ui lite: 1-bit pictures', () => {
 	assert.equal(TX.liteIcon('half', d, 8), '#ffffffff00000000');
 	assert.equal(TX.liteIcon('half', d, 16), '#' + ('ff'.repeat(8) + '00'.repeat(8)).repeat(2));
 	assert.equal(TX.liteIcon('home', d, 8), 'home');
+});
+
+test('rupee sign for a font without one', () => {
+	const g = rupee(20, 0.72, 0.1, 19), bits = TX.unpackGlyphs(TX.packGlyphs([g], 20, 24, 19))[0];
+	assert.deepEqual([g.cp, g.w, g.h, g.y], [0x20B9, 9, 15, 5]);
+	assert.equal(bits.cp, 0x20B9);
+	const px = (x, y) => (g.bits[y * 5 + (x >> 1)] >> (x % 2 ? 0 : 4)) & 15;
+	assert.ok(px(0, 0) > 9 && px(8, 0) > 9 && px(0, 11) === 0 && px(6, 13) > 5, 'bar on top, leg to the right');
+	for (const s of [12, 40]) for (const bar of [0, 0.02, 0.5]) assert.ok(rupee(s, 0.7, bar, s).bits.some((v) => v), 'any weight draws');
 });
 
 test('React Icons names', () => {

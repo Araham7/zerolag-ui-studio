@@ -510,7 +510,7 @@ class App {
 	keys() {
 		addEventListener('keydown', (e) => {
 			const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
-			const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+			const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase(); /* autofill on Android sends a keydown with no key */
 			if (mod && k === 's') { e.preventDefault(); return this.save(); }
 			if (mod && k === 'o') { e.preventDefault(); return this.open(); }
 			if (typing || $('dlg').open) return;

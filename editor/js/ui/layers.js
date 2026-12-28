@@ -37,7 +37,7 @@ export class Layers {
 			const li = document.createElement('li');
 			li.className = (sel.includes(w.id) ? 'on' : '') + (w.hidden ? ' off' : '');
 			const out = app.canvas.outside?.get(w.id);
-			li.innerHTML = `<span class="name">${esc(w.id)}${out ? `<span class="out-tag" title="${out === 'out' ? 'Outside' : 'Partly outside'} the display shape">⚠</span>` : ''}</span><span class="type">${known ? esc(app.def(w.type).name) : '<span class="warn" title="Not in ' + esc(app.toolkit().name) + '">! ' + esc(w.type) + '</span>'}</span>
+			li.innerHTML = `<span class="name">${esc(w.id)}${out ? `<span class="out-tag" title="${out === 'out' ? 'Outside' : 'Partly outside'} the display shape">${icon('warn')}</span>` : ''}</span><span class="type">${known ? esc(app.def(w.type).name) : '<span class="warn" title="Not in ' + esc(app.toolkit().name) + '">! ' + esc(w.type) + '</span>'}</span>
 				<button class="mini" title="${w.hidden ? 'Show' : 'Hide'}">${icon(w.hidden ? 'eyeoff' : 'eye')}</button>`;
 			li.onclick = (e) => {
 				if (e.target.closest('button')) return;

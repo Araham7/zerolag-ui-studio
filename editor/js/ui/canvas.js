@@ -173,7 +173,7 @@ export class CanvasView {
 	outBar() {
 		const el = $('out-bar'), n = this.shapeEdit ? 0 : this.outside.size;
 		el.hidden = !n;
-		if (n) el.querySelector('span').textContent = `⚠ ${n} widget${n === 1 ? ' is' : 's are'} outside the screen`;
+		if (n) el.querySelector('span').innerHTML = `${icon('warn')} ${n} widget${n === 1 ? ' is' : 's are'} outside the screen`;
 	}
 
 	/* The grid is a CSS background on the overlay (an SVG tile from the

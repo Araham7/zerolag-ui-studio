@@ -66,6 +66,7 @@ All [Command API](api.md#commands) commands are tools, with the same names, desc
 | `findIcons`, `addIcon` | icons from the internet: a React Icons name (`LuHouse`), a word to search, or SVG code the AI drew |
 | `findFonts`, `addFont` | any of the Google Fonts for the whole app or for one text |
 | `addImage`, `editImage`, `convertImage`, `drawIcon`, `listImageTools` | pictures and own icons, see [below](#pictures) |
+| `convertColor` | one colour in every notation, with RGB565 for C code |
 | `bringInside` | after a change of board: brings widgets back onto the screen |
 | `renderPreview` | **a PNG of a screen, drawn by zerolag-ui itself**: the AI looks at its work and fixes overlaps (returned as an MCP image) |
 | `estimate`, `exportCode` | flash / RAM, and every file of an export as text |
@@ -95,7 +96,7 @@ addWidget {"type":"button","x":16,"y":40,"props":{"text":":robot: Start"}}
 
 <img src="screens/mcp-react-icons-poppins.png" alt="React icons and the Poppins font added through the Command API" width="200">
 
-Without a linked tab there is no browser, so the server draws the icons and letters itself (`editor/js/core/raster.js`), the same shapes with a slightly different smoothing at the edges. An SVG with masks, text or pictures inside needs a linked Studio tab. The limits of [fonts-and-icons.md](fonts-and-icons.md) hold here too.
+With or without a linked tab, icons and letters are drawn by the same code (`editor/js/core/raster.js`), so they have the same pixels. The limits of [fonts-and-icons.md](fonts-and-icons.md) hold here too.
 
 ## Pictures
 
@@ -106,9 +107,14 @@ addImageFile {"path":"logo.png","x":80,"y":20,"format":"i4",
               "steps":[{"do":"effect","effect":"nobg"},{"do":"trim"},{"do":"resize","w":80}]}
 convertImage {"id":"logo","to":"c","library":"tft"}        -> logo.h for TFT_eSPI
 drawIcon     {"name":"up","rows":["...##...","..####..",".######.","########"]}
+drawIcon     {"name":"apple","rows":["..g...",".rrrr.","rrwrrr","rrrrrr",".rrrr."],
+              "colours":{"r":"tomato","g":"hsl(140 60% 45%)","w":"#fff"}}      -> a small picture in colours
+convertColor {"colour":"#ff8800"}                          -> hsl, oklch, RGB565 0xFC40, HTML name...
 ```
 
-`steps` are `crop`, `trim`, `resize`, `rotate` (any angle), `flip`, `adjust` and `effect` (30 effects: `enhance`, `edges`, `negative`, `nobg`...). The same code as in the [image editor](images.md) does the work. The server alone reads JPG, PNG, GIF, BMP, TIFF, PSD, TGA, QOI, PBM / PGM / PPM, XBM and C arrays; with a linked Studio tab also WebP, AVIF, SVG and PDF (`page`).
+`steps` are `crop`, `trim`, `resize`, `rotate` (any angle), `flip`, `adjust` and `effect` (30 effects: `enhance`, `edges`, `negative`, `nobg`...). The same code as in the [image editor](images.md) does the work. The server alone reads every type the editor reads: JPG, PNG, WebP, AVIF, HEIC, GIF, SVG, PDF (`page`, `password`), BMP, ICO, TIFF, PSD, TGA, QOI, PBM / PGM / PPM, XBM and C arrays; `convertImage` writes JPG and WebP too, with a `quality`.
+
+**Colours:** every colour field (widget settings, `background`, effect values, `drawIcon`) takes any code of HTML and CSS: `#f80`, `#ff8800`, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, the 148 names, and `0xFC40` (RGB565). The design keeps it as `#rrggbb`. Widget colours can not be see-through.
 
 `getDesign` leaves the picture data out; `saveDesign` writes the whole file.
 

@@ -7,7 +7,11 @@
 
 import * as O from './ops.js';
 import * as F from './formats.js';
-import { openFile, openPdf, drawSvg, toCanvas, fromCanvas, browserFile, ACCEPT } from './open.js';
+import { openFile, openPdf, drawSvg, toCanvas, pictureFile, ACCEPT } from './open.js';
+import { drawText } from './codecs.js';
+import { Stroke } from './brush.js';
+import { parseColor, toHex } from '../core/color.js';
+import { copyText, pasted, pasteDialog } from '../ui/clipboard.js';
 import { packImage, imageFrames, findImage } from './store.js';
 import { icon } from '../ui/icons.js';
 
@@ -42,7 +46,7 @@ export class ImageEditor {
 	}
 	close(force) {
 		if (!this.root) return true;
-		if (!force && this.dirty && !confirm('Close without saving this picture?')) return false;
+		if (!force && this.dirty) { this.app.confirm('Close without saving?', 'The changes on this picture are lost.', 'Close without saving').then((y) => y && this.close(true)); return false; }
 		clearInterval(this.play); this.ro.disconnect();
 		removeEventListener('keydown', this.onkey, true); removeEventListener('paste', this.onpaste, true);
 		this.root.remove(); this.root = null; this.frames = []; this.hist = []; this.redos = [];
@@ -133,8 +137,7 @@ export class ImageEditor {
 		g.imageSmoothingEnabled = z < 1; g.imageSmoothingQuality = 'high';
 		g.drawImage(this.pic, x, y, w, h);
 		if (this.float) { const f = this.float; f.cv ||= toCanvas(f.img); g.drawImage(f.cv, x + f.x * z, y + f.y * z, f.w * z, f.h * z); }
-		if (this.stroke?.shape) { g.save(); g.translate(x, y); g.scale(z, z); this.paintShape(g, this.stroke); g.restore(); }
-		if (z >= 7) { g.strokeStyle = 'rgba(120,135,165,.45)'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i <= m.w; i++) { g.moveTo(x + i * z + 0.5, y); g.lineTo(x + i * z + 0.5, y + h); } for (let j = 0; j <= m.h; j++) { g.moveTo(x, y + j * z + 0.5); g.lineTo(x + w, y + j * z + 0.5); } g.stroke(); if (m.w % 8 === 0 && m.h % 8 === 0) { g.strokeStyle = 'rgba(91,147,255,.75)'; g.beginPath(); for (let i = 0; i <= m.w; i += 8) { g.moveTo(x + i * z + 0.5, y); g.lineTo(x + i * z + 0.5, y + h); } for (let j = 0; j <= m.h; j += 8) { g.moveTo(x, y + j * z + 0.5); g.lineTo(x + w, y + j * z + 0.5); } g.stroke(); } }
+				if (z >= 7) { g.strokeStyle = 'rgba(120,135,165,.45)'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i <= m.w; i++) { g.moveTo(x + i * z + 0.5, y); g.lineTo(x + i * z + 0.5, y + h); } for (let j = 0; j <= m.h; j++) { g.moveTo(x, y + j * z + 0.5); g.lineTo(x + w, y + j * z + 0.5); } g.stroke(); if (m.w % 8 === 0 && m.h % 8 === 0) { g.strokeStyle = 'rgba(91,147,255,.75)'; g.beginPath(); for (let i = 0; i <= m.w; i += 8) { g.moveTo(x + i * z + 0.5, y); g.lineTo(x + i * z + 0.5, y + h); } for (let j = 0; j <= m.h; j += 8) { g.moveTo(x, y + j * z + 0.5); g.lineTo(x + w, y + j * z + 0.5); } g.stroke(); } }
 		if (this.tool === 'draw' && this.pen.mirror !== 'off') { g.strokeStyle = '#f59e0b'; g.setLineDash([5, 4]); g.beginPath(); if (this.pen.mirror !== 'up / down') { g.moveTo(x + w / 2, y); g.lineTo(x + w / 2, y + h); } if (this.pen.mirror !== 'left / right') { g.moveTo(x, y + h / 2); g.lineTo(x + w, y + h / 2); } g.stroke(); g.setLineDash([]); }
 		const s = this.float || (['crop', 'select'].includes(this.tool) && this.sel);
 		if (s) {
@@ -197,63 +200,33 @@ export class ImageEditor {
 
 	penDown([x, y]) {
 		const p = this.pen, m = this.frame, X = Math.floor(x), Y = Math.floor(y), inside = X >= 0 && Y >= 0 && X < m.w && Y < m.h;
-		if (p.tool === 'pick') { if (inside) { const i = (Y * m.w + X) * 4; p.colour = '#' + [0, 1, 2].map((c) => m.d[i + c].toString(16).padStart(2, '0')).join(''); p.tool = 'pen'; this.setTool('draw'); } return; }
-		if (p.tool === 'fill') { if (inside) this.apply((f) => O.floodFill(f, X, Y, [...O.hex(p.colour), 255], this.isIcon ? 0 : 8), { all: false }); return; }
+		if (p.tool === 'pick') { if (inside) { const i = (Y * m.w + X) * 4; p.colour = toHex({ r: m.d[i], g: m.d[i + 1], b: m.d[i + 2], a: m.d[i + 3] / 255 || 1 }); p.tool = 'pen'; this.setTool('draw'); } return; }
+		if (p.tool === 'fill') { if (inside) { this.apply((f) => O.floodFill(f, X, Y, this.rgba(p.colour), this.isIcon ? 0 : 8), { all: false }); if (this.isIcon) this.setTool('draw', true); } return; }
 		if (p.tool === 'cut') { if (inside) this.apply((f) => O.removeColour(f, X, Y, p.tol ?? 12), { all: false }); return; }
 		if (p.tool === 'text') { if (inside) this.addText(X, Y); return; }
-		if (['line', 'rect', 'oval'].includes(p.tool)) { this.stroke = { shape: p.tool, a: [x, y], b: [x, y] }; return this.draw(); }
-		const c = toCanvas(m); this.stroke = { cv: c, g: c.getContext('2d'), last: [x, y] };
-		this.dab([x, y], [x, y]);
+		this.stroke = { shape: ['line', 'rect', 'oval'].includes(p.tool) ? p.tool : null, a: [x, y], last: [x, y], art: this.art() };
+		this.penMove([x, y]);
 	}
-	penMove(q) { const s = this.stroke; if (!s) return; if (s.shape) { s.b = q; return this.draw(); } this.dab(s.last, q); s.last = q; }
+	rgba(c) { const q = parseColor(c); return [q.r, q.g, q.b, Math.round(q.a * 255)]; }
+	art() { const p = this.pen; return new Stroke(this.frame, p, p.tool === 'eraser' ? null : parseColor(p.colour)); }
+	penMove(q) {
+		const s = this.stroke; if (!s) return;
+		if (s.shape) { s.art = this.art(); const B = this.mirrors(q); this.mirrors(s.a).forEach((a, i) => s.art.shape(s.shape, a, B[i])); }
+		else { const B = this.mirrors(q); this.mirrors(s.last).forEach((a, i) => s.art.line(a, B[i])); s.last = q; }
+		cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(() => { if (this.root && this.stroke === s) { this.view = s.art.out; this.shown = null; this.draw(); } });
+	}
 	cancelStroke() { this.stroke = null; this.view = null; this.shown = null; this.draw(); }
 	penUp(cancel) {
 		const s = this.stroke; if (!s) return;
 		if (cancel) return this.cancelStroke();
-		if (s.shape) { const c = toCanvas(this.frame); this.paintShape(c.getContext('2d'), s); s.cv = c; }
-		this.stroke = null; const img = fromCanvas(s.cv);
-		this.apply(() => img, { all: false });
+		this.stroke = null; this.view = null; this.apply(() => s.art.out, { all: false });
 	}
 	mirrors([x, y]) { const { w, h } = this.frame, k = this.pen.mirror, o = [[x, y]]; if (k === 'left / right' || k === 'both') o.push([w - x, y]); if (k === 'up / down' || k === 'both') o.push([x, h - y]); if (k === 'both') o.push([w - x, h - y]); return o; }
-	/* hard pixels: squares on the pixel grid; smooth: round line */
-	dab(a, b) {
-		const { g, cv } = this.stroke, p = this.pen, A = this.mirrors(a), B = this.mirrors(b);
-		g.globalCompositeOperation = p.tool === 'eraser' ? 'destination-out' : 'source-over'; g.fillStyle = g.strokeStyle = p.colour;
-		A.forEach((s, i) => this.line(g, s, B[i]));
-		this.pic = cv; this.shown = this.view || this.frame; this.draw();
-	}
-	line(g, a, b) {
-		const n = this.pen.size;
-		if (this.pen.smooth) { g.lineWidth = n; g.lineCap = 'round'; g.beginPath(); g.moveTo(...a); g.lineTo(b[0] + (a[0] === b[0] && a[1] === b[1] ? 0.01 : 0), b[1]); g.stroke(); return; }
-		const cell = (v) => Math.floor(n % 2 ? v : v + 0.5) - (n >> 1), x0 = cell(a[0]), y0 = cell(a[1]), x1 = cell(b[0]), y1 = cell(b[1]), k = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
-		for (let i = 0; i <= k; i++) g.fillRect(Math.round(x0 + ((x1 - x0) * i) / k), Math.round(y0 + ((y1 - y0) * i) / k), n, n);
-	}
-	paintShape(g, s) {
-		const p = this.pen, A = this.mirrors(s.a), B = this.mirrors(s.b);
-		g.fillStyle = g.strokeStyle = p.colour; g.globalCompositeOperation = 'source-over';
-		A.forEach((a, i) => {
-			const b = B[i];
-			if (s.shape === 'line') return this.line(g, a, b);
-			let x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]), x1 = Math.max(a[0], b[0]), y1 = Math.max(a[1], b[1]); const n = p.size;
-			if (!p.smooth) {
-				x0 = Math.floor(x0); y0 = Math.floor(y0); x1 = Math.floor(x1 - 1e-6) + 1; y1 = Math.floor(y1 - 1e-6) + 1; const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0);
-				if (s.shape === 'rect') { if (p.solid) g.fillRect(x0, y0, w, h); else { g.fillRect(x0, y0, w, Math.min(n, h)); g.fillRect(x0, y0 + h - Math.min(n, h), w, Math.min(n, h)); g.fillRect(x0, y0, Math.min(n, w), h); g.fillRect(x0 + w - Math.min(n, w), y0, Math.min(n, w), h); } return; }
-				const inO = (i, j, q) => { const rx = w / 2 - q, ry = h / 2 - q; return rx > 0 && ry > 0 && ((i + 0.5 - w / 2) / rx) ** 2 + ((j + 0.5 - h / 2) / ry) ** 2 <= 1.02; };
-				for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (inO(i, j, 0) && (p.solid || !(inO(i - n, j, 0) && inO(i + n, j, 0) && inO(i, j - n, 0) && inO(i, j + n, 0)))) g.fillRect(x0 + i, y0 + j, 1, 1);
-				return;
-			}
-			g.lineWidth = n; g.lineJoin = 'round'; g.beginPath();
-			if (s.shape === 'rect') g.rect(x0, y0, x1 - x0, y1 - y0); else g.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.max(0.5, (x1 - x0) / 2), Math.max(0.5, (y1 - y0) / 2), 0, 0, 7);
-			if (p.solid) g.fill(); else g.stroke();
-		});
-	}
 	async addText(x, y) {
-		const m = this.frame, r = await this.app.dialog('Text on the picture', `<div class="f stack"><span>Text</span><textarea name="t" rows="2"></textarea></div><div class="f"><span>Height (px)</span><input type="number" name="s" value="${Math.max(8, Math.round(m.h / 8))}" min="5" max="1000"></div><div class="f"><span>Font</span><select name="f"><option value="sans-serif">Sans</option><option value="serif">Serif</option><option value="monospace">Code</option></select></div><div class="f"><span>Bold</span><input type="checkbox" name="b"></div>`, [['cancel', 'Cancel'], ['ok', 'Add', 'primary']]);
+		const m = this.frame, r = await this.app.dialog('Text on the picture', `<div class="f stack"><span>Text</span><textarea name="t" rows="2"></textarea></div><div class="f"><span>Height (px)</span><input type="number" name="s" value="${Math.max(8, Math.round(m.h / 8))}" min="5" max="1000"></div><div class="f"><span>Font</span><select name="f"><option value="sans">Sans</option><option value="serif">Serif</option><option value="mono">Code</option></select></div><div class="f"><span>Bold</span><input type="checkbox" name="b"></div>`, [['cancel', 'Cancel'], ['ok', 'Add', 'primary']]);
 		if (r.button !== 'ok' || !r.data.t?.trim()) return;
-		const s = clamp(Number(r.data.s) || 16, 5, 1000), font = `${r.data.b ? 'bold ' : ''}${s}px ${r.data.f}`, c = el('canvas'), g = c.getContext('2d'), L = r.data.t.replace(/\s+$/, '').split('\n');
-		g.font = font; c.width = Math.ceil(Math.max(...L.map((l) => g.measureText(l).width))) + 4; c.height = Math.ceil(L.length * s * 1.25) + 2;
-		g.font = font; g.fillStyle = this.pen.colour; g.textBaseline = 'top'; L.forEach((l, i) => g.fillText(l, 2, 2 + i * s * 1.25));
-		this.setFloat(O.trim(fromCanvas(c)), x, y); this.after = 'draw';
+		try { this.setFloat(O.trim(await drawText(r.data.t, { size: clamp(Number(r.data.s) || 16, 5, 1000), colour: toHex({ ...parseColor(this.pen.colour), a: 1 }), opacity: parseColor(this.pen.colour).a, family: r.data.f, bold: !!r.data.b })), x, y); this.after = 'draw'; }
+		catch (e) { this.app.toast('Text not added: ' + e.message, true); }
 	}
 
 	/* ------------------------------------------- floating piece, clipboard */
@@ -276,16 +249,18 @@ export class ImageEditor {
 	async copy(cut) {
 		this.settle(); this.drop(); clip = this.part();
 		if (cut) this.clear();
-		try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': browserFile(clip, 'image/png') })]); } catch { /* the browser says no: the copy inside Studio still works */ }
+		try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': pictureFile(clip, 'png') })]); } catch { /* the browser says no: the copy inside Studio still works */ }
 		this.app.toast(`Copied ${clip.w} × ${clip.h} pixels`);
 		this.setTool(this.tool, true);
 	}
-	clear(col) { const s = this.sel || { x: 0, y: 0, w: this.frame.w, h: this.frame.h }, c = col ? [...O.hex(col), 255] : [0, 0, 0, 0]; this.apply((m) => { const o = O.copyOf(m); for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) o.d.set(c, (y * m.w + x) * 4); return o; }, { all: false }); }
+	clear(col) { const s = this.sel || { x: 0, y: 0, w: this.frame.w, h: this.frame.h }, c = col ? this.rgba(col) : [0, 0, 0, 0]; this.apply((m) => { const o = O.copyOf(m); for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) o.d.set(c, (y * m.w + x) * 4); return o; }, { all: false }); }
 	async paste() {
-		try { for (const it of await navigator.clipboard.read()) { const t = it.types.find((x) => x.startsWith('image/')); if (t) return this.place(await it.getType(t)); } } catch { /* not allowed or empty: the inner copy */ }
-		if (clip) this.setFloat(clip); else this.app.toast('Nothing copied yet. Copy a part here, or a picture in another app.', true);
+		const r = await pasteDialog(this.app, clip && `${clip.w} × ${clip.h}`); if (!r || !this.root) return;
+		if (r === 'inner') this.setFloat(clip); else this.put(r);
 	}
-	pasteEvent(e) { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || document.querySelector('dialog[open]')) return; const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/')), t = e.clipboardData.getData('text/plain'); e.preventDefault(); e.stopPropagation(); if (f) this.place(f); else if (/^\s*(<\?xml|<svg)/i.test(t)) this.place(new File([t], 'pasted.svg', { type: 'image/svg+xml' })); else if (clip) this.setFloat(clip); }
+	pasteEvent(e) { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || document.querySelector('dialog[open]')) return; const r = pasted(e.clipboardData); e.preventDefault(); e.stopPropagation(); if (r?.file || /^\s*(<\?xml|<svg)/i.test(r?.text || '')) this.put(r); else if (clip) this.setFloat(clip); }
+	/* { file } or { text }: a picture on top of this one */
+	put(r) { if (r.file) return this.place(r.file); if (/<svg/i.test(r.text)) return this.place(new File([r.text], 'pasted.svg')); let m = null; try { m = F.readC(r.text); } catch { /* no array */ } if (m) this.setFloat(m); else this.app.toast('This text is not SVG code or a C array of a picture.', true); }
 	/* a file on top of this picture */
 	async place(file) { try { const r = await openFile(file); let img = r.frames?.[0].img; if (r.pdf) { const p = await openPdf(r.pdf); img = await p.page(1); p.close(); } this.setFloat(img); } catch (e) { this.app.toast('Not opened: ' + e.message, true); } }
 
@@ -338,7 +313,7 @@ export class ImageEditor {
 	}
 	choice(label, options, value, on) { const d = el('label', 'f', `<span>${esc(label)}</span><select>${options.map((o) => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(t)}</option>`; }).join('')}</select>`); d.lastChild.onchange = (e) => on(e.target.value); this.panel.append(d); return d; }
 	check_(label, value, on) { const d = el('label', 'f', `<span>${esc(label)}</span><input type="checkbox"${value ? ' checked' : ''}>`); d.lastChild.onchange = (e) => on(e.target.checked); this.panel.append(d); return d; }
-	colourBox(label, value, on) { const d = el('label', 'f', `<span>${esc(label)}</span><input type="color" value="${value}">`); d.lastChild.oninput = (e) => on(e.target.value); this.panel.append(d); return d; }
+	colourBox(label, value, on, alpha) { const d = el('div', 'f', `<span>${esc(label)}</span><input type="color"${alpha ? ' data-alpha' : ''} value="${value}">`); d.lastChild.oninput = (e) => on(e.target.value); this.panel.append(d); return d; }
 
 	p_size() {
 		const m = this.frame, D = this.app.model.design.display, st = this.rs ||= { lock: true, how: 'auto', mode: 'stretch', bg: '' }; let w = m.w, h = m.h;
@@ -391,7 +366,7 @@ export class ImageEditor {
 		this.slider('Slant ↔', -60, 60, 0, (v) => { r.skewX = v; live(); }); this.slider('Slant ↕', -60, 60, 0, (v) => { r.skewY = v; live(); });
 		this.check_('Make room (cut nothing)', r.grow, (v) => { r.grow = v; live(); });
 		this.check_('Hard pixels', r.hard, (v) => { r.hard = v; live(); });
-		this.choice('New corners', [['', 'See-through'], ['#000000', 'Black'], ['#ffffff', 'White'], [this.pen.colour, 'Pen colour']], r.bg, (v) => { r.bg = v; live(); });
+		this.choice('New corners', [['', 'See-through'], ['#000000', 'Black'], ['#ffffff', 'White'], [toHex({ ...parseColor(this.pen.colour), a: 1 }), 'Pen colour']], r.bg, (v) => { r.bg = v; live(); });
 	}
 
 	p_colour() {
@@ -420,7 +395,7 @@ export class ImageEditor {
 		for (const [k, t, i] of PENS) { const b = el('button', '', `${icon(i)}<span>${t}</span>`); b.title = t; b.dataset.pen = k; b.setAttribute('aria-pressed', p.tool === k); b.onclick = () => { p.tool = k; this.setTool('draw', true); }; d.append(b); }
 		this.panel.append(d);
 		if (p.tool !== 'eraser' && p.tool !== 'cut') {
-			const c = this.colourBox('Colour', p.colour, (v) => { p.colour = v; }), sw = el('div', 'ied-sw');
+			const c = this.colourBox('Colour', p.colour, (v) => { p.colour = v; }, true), sw = el('div', 'ied-sw');
 			for (const v of ['#ffffff', '#000000', '#ef4444', '#f59e0b', '#22c55e', '#38bdf8', '#3b82f6', '#a855f7']) { const b = el('button'); b.style.background = v; b.title = v; b.onclick = () => { p.colour = v; c.lastChild.value = v; }; sw.append(b); }
 			this.panel.append(sw);
 		}
@@ -429,6 +404,7 @@ export class ImageEditor {
 		if (p.tool === 'rect' || p.tool === 'oval') this.check_('Filled', p.solid, (v) => { p.solid = v; });
 		if (['pen', 'eraser', 'line', 'rect', 'oval'].includes(p.tool)) { this.choice('Mirror', ['off', 'left / right', 'up / down', 'both'], p.mirror, (v) => { p.mirror = v; this.draw(); }); this.check_('Smooth edges', p.smooth, (v) => { p.smooth = v; }); }
 		if (this.isIcon) {
+			if (this.frame.d.some((v, i) => i % 4 < 3 && v < 250 && this.frame.d[i | 3] > 0)) this.add('<p class="hint note"><b>Save icon</b> keeps the shape only: an icon has one colour, that of its text. To keep these colours, use it as a picture.</p>'), this.row([[`Use as a picture (${this.frame.w} × ${this.frame.h})`, () => { this.out.what = 'design'; this.setTool('save'); }]]);
 			const m = this.frame, n = [8, 16, 24, 32, 48], mv = (x, y) => () => this.apply((q) => O.paste(O.image(q.w, q.h), q, x, y), { all: false });
 			const ready = n.includes(m.w) && m.w === m.h, own = this.own || !ready, to = (w, h) => { this.own = !(w === h && n.includes(w)); if (w !== m.w || h !== m.h) this.apply((q) => O.resizeTo(q, w, h, 'fit', 'pixel')); this.setTool('draw', true); };
 			this.choice('Icon size', [...n.map((v) => [String(v), `${v} × ${v}`]), ['own', 'Own size…']], own ? 'own' : String(m.w), (v) => { if (v === 'own') { this.own = true; this.setTool('draw', true); this.panel.querySelector('.ied-own input').focus(); } else to(+v, +v); });
@@ -442,7 +418,7 @@ export class ImageEditor {
 				};
 				if (!ready) {
 					this.add(`<p class="hint">As an icon in texts and buttons, the board has it at 16, 24, 32 and 48 pixels. To keep it exactly ${m.w} × ${m.h}, use it as a picture.</p>`);
-					this.row([[`Use at ${m.w} × ${m.h}`, () => { this.out.what = 'design'; this.setTool('save'); }]]);
+					if (!this.panel.querySelector('.note')) this.row([[`Use at ${m.w} × ${m.h}`, () => { this.out.what = 'design'; this.setTool('save'); }]]);
 				}
 			}
 			this.row([['←', mv(-1, 0)], ['→', mv(1, 0)], ['↑', mv(0, -1)], ['↓', mv(0, 1)], ['Swap on / off', () => this.apply((q) => O.mapPixels(q, (r, g, b, a) => (a > 127 ? [0, 0, 0, 0] : [255, 255, 255, 255])), { all: false })], ['Empty', () => this.apply((q) => O.image(q.w, q.h), { all: false })]]);
@@ -454,7 +430,7 @@ export class ImageEditor {
 		if (this.float) { const f = this.float; this.add(`<p class="hint">Drag the piece, or its corners to make it bigger or smaller. It is put down when you go on.</p>`); this.row([['Put it here', () => this.drop(), 'primary'], ['Flip ↔', () => { f.img = O.flipH(f.img); f.cv = null; this.draw(); }], ['Turn 90°', () => { f.img = O.turn(f.img, 1); [f.w, f.h] = [f.h, f.w]; f.cv = null; this.draw(); }], ['Throw away', () => { this.float = null; this.setTool('select', true); }, 'danger']]); return; }
 		const s = this.add('<p class="hint"></p>').lastChild, show = this.selInfo = () => { const q = this.sel; s.textContent = q ? `Selected: ${q.w} × ${q.h} at ${q.x}, ${q.y}` : 'Drag a box on the picture. With no box, the whole picture counts.'; }; show();
 		this.row([['Copy', () => this.copy()], ['Cut', () => this.copy(true)], ['Paste', () => this.paste()], ['Pick up and move', () => { const q = this.sel; if (!q) return this.app.toast('Drag a box first.', true); const img = this.part(); this.clear(); this.setFloat(img, q.x, q.y); }], ['Delete', () => this.clear()], ['Fill with colour', () => this.clear(this.pen.colour)], ['Crop to the box', () => { if (this.sel) { this.doCrop(); this.setTool('select'); } }], ['Add another picture', () => this.pick()]], 'row-btns two');
-		this.colourBox('Fill colour', this.pen.colour, (v) => { this.pen.colour = v; });
+		this.colourBox('Fill colour', this.pen.colour, (v) => { this.pen.colour = v; }, true);
 	}
 	pick() { const f = el('input'); f.type = 'file'; f.accept = ACCEPT; f.onchange = () => f.files[0] && this.place(f.files[0]); f.click(); }
 
@@ -485,9 +461,9 @@ export class ImageEditor {
 		if (id === 'rgb565' && o.what === 'code' && ['tft', 'gfx', 'plain'].includes(o.lib)) this.check_('High byte first', o.swap, (v) => { o.swap = v; });
 		const bytes = F.byteSize(f, m.w, m.h) * this.frames.length, board = app.reg.boards.get(app.model.design.board), D = app.model.design.display;
 		const warn = [board?.flash && bytes > board.flash * 1024 * 0.5 ? `This picture alone takes ${size(bytes)} of the board's ${size(board.flash * 1024)} flash. Make it smaller or pick a smaller format.` : '', o.what === 'design' && (m.w > D.w || m.h > D.h) ? `The picture is bigger than the ${D.w} × ${D.h} screen. Use Size → Fit this screen.` : ''].filter(Boolean);
-		this.add(`<p class="ied-bytes"><b>${size(bytes)}</b> in flash${this.frames.length > 1 ? ` (${this.frames.length} frames)` : ''}</p>${warn.map((w) => `<div class="shape-warn">⚠ ${esc(w)}</div>`).join('')}`);
+		this.add(`<p class="ied-bytes"><b>${size(bytes)}</b> in flash${this.frames.length > 1 ? ` (${this.frames.length} frames)` : ''}</p>${warn.map((w) => `<div class="shape-warn">${icon('warn')} ${esc(w)}</div>`).join('')}`);
 		if (o.what === 'design') this.row([[this.id ? 'Update in the design' : 'Put on the screen', () => this.saveDesign(), 'primary']]);
-		else { const text = () => F.cHeader({ name: this.name, id, w: m.w, h: m.h, lib: o.lib, swap: !!o.swap && id === 'rgb565', frames: this.frames.map((x) => ({ ms: x.ms, data: F.toPixels(x.img, id, this.options()).data })) }), n = fileName(this.name); this.row([['Download .h', () => { download(text(), n + '.h', 'text/plain'); this.dirty = false; }, 'primary'], ['Copy code', async () => { try { await navigator.clipboard.writeText(text()); app.toast('C code copied'); } catch { app.toast('The browser did not allow copying. Use Download.', true); } }], ['Raw .bin', () => { const p = this.frames.map((x) => F.toPixels(x.img, id, this.options()).data); download(new Blob(p), `${n}-${m.w}x${m.h}-${id}.bin`); }]]); }
+		else { const text = () => F.cHeader({ name: this.name, id, w: m.w, h: m.h, lib: o.lib, swap: !!o.swap && id === 'rgb565', frames: this.frames.map((x) => ({ ms: x.ms, data: F.toPixels(x.img, id, this.options()).data })) }), n = fileName(this.name); this.row([['Download .h', () => { download(text(), n + '.h', 'text/plain'); this.dirty = false; }, 'primary'], ['Copy code', async () => { if (await copyText(text())) app.toast('C code copied'); else app.toast('The browser did not allow copying. Use Download.', true); }], ['Raw .bin', () => { const p = this.frames.map((x) => F.toPixels(x.img, id, this.options()).data); download(new Blob(p), `${n}-${m.w}x${m.h}-${id}.bin`); }]]); }
 		live();
 	}
 	done() { this.settle(); this.drop(); if (this.isIcon) return this.saveIcon(); if (this.tool !== 'save' || this.out.what !== 'design') { this.out.what = 'design'; this.setTool('save'); return; } this.saveDesign(); }
@@ -514,15 +490,15 @@ export class ImageEditor {
 		if (many && k !== 'gif') this.add('<p class="hint">Only the frame you see is saved. Pick GIF for the animation.</p>');
 		const job = { n: 0 }, make = async () => {
 			const op = { ...this.options(), bg: o.bg || '#ffffff' }, u = (x, t) => new Blob([x], { type: t });
-			if (k === 'png') return browserFile(m, 'image/png');
+			if (k === 'png') return pictureFile(m, 'png');
 			if (lossy) {
-				const src = k === 'jpg' ? O.background(m, op.bg) : m, type = k === 'jpg' ? 'image/jpeg' : 'image/webp'; let q = (o.q ?? 80) / 100, b = await browserFile(src, type, q);
-				if (o.max && b.size > o.max * 1024) { let lo = 0.01, hi = q; for (let i = 0; i < 7; i++) { q = (lo + hi) / 2; const c = await browserFile(src, type, q); if (c.size > o.max * 1024) hi = q; else { lo = q; b = c; } } if (b.size > o.max * 1024) b = await browserFile(src, type, 0.01); }
+				const src = k === 'jpg' ? O.background(m, op.bg) : m, type = k; let q = o.q ?? 80, b = await pictureFile(src, type, q);
+				if (o.max && b.size > o.max * 1024) { let lo = 1, hi = q; for (let i = 0; i < 7; i++) { q = (lo + hi) / 2; const c = await pictureFile(src, type, q); if (c.size > o.max * 1024) hi = q; else { lo = q; b = c; } } if (b.size > o.max * 1024) b = await pictureFile(src, type, 1); }
 				return b;
 			}
 			if (k === 'gif') return u(F.encodeGIF(this.frames, op), 'image/gif'); if (k === 'bmp') return u(F.encodeBMP(m, Number(o.bits || 24), op), 'image/bmp'); if (k === 'qoi') return u(F.encodeQOI(m)); if (k === 'tga') return u(F.encodeTGA(m));
 			if (k === 'xbm') return u(F.encodeXBM(m, this.name, op), 'text/plain');
-			if (k === 'ico') { const l = []; for (const n of [16, 32, 48, 256]) { const i = O.resizeTo(m, n, n, 'fit', m.w <= 64 ? 'pixel' : 'smooth'); l.push({ w: n, h: n, png: new Uint8Array(await (await browserFile(i, 'image/png')).arrayBuffer()) }); } return u(F.encodeICO(l), 'image/x-icon'); }
+			if (k === 'ico') { const l = []; for (const n of [16, 32, 48, 256]) { const i = O.resizeTo(m, n, n, 'fit', m.w <= 64 ? 'pixel' : 'smooth'); l.push({ w: n, h: n, png: new Uint8Array(await (await pictureFile(i, 'png')).arrayBuffer()) }); } return u(F.encodeICO(l), 'image/x-icon'); }
 			return u(F.encodePNM(m, k, op));
 		};
 		const run = async () => {

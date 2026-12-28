@@ -89,13 +89,13 @@ An icon takes the colour of its text, so a picture with several colours becomes 
 
 The new font becomes the **app font**: every widget uses it. A label or a marquee can also have its own font (setting **Own font**).
 
-Your browser draws the letters once at the sizes that zerolag-ui's themes use (12, 14, 16, 20, 28 and 40 px, 4 bits per pixel). The design keeps these pictures, and the export writes them into `ui_gen.c` as `zl_ui_font` tables, only the sizes your screen needs. So the board needs no font file and shows the same pixels as the preview.
+Studio draws the letters itself, once, at the sizes that zerolag-ui's themes use (12, 14, 16, 20, 28 and 40 px, 4 bits per pixel). The design keeps these pictures, and the export writes them into `ui_gen.c` as `zl_ui_font` tables, only the sizes your screen needs. So the board needs no font file and shows the same pixels as the preview.
 
 **Limits**
 
-- An own font holds Latin letters (ASCII, Western European), digits and common signs. Hindi, Urdu, Bangla and other scripts keep zerolag-ui's fonts, because their joining rules can't be read in the browser. For Poppins or another Google Font in those scripts use zerolag-ui's tool on your PC: [tools/google-font.py](https://github.com/Araham7/zerolag-ui/blob/main/docs/google-fonts.md).
+- An own font holds Latin letters (ASCII, Western European), digits and common signs. Hindi, Urdu, Bangla and other scripts keep zerolag-ui's fonts, because a font table on the board has no joining rules. For Poppins or another Google Font in those scripts use zerolag-ui's tool on your PC: [tools/google-font.py](https://github.com/Araham7/zerolag-ui/blob/main/docs/google-fonts.md).
 - **Rupee sign.** A few fonts, Orbitron for example, have no ₹. Studio then draws one in the height and weight of that font, so `₹250` always works. Other signs a font lacks come from zerolag-ui's own font.
-- Two browsers can smooth the letters a little differently. The pictures are made once and saved, so a design looks the same everywhere after that.
+- Every browser gives the same letters and icons, pixel for pixel, because Studio draws them and not the browser (`editor/js/core/raster.js`).
 - A font adds about 200 KB to the `.design.json` file.
 
 ## What goes over the internet

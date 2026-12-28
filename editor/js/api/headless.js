@@ -7,8 +7,7 @@ import { EventBus } from '../core/events.js';
 import { Model } from '../core/model.js';
 import { CommandBus } from '../core/commands.js';
 import { PluginRegistry, API_VERSION } from '../core/plugins.js';
-import { svgPictures, fontPictures } from '../core/raster.js';
-import { CHARS } from '../core/online.js';
+import { DRAW } from '../image/draw.js';
 import { ENGINES, engineDraw } from '../render/wasm.js';
 
 const PLUGINS = new URL('../../plugins/', import.meta.url);
@@ -67,7 +66,7 @@ export async function loadRenderer(base = new URL('../../wasm/', import.meta.url
 export async function createHeadlessStudio({ design, preview = true } = {}) {
 	const core = await createHeadless();
 	core.state = { screen: null };
-	core.draw = { icon: async (svg) => svgPictures(svg), font: async (buffer) => fontPictures(buffer, CHARS) };
+	core.draw = DRAW;
 	core.load = (d) => { core.model.set(d); core.cmds.clear(); core.state.screen = d.screens[0].id; };
 	if (preview) {
 		core.render = await loadRenderer();

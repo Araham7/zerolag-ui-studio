@@ -2,6 +2,8 @@
 /* Toolbar icons, drawn for Studio (24 x 24, stroke only). */
 
 const P = {
+	smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14.5a5 5 0 0 0 8 0M9 9.5v.5M15 9.5v.5"/>',
+	warn: '<path d="M12 4 2.8 20h18.4zM12 10v4.5M12 17.2v.3"/>',
 	image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 18 5.5-5 3.5 3 3-2.5 4.5 4"/>',
 	resize: '<path d="M4 10V4h6M20 14v6h-6M4 4l7 7M20 20l-7-7"/>',
 	crop: '<path d="M7 2v15h15M2 7h15v15"/>',

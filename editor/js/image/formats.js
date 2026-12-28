@@ -3,6 +3,7 @@
  * and written with no library. JPG, PNG and WebP go through the browser
  * (image/open.js); everything here also runs in Node. */
 
+import { toSRGB } from './icc.js';
 import { image, luma, hex, background, hasAlpha, turn, flipH, flipV } from './ops.js';
 
 const clamp8 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
@@ -282,8 +283,8 @@ export function encodeGIF(frames, opts = {}) {
 export function encodeICO(list) { const o = new Out(); let at = 6 + 16 * list.length; o.le(0, 2).le(1, 2).le(list.length, 2); for (const p of list) { o.b(p.w & 255, p.h & 255, 0, 0).le(1, 2).le(32, 2).le(p.png.length, 4).le(at, 4); at += p.png.length; } for (const p of list) o.raw(p.png); return o.out; }
 
 /* ---------------------------------------------------------- file readers
- * decode(bytes, name) -> { frames: [{ img, ms }], kind } or null when the
- * browser should open it (JPG, PNG, WebP, AVIF, ICO, SVG) */
+ * decode(bytes, name) -> { frames: [{ img, ms }], kind } or null for
+ * the kinds that open.js reads (JPG, PNG, WebP, AVIF, HEIC, ICO, SVG) */
 
 const u16 = (u, o) => u[o] | u[o + 1] << 8, u32 = (u, o) => (u[o] | u[o + 1] << 8 | u[o + 2] << 16 | u[o + 3] << 24) >>> 0, b16 = (u, o) => u[o] << 8 | u[o + 1], b32 = (u, o) => (u[o] << 24 | u[o + 1] << 16 | u[o + 2] << 8 | u[o + 3]) >>> 0;
 const str = (u, o, n) => String.fromCharCode(...u.subarray(o, o + n));
@@ -445,10 +446,10 @@ function readPSD(u) {
 	const o = image(w, h), g = mode === 1; for (let i = 0; i < N; i++) o.d.set([pl[0][i], g ? pl[0][i] : pl[1][i], g ? pl[0][i] : pl[2][i], g ? 255 : pl[3] ? pl[3][i] : 255], i * 4);
 	return o;
 }
-/* PNG without a browser (Node): all colour types, 1 to 16 bits */
+/* PNG: all colour types, 1 to 16 bits */
 export async function readPNG(u) {
-	let p = 8, w, h, bits, ct, il, pal = null, trns = null; const idat = [];
-	while (p < u.length) { const n = b32(u, p), t = str(u, p + 4, 4), d = u.subarray(p + 8, p + 8 + n); if (t === 'IHDR') { w = b32(d, 0); h = b32(d, 4); bits = d[8]; ct = d[9]; il = d[12]; } else if (t === 'PLTE') pal = d; else if (t === 'tRNS') trns = d; else if (t === 'IDAT') idat.push(d); else if (t === 'IEND') break; p += 12 + n; }
+	let p = 8, w, h, bits, ct, il, pal = null, trns = null, icc = null; const idat = [];
+	while (p < u.length) { const n = b32(u, p), t = str(u, p + 4, 4), d = u.subarray(p + 8, p + 8 + n); if (t === 'IHDR') { w = b32(d, 0); h = b32(d, 4); bits = d[8]; ct = d[9]; il = d[12]; } else if (t === 'PLTE') pal = d; else if (t === 'tRNS') trns = d; else if (t === 'iCCP') icc = d.subarray(d.indexOf(0) + 2); else if (t === 'IDAT') idat.push(d); else if (t === 'IEND') break; p += 12 + n; }
 	okSize(w, h);
 	const all = new Uint8Array(idat.reduce((a, x) => a + x.length, 0)); let k = 0; for (const x of idat) { all.set(x, k); k += x.length; }
 	const d = await inflate(all), ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ct], bpp = Math.max(1, (ch * bits) >> 3), o = image(w, h); let q = 0;
@@ -469,20 +470,36 @@ export async function readPNG(u) {
 			up = l;
 		}
 	}
+	if (icc) try { toSRGB(o, await inflate(icc)); } catch { /* a damaged profile */ }
 	return o;
 }
-/* JPG without a browser (Node), with the decoder of Mozilla's pdf.js; turned the right way up (EXIF) */
+/* the biggest picture of an icon file */
+export async function readICO(u) {
+	let best = null;
+	for (let i = 0; i < u16(u, 4); i++) { const e = 6 + i * 16, w = u[e] || 256, bits = u16(u, e + 6), s = w * 100 + bits; if (!best || s > best.s) best = { s, at: u32(u, e + 12), n: u32(u, e + 8) }; }
+	if (!best) throw new Error('the icon file is empty');
+	const d = u.subarray(best.at, best.at + best.n); if (d[0] === 0x89) return readPNG(d);
+	/* a BMP without its file header, twice as high: the picture, then a 1-bit mask */
+	const hs = u32(d, 0), bits = u16(d, 14), pal = bits <= 8 ? (u32(d, 32) || 1 << bits) * 4 : 0, f = new Uint8Array(14 + d.length), v = new DataView(f.buffer), H = u32(d, 8) >> 1;
+	f.set([0x42, 0x4d]); v.setUint32(2, f.length, true); v.setUint32(10, 14 + hs + pal, true); f.set(d, 14); v.setUint32(22, H, true);
+	const m = readBMP(f), row = Math.ceil((m.w * bits) / 32) * 4, mr = Math.ceil(m.w / 32) * 4, mo = hs + pal + row * m.h;
+	if (bits < 32 || !m.d.some((x, i) => i % 4 === 3 && x)) for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) m.d[(y * m.w + x) * 4 + 3] = (d[mo + (m.h - 1 - y) * mr + (x >> 3)] >> (7 - (x & 7))) & 1 ? 0 : 255;
+	return m;
+}
+/* JPG, with the decoder of Mozilla's pdf.js; turned the right way up (EXIF) */
 export async function readJPG(u) {
-	const { JpegImage } = await import(new URL('../../vendor/pdfjs-6.5.438/pdf.image_decoders.min.mjs', import.meta.url).href), j = new JpegImage();
+	const { JpegImage } = await import(new URL('../../vendor/jpeg-1.6.0/pdfjs-6.5.438-image-decoders.min.mjs', import.meta.url).href), j = new JpegImage();
 	j.parse(u); okSize(j.width, j.height);
 	const m = image(j.width, j.height, new Uint8ClampedArray(j.getData({ width: j.width, height: j.height, forceRGBA: true })));
-	let way = 1;
+	let way = 1; const icc = [];
 	for (let p = 2; p + 4 < u.length && u[p] === 0xff && u[p + 1] !== 0xda; p += 2 + b16(u, p + 2)) {
+		if (u[p + 1] === 0xe2 && str(u, p + 4, 11) === 'ICC_PROFILE') icc[u[p + 16]] = u.subarray(p + 18, p + 2 + b16(u, p + 2));
 		if (u[p + 1] !== 0xe1 || str(u, p + 4, 4) !== 'Exif') continue;
 		const o = p + 10, le = u[o] === 0x49, g16 = le ? u16 : b16, g32 = le ? u32 : b32, q = o + g32(u, o + 4);
 		for (let i = 0, n = g16(u, q); i < n; i++) if (g16(u, q + 2 + i * 12) === 0x112) way = g16(u, q + 10 + i * 12);
 	}
 	const f = { 2: (x) => flipH(x), 3: (x) => turn(x, 2), 4: (x) => flipV(x), 5: (x) => flipH(turn(x, 1)), 6: (x) => turn(x, 1), 7: (x) => flipH(turn(x, 3)), 8: (x) => turn(x, 3) }[way];
+	const pr = icc.filter(Boolean); if (pr.length) toSRGB(m, Uint8Array.from(pr.flatMap((x) => [...x])));
 	return f ? f(m) : m;
 }
 /* an array in C code (this file's own .h, XBM, or any other): the size comes

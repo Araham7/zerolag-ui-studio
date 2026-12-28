@@ -42,6 +42,7 @@ jobs:
         run: |
           node tests/core.test.mjs
           node tests/image.test.mjs
+          node tests/color.test.mjs
       - name: Install Emscripten (official emsdk, pinned version)
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"

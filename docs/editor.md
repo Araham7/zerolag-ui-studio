@@ -1,6 +1,6 @@
 # The editor
 
-Studio's editor runs in any modern browser on a phone, tablet, laptop or PC, with mouse, touch, pen and keyboard. It is plain HTML, CSS and JavaScript with no framework (pdf.js is loaded only when you open a PDF), so it also works offline once loaded and can later run inside a VS Code extension.
+Studio's editor runs in any modern browser on a phone, tablet, laptop or PC, with mouse, touch, pen and keyboard. It is plain HTML, CSS and JavaScript with no framework (a few [libraries](../editor/vendor/README.md) for PDF, HEIC and other files are loaded only when needed), so it also works offline once loaded and can later run inside a VS Code extension.
 
 Open it: **https://araham7.github.io/zerolag-ui-studio/** (after GitHub Pages is switched on, see the README).
 
@@ -92,7 +92,7 @@ Other things:
   - **Spacing:** distance between lines in that unit; next to it Studio shows what it is in pixels. Snap follows it and always lands on whole pixels.
   - **Pixel density (dpi):** shown for mm and inch. Each board has its panel's value (for example ESP32 + ILI9341 2.8" = 143 dpi, SSD1306 0.96" = 149 dpi, ZeroLag OS phone = 270 dpi); type your own, or leave it empty for the board value.
   - **Style:** lines, dots, crosses, or major + minor lines with "Major every N".
-  - **Colour and opacity:** colour picker and a 0 to 100 % slider; the canvas changes while you move them and one undo step is made when you let go. **Reset grid** puts the defaults back.
+  - **Colour and opacity:** the [colour wheel](#colours) and a 0 to 100 % slider; the canvas changes while you move them and one undo step is made when you let go. **Reset grid** puts the defaults back.
   - Zoomed far out, Studio shows every 2nd, 4th... line so the grid stays readable and fast on phones.
 
   | | Lines | Dots | Crosses | Major + minor (1 mm, every 5) |
@@ -112,8 +112,23 @@ Other things:
 - **Select several (touch):** the button next to Snap in the bar above the screen; while it is on, each tap on a widget (on the canvas or in layers) adds or removes it.
 - **Examples:** `editor/?example=round-watch` opens the round watch example from `editor/examples/`.
 - **Editor theme:** light, dark or the same as the device (⋯ menu).
+- **Same in every browser:** dropdowns, sliders, boxes, messages, scrollbars and letters are Studio's own, and it reads and draws pictures itself, so Chrome, Edge, Firefox and Safari show and make the same. Three things stay the browser's: its window for choosing a file, its questions for permission, and writing straight into a folder, which only Chrome and Edge on a computer allow (**Export to folder** gives a ZIP elsewhere).
 - **Autosave:** the design is saved in the browser while you work and comes back when you open Studio again. Open `editor/?fresh` to start with the example design instead.
 - **About:** shows each plugin with its license and credit.
+
+## Colours
+
+Every colour in Studio opens the same colour wheel.
+
+<img src="screens/colour-wheel.png" width="620" alt="The colour wheel changing a widget's colour"> <img src="screens/colour-names.png" width="230" alt="Searching the HTML colour names">
+
+- **Ring:** turn it for the colour. **Square:** to the right stronger, up lighter. With the keyboard: arrows, Shift for bigger steps.
+- **See-through** (pen and fill in the image editor) sets the opacity.
+- **Before / New / On the display:** the third one is the colour your board can really show (RGB565 has 65,536 colours, an OLED two).
+- **Code box:** type or paste any HTML / CSS colour: `#f80`, `#ff8800`, `#ff8800cc`, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, a name like `tomato`, or C code like `0xFC40` (RGB565) and `0xFF8800`. The buttons below show the colour in another notation, **Copy** takes it.
+- **All 148 HTML colour names** opens the list; the first letters in the code box search it. The colours you used last stay in the row above.
+
+The widget changes while you turn; **Done** makes one undo step, **Cancel** puts the old colour back.
 
 ## How the code is split
 

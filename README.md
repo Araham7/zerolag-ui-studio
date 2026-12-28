@@ -46,7 +46,8 @@ Put widgets on a screen, set their properties, switch boards and themes, and see
 12. **Export code** for plain C, Arduino (ESP32, RP2040), Arduino Uno / Nano / Mega (zerolag-ui lite), ESP-IDF, STM32 (CMake) or Linux framebuffer: `ui_gen.c` / `ui_gen.h` with your screens, a `ui_user.c` for your own code that is never written over, a variable for every value widget and a hook for every event, and the flash / RAM the design needs. Download a `.zip`, an update with only `ui_gen`, or write into a folder. Every target is built in CI with the real compiler, and the exported code draws exactly the preview's pixels. Details: [docs/export.md](docs/export.md).
 13. **Let an AI design it:** an MCP server (`tools/mcp/server.mjs`) gives Claude or any MCP client Studio's commands: list boards and widgets, add and change widgets, add React icons, Google Fonts and pictures, look at the real pixels (`renderPreview`), export the code. With the **AI live link** the AI works in your open tab and you can undo every change. No API key is stored anywhere. Details: [docs/mcp.md](docs/mcp.md), [docs/api.md](docs/api.md). Example made this way: https://araham7.github.io/zerolag-ui-studio/editor/?example=ai-fan
 14. **Icons, languages, fonts:** pick from zerolag-ui's 194 icons, or write `:save: Save` in any text. Write Hindi, Urdu, Bangla or 20+ other languages in any text and the export adds the fonts. The **Icons** panel also takes [React Icons](https://react-icons.github.io/react-icons/) by name (`LuHouse`, or paste the import line) and your own SVG; the **Fonts** panel shows all Google Fonts in their own letters and takes font files. Details: [docs/fonts-and-icons.md](docs/fonts-and-icons.md). Example: https://araham7.github.io/zerolag-ui-studio/editor/?example=pump-hindi
-15. **Pictures:** open a JPG, PNG, WebP, GIF, SVG, PDF page, BMP, TIFF, PSD and more (file, drag and drop, or paste) in the **image editor**: resize, crop, flip, turn to any angle with a gauge, enhance, edge detection, negative, remove background, 30 effects, drawing, copy and paste. Put it on the screen as RGB565, RGB332, a palette of 2 to 256 colours, gray or 1 bit (also on an Uno's OLED), play a GIF, or save it as one of 12 file types or as C code for TFT_eSPI, Adafruit GFX, U8g2, LVGL and zerolag-ui. The **Icon Maker** draws your own icons pixel by pixel, at 8 to 48 pixels or any size of your own up to 256 x 256. Details: [docs/images.md](docs/images.md).
+15. **Pictures:** open a JPG, PNG, WebP, HEIC, AVIF, GIF, SVG, PDF page, BMP, TIFF, PSD and more (file, drag and drop, or paste) in the **image editor**: resize, crop, flip, turn to any angle with a gauge, enhance, edge detection, negative, remove background, 30 effects, drawing, copy and paste. Put it on the screen as RGB565, RGB332, a palette of 2 to 256 colours, gray or 1 bit (also on an Uno's OLED), play a GIF, or save it as one of 12 file types or as C code for TFT_eSPI, Adafruit GFX, U8g2, LVGL and zerolag-ui. The **Icon Maker** draws your own icons pixel by pixel, at 8 to 48 pixels or any size of your own up to 256 x 256. Details: [docs/images.md](docs/images.md).
+16. **Colours, the same in every browser:** one colour wheel everywhere, with every HTML / CSS colour code, all 148 names, RGB565 for C code and the colour your board really shows ([docs/editor.md](docs/editor.md#colours)). Dropdowns, sliders, fonts, pictures and saved files are Studio's own, so Chrome, Firefox and Safari give the same result, checked byte by byte in all three engines.
 
 Full guide with all keys and touch gestures: [docs/editor.md](docs/editor.md).
 
@@ -90,7 +91,7 @@ It is Studio's own web app first (GitHub Pages, every device). The core and edit
 
 ```
 index.html        sends the browser to editor/
-editor/           the web app: index.html, css/, js/ (no framework; pdf.js for PDF files only)
+editor/           the web app: index.html, css/, js/ (no framework)
   js/core/        design model, command bus, event bus, plugin loader, icons + languages + fonts (text.js)
   js/render/      renderer interface, WebAssembly renderer (wasm.js, scene.js), JS fallback
   js/ui/          canvas, widget list, layers, properties, export dialog + AI live link
@@ -100,7 +101,7 @@ editor/           the web app: index.html, css/, js/ (no framework; pdf.js for P
   plugins/        built-in plugins: zerolag-ui, zerolag-ui-lite, boards, grid-styles, display-shapes, exporters
   examples/       example designs (editor/?example=round-watch, ?example=ai-fan)
   wasm/           the engine (built by engine/build.sh): zerolag-ui.wasm, -world (+ 20 scripts), -cjk (+ Chinese, Japanese, Korean)
-  vendor/         pdf.js (Mozilla, Apache-2.0), loaded only to open a PDF
+  vendor/         libraries for PDF, SVG, HEIC, WebP... and fonts, each with its license
 engine/           the C bridge between a design and zerolag-ui, build script, native checker
 third_party/      zerolag-ui as a git submodule, pinned to one commit
 tests/            core tests, WebAssembly vs zerolag-ui simulator, exported code vs preview
@@ -125,7 +126,7 @@ python3 -m http.server 8000
 
 Clone with the submodule: `git clone --recursive https://github.com/Araham7/zerolag-ui-studio.git` (or `git submodule update --init` after a plain clone).
 
-Tests: `node tests/core.test.mjs`, `node tests/image.test.mjs`, `node tests/api.test.mjs`, and `node tests/export.test.mjs` (also needs a C compiler) (Node 18 or newer, no packages). The WebAssembly engine is already built in `editor/wasm/`; to build and check it yourself (Emscripten + a C compiler), see [docs/wasm-preview.md](docs/wasm-preview.md#build-it-yourself).
+Tests: `node tests/core.test.mjs`, `node tests/color.test.mjs`, `node tests/image.test.mjs`, `node tests/api.test.mjs`, and `node tests/export.test.mjs` (also needs a C compiler) (Node 18 or newer, no packages). The WebAssembly engine is already built in `editor/wasm/`; to build and check it yourself (Emscripten + a C compiler), see [docs/wasm-preview.md](docs/wasm-preview.md#build-it-yourself).
 
 ## Hosting
 
@@ -151,7 +152,7 @@ zerolag-ui Studio is © 2026 Araham Abeddin and licensed under the **Apache Lice
 - Free to use, change and ship, also in commercial products.
 - Anyone who passes Studio on, changed or not, must keep the [NOTICE](NOTICE) file and the credit to **Araham Abeddin**, and must mark changed files.
 - **Code that Studio generates from your own design is yours**, with no license condition and no credit needed. The [zerolag-ui](https://github.com/Araham7/zerolag-ui) library that it calls is under the Apache License 2.0 too: keep its LICENSE and NOTICE with your product.
-- PDF files are read by [pdf.js](https://mozilla.github.io/pdf.js/) (© Mozilla Foundation and contributors, Apache License 2.0), kept with its licenses in `editor/vendor/`. It is not in your exports.
+- Files and letters inside Studio are handled by open source libraries and fonts (resvg, PDFium, libwebp, libavif, MozJPEG, pdf.js, libheif, HarfBuzz, Inter, Noto and others), kept with their licenses in [`editor/vendor/`](editor/vendor/README.md). They are not in your exports.
 - Plugins for other libraries keep their own license; Studio lists each one on its About page and in `THIRD_PARTY_NOTICES` in exports.
 
 ## Related

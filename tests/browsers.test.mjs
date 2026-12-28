@@ -1,0 +1,108 @@
+/* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
+/* Studio in Chromium, Firefox and WebKit (the engine of Safari): the same
+ * pictures bit by bit, the same controls in the same places, and the work a
+ * person does by hand. Needs Playwright and its browsers:
+ *   npm i --no-save playwright && npx playwright install --with-deps
+ *   node tests/browsers.test.mjs [folder for screenshots] [engine ...] */
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { extname, join } from 'node:path';
+
+const pw = await import(process.env.PLAYWRIGHT || 'playwright'), engines = pw.chromium ? pw : pw.default;
+const root = process.env.ROOT || new URL('..', import.meta.url).pathname, shots = process.argv[2] || 'shots', want = process.argv.length > 3 ? process.argv.slice(3) : ['chromium', 'firefox', 'webkit'];
+mkdirSync(shots, { recursive: true });
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
+const srv = createServer((q, r) => { let f = join(root, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; if (!existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream' }); r.end(readFileSync(f)); });
+await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
+const URL_ = `http://127.0.0.1:${srv.address().port}/editor/`, FILES = join(new URL('.', import.meta.url).pathname, 'files');
+
+/* every picture route of Studio -> a short number of its bytes */
+const pixels = (page) => page.evaluate(async () => {
+	const js = '/editor/js/', [O, C, I, F, S, R, D, X] = await Promise.all(['image/open.js', 'image/codecs.js', 'image/ops.js', 'image/formats.js', 'image/brush.js', 'core/raster.js', 'image/draw.js', 'core/color.js'].map((p) => import(js + p)));
+	const sum = (u) => { let a = 0x811c9dc5; for (const v of u) a = Math.imul(a ^ v, 16777619) >>> 0; return `${u.length}:${a.toString(16)}`; }, of = (m) => `${m.w}x${m.h} ${sum(m.d)}`, out = {};
+	const run = async (n, f) => { try { out[n] = await f(); } catch (e) { out[n] = 'ERROR ' + e.message; } }, file = async (n) => new Uint8Array(await (await fetch('/tests/files/' + n)).arrayBuffer());
+	for (const n of ['photo.heic', 'photo.avif', 'photo.webp', 'moving.webp', 'icon.ico']) await run('open ' + n, async () => (await O.openBytes(await file(n), n)).frames.map((f) => of(f.img) + ' ' + f.ms).join());
+	await run('PDF page', async () => { const d = await O.openPdf(await file('pages.pdf')), m = await d.page(1, 700); d.close(); return of(m); });
+	const svg = '<svg viewBox="0 0 60 40"><defs><linearGradient id="g"><stop stop-color="tomato"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><rect width="60" height="40" rx="9" fill="url(#g)"/><circle cx="20" cy="20" r="9.3" fill="none" stroke="#fff" stroke-width="2.5"/><text x="32" y="24" font-size="11">Ab</text></svg>';
+	await run('SVG', async () => of(await O.drawSvg(svg, 240, 160)));
+	await run('text', async () => of(await C.drawText('Hello नमस्ते اردو\nবাংলা தமிழ் Привет', { size: 34, colour: '#ff8800', bold: true })));
+	const photo = (await O.openBytes(await file('photo.webp'), 'a.webp')).frames[0].img;
+	for (const k of ['jpg', 'webp', 'png']) await run('save ' + k, async () => sum(new Uint8Array(await (await O.pictureFile(photo, k, 75)).arrayBuffer())));
+	await run('save gif', () => sum(F.encodeGIF([{ img: photo, ms: 100 }], { dither: 'floyd' })));
+	await run('icon', async () => sum(Object.values(await D.DRAW.icon('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 3l9 8v10H3zM9 21v-7h6v7"/></svg>')).flatMap((v) => typeof v === 'string' ? [...new TextEncoder().encode(v)] : [...v])));
+	await run('pen', () => { const s = new S.Stroke(I.image(64, 64), { size: 5, smooth: true }, X.parseColor('#ff880080')); s.line([5, 9], [55, 41]); s.shape('oval', [10, 20], [50, 60]); return of(s.out); });
+	for (const e of I.EFFECTS) await run('effect ' + e.id, () => of(I.effect(photo, e.id, {})));
+	await run('resize, turn', () => of(I.rotate(I.resizeTo(photo, 200, 200, 'fit', 'sharp', null), 17, { grow: true, bg: null, smooth: true })));
+	await run('colours', () => { let t = ''; for (const c of X.COLOR_NAMES.keys()) t += Object.values(X.colorCodes(X.parseColor(c))).join(); return sum(new TextEncoder().encode(t)); });
+	for (const f of F.PIXELS) await run('pixels ' + f.id, () => sum(F.toPixels(photo, f.id, { dither: 'floyd' }).data));
+	return out;
+});
+
+/* where the controls are */
+const places = (page) => page.evaluate(() => [...document.querySelectorAll('button, input:not(.held), .dd, .cc, h2, h3')].filter((e) => e.checkVisibility?.() ?? e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return [(e.id || e.className || e.tagName) + ' ' + (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }));
+
+async function work(name, page, shot, phone) {
+	const st = (f, a) => page.evaluate(f, a), tap = (s) => page.locator(s).first().click(), wait = (ms) => page.waitForTimeout(ms);
+	const rows = {}; rows.start = await places(page); await shot('1-start');
+	if (!phone) {
+		/* dropdown by keyboard: theme */
+		await page.locator('button#none, .dd[aria-label="Theme"]').first().focus(); await page.keyboard.press('Enter'); await wait(80); await shot('2-dropdown');
+		await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await wait(150);
+		assert.notEqual(await st(() => String(zlStudio.model.design.theme)), 'dark', 'the dropdown changes the theme'); await st(() => zlStudio.cmds.undo());
+	}
+	/* a widget's colour with the wheel: live, and one undo step */
+	await st(async () => { const a = zlStudio, { addWidgets } = await import('/editor/js/core/commands.js'); a.run(addWidgets(a.screen().id, [{ id: 'lamp', type: 'led', x: 100, y: 40, w: 60, h: 60, props: { color: '#ff6347', brightness: 255 }, hidden: false, disabled: false }])); a.select(['lamp']); }); await wait(200);
+	if (phone) { await st(() => [...document.querySelectorAll('.tabbar button')].find((b) => /propert|edit/i.test(b.textContent))?.click()); await wait(300); }
+	const color = () => st(() => zlStudio.model.design.screens.flatMap((s) => s.widgets).find((w) => w.id === 'lamp').props.color);
+	await page.locator('.cc:visible').first().scrollIntoViewIfNeeded(); await tap('.cc:visible'); await wait(200);
+	const b = await page.locator('.cw-wheel').boundingBox(), at = (x, y) => [b.x + b.width * x, b.y + b.height * y];
+	await page.mouse.move(...at(0.94, 0.5)); await page.mouse.down(); await page.mouse.move(...at(0.5, 0.94), { steps: 6 }); await page.mouse.up(); await wait(120);
+	assert.match(await color(), /^#[0-9a-f]{6}$/); assert.notEqual(await color(), '#ff6347', 'turning the ring colours the widget at once'); rows.wheel = await places(page); await shot('3-wheel');
+	const box = page.locator('.cw-code input'); await box.fill('hsl(32 100% 50%)'); assert.equal(await color(), '#ff8800'); await page.locator('.cw-kinds button', { hasText: 'RGB565' }).click(); assert.equal(await box.inputValue(), '0xFC40');
+	await box.fill('gold'); assert.equal(await color(), '#ffd700'); await page.keyboard.press('Enter'); await wait(100); assert.equal(await page.locator('.cw').count(), 0);
+	await st(() => zlStudio.cmds.undo()); assert.equal(await color(), '#ff6347', 'one undo step for the whole choice');
+	/* Icon Maker: draw in colour, close asks in Studio's own box */
+	await st(() => zlStudio.images.drawIcon()); await wait(500);
+	const ink = () => st(() => { const m = zlStudio.images.editor.frame; let n = 0; for (let i = 3; i < m.d.length; i += 4) n += m.d[i] > 0; return n; });
+	const c = await page.locator('.ied canvas').first().boundingBox(), cx = c.x + c.width / 2, cy = c.y + c.height / 2;
+	await page.mouse.move(cx - 60, cy - 30); await page.mouse.down(); await page.mouse.move(cx + 60, cy + 30, { steps: 5 }); await page.mouse.up(); await wait(150);
+	const drawn = await ink(); assert.ok(drawn > 5, `the pen draws (${drawn} pixels)`); rows.icons = await places(page); await shot('4-icon-maker');
+	await st(() => { zlStudio.images.editor.close(); }); await wait(200); assert.ok(await page.locator('dialog[open]').isVisible()); await shot('5-close'); await page.locator('dialog[open] button', { hasText: 'Close without saving' }).click(); await wait(200); assert.equal(await st(() => !!zlStudio.images.editor.root), false);
+	/* a HEIC photo of a phone */
+	const u8 = readFileSync(join(FILES, 'photo.heic')).toString('base64');
+	await st((d) => { zlStudio.images.openFile(new File([Uint8Array.from(atob(d), (x) => x.charCodeAt(0))], 'photo.heic')); }, u8); await page.waitForFunction(() => zlStudio.images.editor.root && zlStudio.images.editor.frame?.w > 100, null, { timeout: 60000 }); await wait(400); await shot('6-heic');
+	await st(() => zlStudio.images.editor.setTool('save')); await wait(900); rows.save = await places(page); await shot('7-save'); await st(() => zlStudio.images.editor.close(true));
+	/* paste box: SVG code */
+	await st(() => { zlStudio.images.paste(); }); await wait(200); await shot('8-paste');
+	await st(() => { const d = new DataTransfer(); d.setData('text/plain', '<svg viewBox="0 0 24 24"><path fill="#f59e0b" d="M12 2 2 22h20z"/></svg>'); const e = new Event('paste', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'clipboardData', { value: d }); document.querySelector('.paste-box').dispatchEvent(e); });
+	await page.waitForFunction(() => zlStudio.images.editor.root, null, { timeout: 20000 }); await st(() => zlStudio.images.editor.close(true));
+	return rows;
+}
+
+const all = {};
+for (const name of want) {
+	const b = await engines[name].launch(), errors = []; all[name] = {};
+	for (const [kind, o] of [['laptop', { viewport: { width: 1366, height: 800 } }], ['phone', { viewport: { width: 390, height: 780 }, hasTouch: true, deviceScaleFactor: 2 }]]) {
+		const page = await (await b.newContext(o)).newPage(); page.setDefaultTimeout(15000);
+		page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+		await page.goto(URL_); await page.waitForFunction(() => window.zlStudio?.model?.design && window.zlStudio.images, null, { timeout: 60000 }); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(1500);
+		if (kind === 'laptop') all[name].pixels = await pixels(page);
+		try { all[name][kind] = await work(name, page, (n) => page.screenshot({ path: join(shots, `${name}-${kind}-${n}.png`) }), kind === 'phone'); } catch (e) { await page.screenshot({ path: join(shots, `${name}-${kind}-failed.png`) }); throw new Error(`${name}, ${kind}: ${e.message}\n${errors.join('\n')}`); }
+		await page.context().close();
+	}
+	const failed = Object.entries(all[name].pixels).filter(([, v]) => /^ERROR/.test(v)); assert.deepEqual(failed, [], name);
+	assert.deepEqual(errors, [], name + ': errors in the console'); await b.close();
+	console.log(`ok ${name}: ${Object.keys(all[name].pixels).length} picture routes, laptop and phone`);
+}
+srv.close();
+const [first, ...rest] = want; let bad = 0;
+for (const n of rest) {
+	for (const [k, v] of Object.entries(all[first].pixels)) if (all[n].pixels[k] !== v) { bad++; console.log(`DIFFERENT pixels, ${k}: ${first} ${v} / ${n} ${all[n].pixels[k]}`); }
+	for (const kind of ['laptop', 'phone']) for (const [k, l] of Object.entries(all[first][kind])) {
+		const m = all[n][kind][k]; if (l.length !== m.length) { bad++; console.log(`DIFFERENT controls, ${kind} ${k}: ${l.length} / ${m.length} (${n})`); continue; }
+		let far = [0, '']; l.forEach((x, i) => { const d = Math.max(...[1, 2, 3, 4].map((j) => Math.abs(x[j] - m[i][j]))); if (d > far[0]) far = [d, `${x.join(' ')} / ${m[i].join(' ')}`]; }); if (far[0] > 3) { bad++; console.log(`DIFFERENT place, ${kind} ${k}, ${n}: ${far[0]} px, ${far[1]}`); }
+	}
+}
+if (bad) process.exit(1);
+if (rest.length) console.log(`ok ${want.join(', ')}: the same pixels, the same controls in the same places (within 3 pixels)`);

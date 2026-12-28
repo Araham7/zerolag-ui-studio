@@ -104,7 +104,6 @@ assert.equal(design().assets.icons.length, 1);
 await bad('addIcon', { icon: 'LuNoSuch' }, /No icon "LuNoSuch" was found\. Similar: lucide:house/);
 await bad('addIcon', { icon: 'house' }, /not a React Icons name.*findIcons/);
 await bad('addIcon', {}, /Give icon/);
-await bad('addIcon', { svg: '<svg viewBox="0 0 9 9"><text>a</text></svg>' }, /<text>.*only a browser.*liveLink/);
 await bad('addIcon', { svg: 'hello' }, /not SVG code/);
 const box = await call('addIcon', { name: 'My box', svg: '<svg viewBox="0 0 16 16"><rect x="4" y="0" width="8" height="16"/></svg>' });
 assert.equal(box.icon, 'my_box');
@@ -221,12 +220,17 @@ const back = await T('convertImage', { id: 'dot', to: 'png' }); assert.equal((aw
 assert.match((await call('convertImage', { code: P2, name: 'dot', to: 'c', library: 'u8g2' })).text, /drawXBMP\(0, 0, 4, 2, dot\)/);
 for (const to of ['gif', 'bmp', 'qoi', 'tga', 'ppm', 'pgm', 'pbm', 'xbm']) assert.ok((await call('convertImage', { id: 'dot', to, name: 'a' })).bytes > 20, to);
 await bad('convertImage', { id: 'dot', to: 'c', library: 'u8g2', format: 'rgb565' }, /U8g2 does not take.*mono_lsb/);
-await bad('addImage', {}, /Give data.*or code/); await bad('addImage', { data: 'aGVsbG8gd29ybGQ=' }, /liveLink/);
+await bad('addImage', {}, /Give data.*or code/); await bad('addImage', { data: 'aGVsbG8gd29ybGQ=' }, /not read/);
 await bad('addImage', { code: P2, steps: [{ do: 'rotate' }] }, /steps\[0\] \(rotate\) needs "angle"/); await bad('addImage', { code: P2, steps: [{ do: 'effect', effect: 'x' }] }, /no effect "x"\. Effects: enhance/);
 await bad('editImage', { id: 'zz' }, /No picture "zz".*Pictures: dot, again/);
 assert.ok((await T('listImageTools', {})).effects.length >= 30);
 assert.equal((await T('drawIcon', { name: 'arrow up', rows: ['...##...', '..####..', '.######.', '########', '...##...', '...##...', '...##...', '........'] })).icon, design().assets.icons.at(-1).id);
 await bad('drawIcon', { name: 'x', rows: ['####', '###', '####', '####'] }, /rows\[1\] has 3 pixels/);
+/* any colour code, everywhere; colours in a drawing */
+assert.deepEqual([(await T('convertColor', { colour: 'hsl(32 100% 50%)' })).rgb565, (await call('convertColor', { colour: 'tomato' })).hex, Object.keys((await call('convertColor', {})).names).length], ['0xFC40', '#ff6347', 148]); await bad('convertColor', { colour: 'nope' }, /not a colour.*tomato/);
+await call('addWidget', { type: 'led', id: 'lamp', x: 0, y: 0, props: { color: 'tomato' } }); const lamp = () => design().screens.flatMap((s) => s.widgets).find((w) => w.id === 'lamp').props.color; assert.equal(lamp(), '#ff6347'); await call('setProps', { id: 'lamp', props: { color: 'rgb(255 136 0)' } }); assert.equal(lamp(), '#ff8800'); await bad('setProps', { id: 'lamp', props: { color: '#f808' } }, /see-through/); await bad('setProps', { id: 'lamp', props: { color: 'x' } }, /not a colour/); await call('undo'); await call('undo');
+const apple = await call('drawIcon', { name: 'apple', rows: ['..g...', '.rrrr.', 'rrwrrr', 'rrrrrr', '.rrrr.'], colours: { r: 'tomato', g: 'hsl(140 60% 45%)', w: '#fff' } }); assert.deepEqual([apple.format, apple.w, apple.h], ['i2', 6, 5]); await bad('drawIcon', { name: 'b', rows: ['rrrr', 'rrrx', 'rrrr', 'rrrr'], colours: { r: 'red' } }, /rows\[1\] has "x"/); await call('removeImage', { id: apple.picture });
+assert.equal((await call('editImage', { id: 'dot', steps: [{ do: 'effect', effect: 'fillbg', values: { colour: 'oklch(0.7 0.15 60)' } }] })).id, 'dot'); await call('undo'); await bad('editImage', { id: 'dot', steps: [{ do: 'rotate', angle: 10, background: 'blurple' }] }, /not a colour/);
 await T('removeImage', { id: 'again' }); assert.equal(design().assets.images.length, 1);
 assert.match((await call('exportCode', { files: ['ui_gen.c'] })).files['ui_gen.c'], /ui_img_dot/);
 

@@ -79,7 +79,7 @@ int zs_play_pop(int *what, int *value)
 	return e->widget;
 }
 
-/* 0 show, 1 hide, 2 show or hide, 3 set the value, 4 add to it, 5 text (txt) */
+/* 0 show, 1 hide, 2 show or hide, 3 set the value, 4 add to it, 5 text (txt), 6 enable, 7 disable */
 int zs_play_do(int i, int op, int v, const char *txt)
 {
 	zl_ui_obj *o = zs_full_obj(i);
@@ -88,6 +88,7 @@ int zs_play_do(int i, int op, int v, const char *txt)
 	if (op == 0) zl_ui_set_hidden(o, false);
 	else if (op == 1) zl_ui_set_hidden(o, true);
 	else if (op == 2) zl_ui_set_hidden(o, !(o->flags & ZL_UI_HIDDEN));
+	else if (op == 6 || op == 7) zl_ui_set_flag(o, ZL_UI_DISABLED, op == 7);
 	else if (op == 5) {
 		if (!strcmp(t, "label")) zl_ui_label_set_text(o, txt);
 		else if (!strcmp(t, "button")) zl_ui_label_set_text(zl_ui_child(o, 0), txt);

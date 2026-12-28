@@ -143,6 +143,25 @@ for (const ex of examples(studio.reg)) {
 	const A = p.pixels(), B = new Uint32Array(new Uint8Array(readFileSync(join(r.d, 'end.raw'))).buffer);
 	for (let i = 0; i < B.length; i++) if (B[i] !== (A[4 * i] << 16 | A[4 * i + 1] << 8 | A[4 * i + 2])) assert.fail('play and board differ at pixel ' + i);
 	console.log('ok events without code: splash, swipe, back, add, set, toggle; the board and the Play mode end with the same pixels');
+	/* variables and languages */
+	const dat = mk('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'light', [
+		{ ...W('plus', 'button', 10, 10, 110, 40, { text: 'Faster' }), actions: [{ when: 'click', do: 'addvar', to: 'speed', value: 15 }] }, { ...W('hin', 'button', 130, 10, 100, 40, { text: 'हिन्दी' }), actions: [{ when: 'click', do: 'language', to: 'Hindi' }] },
+		W('txt', 'label', 10, 60, 220, 28, { text: 'Speed {speed} of {who}' }), { ...W('sl', 'slider', 10, 100, 220, 24), bind: { value: 'speed' } }, { ...W('ar', 'arc', 10, 140, 100, 100), bind: { value: 'speed' } },
+		{ ...W('warn', 'alert', 10, 250, 220, 44, { text: 'Too fast' }), bind: { show: { var: 'speed', op: '>', value: 80 } } }, { ...W('sw', 'switch', 130, 150, 52, 28), bind: { enable: { var: 'speed', op: '<', value: 50 } } }, W('tabs', 'segmented', 120, 200, 110, 30, { items: 'Day\nWeek' })], [W('t2', 'label', 0, 0, 90, 20, { text: 'Day' })]);
+	dat.variables = [{ id: 'speed', type: 'number', value: 40 }, { id: 'who', type: 'text', value: 'Fan' }];
+	dat.languages = { list: ['English', 'Hindi'], show: 0, texts: { 'Speed {speed} of {who}': [null, 'गति {speed}, {who}'], Faster: [null, 'और तेज़'], 'Too fast': [null, 'बहुत तेज़'], 'Day\nWeek': [null, 'दिन\nहफ़्ता'] } };
+	const df = generate(dat, studio.reg).files; df['ui_user.c'] = readFileSync(join(root, 'tests/export/events_data.c'), 'utf8');
+	r = buildExport('events-data', df, 'full', false);
+	const dl = execFileSync(join(r.d, 'harness_ev'), [join(r.d, 'end.raw')]).toString().trim(); assert.equal(dl, 'events ok', 'data: ' + dl);
+	{
+		const p = new Player(await render.fresh(1), dat, studio.reg.toolkits.get('zerolag-ui')); let t = 0;
+		const tick = (ms) => { for (let i = 0; i < ms; i += 10) p.tick(t += 10); }, tap = (x, y) => { p.pointer(x, y, true); tick(60); p.pointer(x, y, false); tick(40); };
+		p.start(); tick(500); tap(60, 30); tap(60, 30); tap(60, 30); assert.equal(p.design.variables[0].value, 85); tap(180, 30); tick(500); assert.equal(p.design.languages.show, 1); tap(100, 112); tick(1500);
+		const A = p.pixels(), B = new Uint32Array(new Uint8Array(readFileSync(join(r.d, 'end.raw'))).buffer); let n = 0;
+		for (let i = 0; i < B.length; i++) n += B[i] !== (A[4 * i] << 16 | A[4 * i + 1] << 8 | A[4 * i + 2]);
+		assert.equal(n, 0, 'data: play and board differ at ' + n + ' pixels');
+	}
+	console.log('ok variables and languages: text, slider, arc, alert and switch follow one variable; Hindi while running; the same pixels in Play');
 	/* names the generated code needs itself are refused with a clear message */
 	full.screens[0].widgets[0].id = 'go';
 	assert.throws(() => generate(full, studio.reg), /Widget id "go" gives the C name ui_go/);

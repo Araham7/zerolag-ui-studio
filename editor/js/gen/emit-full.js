@@ -6,12 +6,14 @@
  * output natively and checks it against the WebAssembly preview, pixel for
  * pixel, for every widget. */
 
+import { languages, translations, varsIn, numberVars, textKey, findVar, printVar, OPS } from '../core/data.js';
+import { toCName } from '../core/model.js';
 import { lookCode } from '../core/look.js';
-import { WHEN, actionCode } from '../core/actions.js';
-import { cInt, cFixed, cColor, lines } from './ir.js';
+import { WHEN, TEXT, setKind, actionCode } from '../core/actions.js';
+import { valText, cInt, cFixed, cColor, lines } from './ir.js';
 import { PART_C } from '../../plugins/zerolag-ui/parts.js';
 import { THEME_COLOURS } from '../core/theme.js';
-import { CP_ICON, OWN_ICON0, FONT_SIZES, ownSets, unpackGlyphs } from '../core/text.js';
+import { expandIcons, CP_ICON, OWN_ICON0, FONT_SIZES, ownSets, unpackGlyphs } from '../core/text.js';
 import { imageData, imageBytes } from '../image/store.js';
 import { pixelFormat, cBytes, cWords } from '../image/formats.js';
 import { cstr as rawstr, ccom, hex6, genHeader } from './c.js';
@@ -28,7 +30,9 @@ const bool = (v) => (v ? 'true' : 'false');
 
 /* A C string; icon characters are written by name: ZL_UI_ICON_SAVE " Save" */
 let OWN = [];   /* the design's own icon ids while a design is written */
-function cstr(s) {
+let TR = new Set();   /* texts of the design that have translations */
+const cstr = (s) => (TR.has(String(s ?? '')) ? `zl_ui_tr(${rawc(s)})` : rawc(s));
+function rawc(s) {
 	const t = String(s ?? ''), out = [];
 	let run = '';
 	for (const ch of t) {
@@ -509,6 +513,11 @@ function widget(w, use, ir) {
 
 /* everything the generated files need from the IR */
 export function emitFull(ir) {
+	const D = ir.design, langs = languages(D), VARS = D.variables || [];
+	const conv = (t, ids) => valText(expandIcons(numberVars(t, ids), D));       /* {speed} -> {0}, :icon: -> its character */
+	const table = new Map();
+	for (const [k, v] of translations(D, ir.tk)) { const ids = varsIn(D, k), c = conv(k, ids); if (!table.has(c)) table.set(c, v.map((x) => (x ? conv(x, ids) : null))); }
+	TR = new Set(table.keys());
 	OWN = (ir.design.assets?.icons || []).map((x) => x.id);
 	const use = {};
 	const all = ir.screens.flatMap((s) => s.widgets);
@@ -540,6 +549,14 @@ export function emitFull(ir) {
 			out.push(`\t\t${w.type === 'shade' ? 'ui_flags(o' : `ui_place(o, ${w.x}, ${w.y}, ${w.w}, ${w.h}`}, ${(w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)});`);
 			if (extra.includes(w)) out.push('\t\tzl_ui_set_flag(o, ZL_UI_CLICKABLE, true);');
 			if (FULL_EVENTS.has(w.type) || extra.includes(w)) out.push(`\t\tzl_ui_set_cb(o, cb_${w.id}, NULL);`);
+			const B = w.bind || {}, tkey = textKey(w.type), ids = tkey ? varsIn(D, w.raw[tkey]) : [];
+			if (B.value && findVar(D, B.value) && setKind(w.type)) out.push(`\t\tzl_ui_bind_value(o, &ui_var_${B.value});`);
+			if (ids.length) {
+				const set = { button: 'ui_button_text', qrcode: 'ui_qrcode_text' }[w.type] || TEXT[w.type];
+				if (w.type === 'button' || w.type === 'qrcode') use[set] = true;
+				out.push(`\t\t{ static zl_ui_var *const v[] = { ${ids.map((x) => '&ui_var_' + x).join(', ')} }; zl_ui_bind_text(o, ${set}, ${cstr(conv(w.raw[tkey], ids))}, v, ${ids.length}); }`);
+			}
+			for (const [k, f] of [['show', 'zl_ui_bind_show'], ['enable', 'zl_ui_bind_enable']]) if (B[k] && findVar(D, B[k].var)) out.push(`\t\t${f}(o, &ui_var_${B[k].var}, ${OPS[B[k].op]}, ${Math.round(B[k].value)});`);
 			out.push(`\t\tui_${w.id} = o;`);
 			out.push('\t}');
 		}
@@ -571,6 +588,8 @@ export function emitFull(ir) {
 		...vars.flatMap((w) => (FULL_VARS[w.type] === 'range'
 			? [`extern int32_t ui_lo_${w.id}, ui_hi_${w.id};`]
 			: [`extern int32_t ui_val_${w.id};   /* ${FULL_VARS[w.type]} */`])), '',
+		...(VARS.length ? ['/* variables: change them with zl_ui_var_set(&ui_var_..., n) or zl_ui_var_set_text, the widgets follow */', ...VARS.map((v) => `extern zl_ui_var ui_var_${v.id};${v.dec ? `   /* ${v.dec} decimals: ${v.value} = ${printVar(v)} */` : ''}`), ''] : []),
+		...(langs.length > 1 ? ['/* languages */', `enum { ${langs.map((l) => 'UI_LANG_' + toCName(l, 'x').toUpperCase()).join(', ')} };`, 'void ui_set_language(int language);   /* shows the screen again in that language */', ''] : []),
 		'void ui_init(void);          /* after zl_ui_init(): sets the theme and shows the first screen */',
 		'void ui_show(int screen);    /* show a screen now (not from inside a widget callback) */',
 		'void ui_go(int screen);      /* show a screen on the next zl_ui_tick(): safe from callbacks */',
@@ -583,6 +602,7 @@ export function emitFull(ir) {
 		'/* your code (ui_user.c); each has an empty default, so leave out what you do not need */',
 		'void ui_user_init(void);                      /* once, after the first screen is shown */',
 		'void ui_on_screen(int screen);                /* after a screen was built */',
+		...VARS.map((v) => `void ui_on_var_${v.id}(zl_ui_var *v);         /* the variable changed */`),
 		...events.flatMap((w) => [`void ui_on_${w.id}(zl_ui_obj *o, zl_ui_event *e);`,
 			...((use.actions || []).includes(w.id) ? [`void ui_on_${w.id}_action(int button);     /* a button on the right of the bar, 0 = the first */`] : [])]), '',
 		'#ifdef __cplusplus', '}', '#endif', '#endif', ''].join('\n');
@@ -632,6 +652,12 @@ export function emitFull(ir) {
 			? `int32_t ui_lo_${w.id} = ${cInt(w.p.lo, 25)}, ui_hi_${w.id} = ${cInt(w.p.hi, 75)};`
 			: `int32_t ui_val_${w.id} = ${varInit(w)};`)), '',
 		'static int ui_cur = -1, ui_next = -1, ui_go_timer = -1, ui_go_how, ui_go_hist[8], ui_go_nhist;', 'static uint32_t ui_go_ms;', '',
+		...(VARS.length ? [...VARS.flatMap((v) => [`UI_WEAK void ui_on_var_${v.id}(zl_ui_var *v) { (void)v; }`, `zl_ui_var ui_var_${v.id} = { ${v.type === 'text' ? 0 : Math.round(v.value)}, ${v.dec || 0}, ${v.type === 'text' ? rawc(v.value) : 'NULL'}, ui_on_var_${v.id}, NULL };`]), ''] : []),
+		...(use.ui_button_text ? ['static void ui_button_text(zl_ui_obj *o, const char *t) { zl_ui_label_set_text(zl_ui_child(o, 0), t); }'] : []),
+		...(use.ui_qrcode_text ? ['static void ui_qrcode_text(zl_ui_obj *o, const char *t) { zl_ui_qrcode_set(o, t); }'] : []),
+		...(langs.length > 1 ? ['/* the texts in ' + langs.slice(1).join(', ').replace(/\*\//g, '') + ' */', ...[...table.values()].map((a, i) => `static const char *const ui_tr_${i}[] = { ${a.map((x) => (x === null ? 'NULL' : rawc(x))).join(', ')} };`),
+			`static const zl_ui_translation ui_tr[] = {`, ...([...table.keys()].map((k, i) => `\t{ ${rawc(k)}, ui_tr_${i} },`)), ...(table.size ? [] : ['\t{ "", NULL }']), '};', '',
+			'void ui_set_language(int language)', '{', '\tif (language < 0 || language >= ' + langs.length + ' || language == zl_ui_tr_lang()) return;', '\tzl_ui_tr_use(language);', '\tif (ui_cur >= 0) ui_go(ui_cur);', '}', ''] : []),
 		'UI_WEAK void ui_user_init(void) {}', 'UI_WEAK void ui_on_screen(int screen) { (void)screen; }', ...cbs, '',
 		...helpers,
 		'static void ui_flags(zl_ui_obj *o, int flags)', '{', '\tif (!o) return;',
@@ -654,7 +680,7 @@ export function emitFull(ir) {
 		'void ui_previous_screen(int anim, uint32_t ms) { ui_go_anim(-1, anim, ms); }', '',
 		'void ui_go(int screen) { if (screen >= 0) ui_go_anim(screen, ZL_UI_SCR_NONE, 0); }', '',
 		'int ui_current(void) { return ui_cur; }', '',
-		'void ui_init(void)', '{', ...samples, ...fonts.add, ...themeCode(ir), ...fonts.theme, ...(later.length ? [`\tfor (int i = 0; i < ${later.length}; i++) ui_after_open[i] = -1;`] : []), '\tui_show(0);', '\tui_user_init();', '}', ''].join('\n');
+		'void ui_init(void)', '{', ...samples, ...fonts.add, ...themeCode(ir), ...fonts.theme, ...(langs.length > 1 ? [`\tzl_ui_tr_table(ui_tr, ${table.size});`, `\tzl_ui_tr_use(${D.languages.show || 0});`] : []), ...(later.length ? [`\tfor (int i = 0; i < ${later.length}; i++) ui_after_open[i] = -1;`] : []), '\tui_show(0);', '\tui_user_init();', '}', ''].join('\n');
 
 	/* ---- ui_user.c (written once) ---- */
 	const u = ['/* ui_user.c: YOUR code for the UI "' + String(ir.name).replace(/\*\//g, '* /') + '".',

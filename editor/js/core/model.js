@@ -3,6 +3,7 @@
  * It has a format name and a version number. migrate() brings older files
  * up to the current version, so old designs always open. */
 
+import { dataProblem } from './data.js';
 import { cleanLook } from './look.js';
 import { THEME_COLOURS } from './theme.js';
 import { GRID_DEFAULTS, normalizeGrid } from './grid.js';
@@ -183,6 +184,7 @@ export function validate(d) {
 	if (d.display && d.display.dpi != null && !(d.display.dpi > 0)) err.push('display.dpi must be a positive number or null.');
 	if (d.display && d.display.shape !== undefined) err.push(...shapeProblems(d.display.shape));
 	for (const [k, v] of Object.entries(d.colors || {})) if (!THEME_COLOURS.includes(k) || !/^(#[0-9a-fA-F]{6})?$/.test(v)) err.push(`colors.${k} must be one of ${THEME_COLOURS.join(', ')} with a value like "#22c55e".`);
+	const dp = dataProblem(d, isCName); if (dp) err.push(dp + '.');
 	err.push(...assetProblems(d));
 	if (!Array.isArray(d.screens) || !d.screens.length) err.push('screens must be a list with at least one screen.');
 	const ids = new Set();
@@ -199,6 +201,7 @@ export function validate(d) {
 			if (typeof w.type !== 'string') err.push('Widget "' + w.id + '" has no type.');
 			for (const k of ['x', 'y', 'w', 'h']) if (typeof w[k] !== 'number') err.push('Widget "' + w.id + '" needs a number ' + k + '.');
 			err.push(...actionProblems(w.actions, `Widget "${w.id}"`));
+			if (w.bind !== undefined && (!w.bind || typeof w.bind !== 'object')) err.push(`Widget "${w.id}": bind must be an object.`);
 			if (w.look !== undefined) { try { cleanLook(w.look, null, (m) => { throw new Error(m); }); } catch (e) { err.push(`Widget "${w.id}": ${e.message}`); } }
 			if (w.props && typeof w.props !== 'object') err.push('Widget "' + w.id + '" props must be an object.');
 		}

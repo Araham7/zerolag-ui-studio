@@ -3,6 +3,7 @@
  * WebAssembly engine reads (format in engine/zs.h). No DOM here, so the
  * tests can use it in Node too. */
 
+import { dataProps } from '../core/data.js';
 import { resolveProp, fontPlan } from '../core/text.js';
 import { lookScene } from '../core/look.js';
 import { THEME_COLOURS } from '../core/theme.js';
@@ -28,8 +29,9 @@ export function buildScene(design, screen, tk, theme, allFonts = false) {
 		const props = {};
 		for (const p of def?.props || []) props[p.key] = p.default;
 		Object.assign(props, w.props);
-		const f = [clean(w.type), Math.round(w.x), Math.round(w.y), Math.round(w.w), Math.round(w.h), (w.hidden ? 1 : 0) | (w.disabled ? 2 : 0) | (w.actions?.length ? 4 : 0)];
-		for (const [k, v] of Object.entries(props)) if (v !== '' || !/^(c_|text_color)/.test(k)) f.push(clean(k), val(resolveProp(def?.props?.find((p) => p.key === k), v, design, tk.mono, props)));
+		const D = tk.mono ? { props, hidden: w.hidden, disabled: w.disabled } : dataProps(design, w, def, props);
+		const f = [clean(w.type), Math.round(w.x), Math.round(w.y), Math.round(w.w), Math.round(w.h), (D.hidden ? 1 : 0) | (D.disabled ? 2 : 0) | (w.actions?.length ? 4 : 0)];
+		for (const [k, v] of Object.entries(D.props)) if (v !== '' || !/^(c_|text_color)/.test(k)) f.push(clean(k), val(resolveProp(def?.props?.find((p) => p.key === k), v, design, tk.mono, D.props)));
 		if (!tk.mono && w.look) f.push('look', lookScene(w.look, design));
 		recs.push(f.join(FS));
 	}

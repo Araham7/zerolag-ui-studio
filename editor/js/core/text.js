@@ -127,6 +127,10 @@ export function fontPlan(design, tk, screen) {
 			if (w.type === 'icon' && t && t.codePointAt(0) >= OWN_ICON0) big = Math.max(big, w.h);
 		}
 	}
+	/* the letters of every language and of text variables */
+	for (const t of Object.values(design.languages?.list?.length > 1 ? design.languages.texts || {} : {})) for (const x of t || []) if (x) text += expandIcons(x, design);
+	for (const v of design.variables || []) if (v.type === 'text') text += v.value;
+	for (const s of screens) for (const o of [s, ...s.widgets]) for (const a of o.actions || []) if (typeof a.value === 'string') text += expandIcons(a.value, design);
 	const f = { ...FONTS_DEFAULT, ...(design.fonts || {}) };
 	const have = new Set((design.assets?.fonts || []).map((x) => x.id));
 	const app = have.has(f.app) ? f.app : '';

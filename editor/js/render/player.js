@@ -5,7 +5,8 @@
 import { buildScene } from './scene.js';
 import { sendAssets } from './wasm.js';
 import { themeOf } from '../core/theme.js';
-import { fontPlan } from '../core/text.js';
+import { findVar, languages, translate, fillVars, varsIn, textKey, holds } from '../core/data.js';
+import { fontPlan, expandIcons } from '../core/text.js';
 import { FULL_VARS } from '../gen/emit-full.js';
 import { WHEN, liveActions, animNumber, setKind } from '../core/actions.js';
 
@@ -49,7 +50,7 @@ export class Player {
 		this.opened();
 	}
 	/* as the ui_val_... variables of the code: a value stays when you leave the screen */
-	keepValues() { this.screen.widgets.forEach((w, i) => { if (FULL_VARS[w.type] && FULL_VARS[w.type] !== 'range' && setKind(w.type)) this.kept[w.id] = this.x.zs_play_get(i); }); }
+	keepValues() { this.screen.widgets.forEach((w, i) => { if (!w.bind?.value && FULL_VARS[w.type] && FULL_VARS[w.type] !== 'range' && setKind(w.type)) this.kept[w.id] = this.x.zs_play_get(i); }); }
 	run(a) {
 		if (a.do === 'screen') { this.next = [a.to, a.anim, a.ms, false]; return; }                 /* on the next tick, as ui_go() does */
 		if (a.do === 'back') { if (this.history.length) this.next = [null, a.anim, a.ms, true]; return; }
@@ -60,14 +61,37 @@ export class Player {
 			this.next = [this.screen.id, 'none', 0, false];
 			return;
 		}
-		if (a.do === 'text') this.put(String(a.value));
+		if (a.do === 'setvar') return this.setVar(a.to, a.value);
+		if (a.do === 'addvar') return this.setVar(a.to, findVar(this.design, a.to).value + Math.round(a.value));
+		if (a.do === 'language') {
+			const i = languages(this.design).indexOf(a.to);
+			if (i !== (this.design.languages.show || 0)) { this.design = { ...this.design, languages: { ...this.design.languages, show: i } }; this.next = [this.screen.id, 'none', 0, false]; }
+			return;
+		}
+		if (a.do === 'text') this.put(expandIcons(translate(this.design, String(a.value)), this.design));
 		this.x.zs_play_act(this.screen.widgets.findIndex((w) => w.id === a.to), OP[a.do], Math.round(a.value) || 0);
+	}
+	/* the variable changes, and everything on the screen that follows it (as zl_ui_var_set does) */
+	setVar(id, value) {
+		const v = findVar(this.design, id), x = this.x;
+		if (!v || v.value === value) return;
+		this.design = { ...this.design, variables: this.design.variables.map((q) => (q.id === id ? { ...q, value } : q)) };
+		this.screen.widgets.forEach((w, i) => {
+			const def = this.tk.widgets.find((d) => d.type === w.type), b = w.bind || {}, k = textKey(w.type), c = (q) => q?.var === id && holds(value, q.op, q.value);
+			if (b.value === id) x.zs_play_act(i, 3, value | 0);
+			const raw = k && (w.props[k] ?? def?.props.find((q) => q.key === k)?.default);
+			if (k && varsIn(this.design, raw).includes(id)) { this.put(expandIcons(fillVars(this.design, translate(this.design, raw)), this.design)); x.zs_play_act(i, 5, 0); }
+			if (b.show?.var === id) x.zs_play_act(i, c(b.show) ? 0 : 1, 0);
+			if (b.enable?.var === id) x.zs_play_act(i, c(b.enable) ? 6 : 7, 0);
+		});
+		this.onVar?.(id, value);
 	}
 	events() {
 		for (let i; (i = this.x.zs_play_event()) > -2;) {
 			const w = i < 0 ? null : this.screen.widgets[i], when = NAME[this.x.zs_play_what()], value = this.x.zs_play_value();
 			if (i >= 0 && !w) continue;
 			this.onEvent?.({ screen: this.screen.id, widget: w?.id ?? null, when, value });
+			if (when === 'change' && w?.bind?.value && findVar(this.design, w.bind.value)) this.setVar(w.bind.value, value);
 			for (const a of liveActions(this.design, this.screen, w)) if (a.when === when) this.run(a);
 		}
 	}

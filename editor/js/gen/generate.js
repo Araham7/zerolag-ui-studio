@@ -16,7 +16,7 @@ export const EMITTERS = { 'zerolag-ui': emitFull, 'zerolag-ui-lite': emitLite };
 /* Names the generated code uses itself (ui_init, ui_show_..., ui_val_...). A
  * widget or screen id that would give the same C name is refused with a
  * message that says what to rename. */
-const RESERVED = new Set(['init', 'show', 'go', 'current', 'user_init', 'on_screen', 'place', 'forget', 'cur', 'next', 'go_timer', 'go_cb', 'flags', 'go_anim', 'previous_screen', 'go_how', 'go_ms', 'go_hist', 'go_nhist', 'fill_screen', 'after_open', 'change_theme', 'theme_now']);
+const RESERVED = new Set(['init', 'show', 'go', 'current', 'user_init', 'on_screen', 'place', 'forget', 'cur', 'next', 'go_timer', 'go_cb', 'flags', 'go_anim', 'previous_screen', 'go_how', 'go_ms', 'go_hist', 'go_nhist', 'fill_screen', 'after_open', 'change_theme', 'theme_now', 'set_language', 'tr', 'button_text', 'qrcode_text']);
 const RESERVED_START = ['show_', 'on_', 'val_', 'lo_', 'hi_', 'scr_', 'text_', 'data_', 'sample_', 'font_', 'icons_'];
 export function nameProblems(design) {
 	const err = [], up = new Map();
@@ -25,11 +25,12 @@ export function nameProblems(design) {
 		if (up.has(k)) err.push(`Screens "${up.get(k)}" and "${s.id}" differ only in upper / lower case; C needs them different (UI_SCREEN_${k}). Rename one.`);
 		up.set(k, s.id);
 		for (const w of s.widgets) {
-			if (RESERVED.has(w.id) || RESERVED_START.some((p) => w.id.startsWith(p)))
+			if (RESERVED.has(w.id) || (/^tr_\d+$/.test(w.id) && design.languages?.list?.length > 1) || RESERVED_START.some((p) => w.id.startsWith(p)))
 				err.push(`Widget id "${w.id}" gives the C name ui_${w.id}, which the generated code already uses. Rename it (for example "${w.type}_${w.id}").`);
 		}
 	}
 	const ids = new Set(design.screens.flatMap((s) => s.widgets.map((w) => w.id)));
+	for (const v of design.variables || []) if (ids.has('var_' + v.id)) err.push(`Widget id "var_${v.id}" gives the same C name as the variable "${v.id}". Rename one.`);
 	for (const s of design.screens) for (const w of s.widgets)
 		if (w.type === 'appbar' && ids.has(w.id + '_action')) err.push(`Widget id "${w.id}_action" gives the same C name as the button hook of the app bar "${w.id}". Rename it.`);
 	return err;

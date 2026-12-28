@@ -60,7 +60,8 @@ flowchart TD
 | `theme` | text | Theme key of the toolkit, for example `dark` (= `ZL_UI_THEME_DARK`) or `oled_white` for lite. |
 | `colors` | object | Own colours in the theme: any of `bg`, `surface`, `surface2`, `primary`, `on_primary`, `text`, `muted`, `border`, `success`, `warning`, `danger`, `shadow` as `#rrggbb`. Empty = the theme as it is. |
 | `grid` | object | Editor settings only (see below). Never drawn into the preview framebuffer or the exported code. |
-| `variables` | list | Reserved for phase 4 (variables). Empty for now. |
+| `variables` | list | `{ "id": "speed", "type": "number", "value": 40, "dec": 0 }`; `{speed}` in a text shows it. |
+| `languages` | object | `{ "list": ["English", "Hindi"], "show": 0, "texts": { "Speed": [null, "गति"] } }`. May be missing. |
 | `screens` | list | At least one screen. |
 | `screens[].id` | text | C name of the screen (letters, digits, `_`, not starting with a digit, not a C keyword). |
 | `screens[].name` | text | Name shown in the editor. |
@@ -69,6 +70,7 @@ flowchart TD
 | `widgets[].type` | text | Widget type of the toolkit, for example `button`, `slider`, `arc` (zerolag-ui) or `toggle`, `seg7` (lite). |
 | `widgets[].x`, `y`, `w`, `h` | number | Position and size in screen pixels. |
 | `widgets[].props` | object | The widget's own settings (text, min, max, value, items...). Missing keys use the widget's default. `text_color` and the keys that start with `c_` (`c_primary`, `c_knob`...) are colours of its parts; `""` = the theme's. |
+| `widgets[].bind` | object | `{ "value": "speed", "show": { "var": "speed", "op": ">", "value": 80 }, "enable": {...} }`. May be missing. |
 | `widgets[].look` | object | The widget's own look: `normal`, `checked`, `focused`, `pressed`, `disabled`, and `ms`. All keys: [editor/js/core/look.js](../editor/js/core/look.js). May be missing. |
 | `widgets[].actions`, `screens[].actions` | list | Events without code, for example `{ "when": "click", "do": "screen", "to": "settings", "anim": "move_left", "ms": 250 }`. All words: [editor/js/core/actions.js](../editor/js/core/actions.js). May be missing. |
 | `widgets[].hidden`, `disabled` | true / false | Start state of the widget. |
@@ -119,7 +121,7 @@ Lists of items (dropdown, list, roller, tabs, segmented...) are one text with a 
 ## Versions and old files
 
 - Every file has a `version`. When the format changes, the version goes up and Studio gets a migration step in `editor/js/core/model.js` that turns the old file into the new one. So old designs always open.
-- Version `6` → `7` (December 2026): `actions` (widgets, screens) and `look` (widgets) can be there. Nothing else changes.
+- Version `6` → `7` (December 2026): `actions` (widgets, screens), `look` and `bind` (widgets) and `languages` can be there. Nothing else changes.
 - Version `5` → `6` (December 2026): `colors` is added, empty. Nothing else changes.
 - Version `4` → `5` (December 2026): `assets.images` is added, empty. Nothing else changes.
 - Version `3` → `4` (December 2026): `fonts` and `assets` are added, empty. Nothing else changes.

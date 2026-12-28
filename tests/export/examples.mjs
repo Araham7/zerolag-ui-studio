@@ -30,6 +30,7 @@ function pack(tk, W, H, pad, tag) {
 import { readFileSync } from 'node:fs';
 import { imageWidgets, ownAssets, TEXTS } from './assets.mjs';
 import { packImage } from '../../editor/js/image/store.js';
+import { designTexts } from '../../editor/js/core/data.js';
 import { migrate, normalize } from '../../editor/js/core/model.js';
 
 export function examples(reg) {
@@ -126,5 +127,9 @@ export function examples(reg) {
 			q('a1', 'arctext', 250, 5, 110, 110, { text: 'नमस्ते ZeroLag', mid: 270 }), q('a2', 'arctext', 365, 5, 110, 110, { text: 'bottom text', mid: 90, inward: true, size: 'small', text_color: '#ff0000' }),
 			...['flat', 'upright', 'falling', 'rising', 'zigzag'].map((s, i) => q('l' + i, 'line', 5 + i * 48, 70, 44, 40, { shape: s, width: 3, dash: 7, gap: 4 })), ...['curve', 'stacked', 'scatter'].map((k, i) => q('c' + i, 'chart', 5 + i * 120, 120, 114, 80, { kind: k, points: 6, series: 2, data: '10, 80, 30,50,-5,90\n5,10,20,30' })),
 			q('t1', 'table', 5, 205, 230, 110, { cells: T3, merge: '1,0,2\n3,1,2', cell_colors: '1,0,#ffcc00,#000000\n2,2,,#ff0000', widths: '3\n1', clickable: true }), q('k1', 'calendar', 250, 205, 200, 112, { marks: '2026-12-25 #ff0000\n0-12-25\n2026-12-1 #00aa00' })] }], 'More'); d.assets.images = [pic]; out.push({ name: 'more', design: d }); }
+	/* every text of every widget translated (into the same text with a mark), and shown in that language */
+	{ const d = base('zerolag-ui', 'custom', 480, 320, 'rgb565', 'ocean', pack(full, 480, 320, 6, 'lang'), 'All widgets in another language'); d.languages = { list: ['English', 'Hindi'], show: 1, texts: {} }; d.variables = [{ id: 'n', type: 'number', value: -235, dec: 1 }];
+		for (const { text } of designTexts(d, full)) d.languages.texts[text] = [null, text.split('\n').map((l) => l && l.split('|').map((x) => (/^(:|\d|on$|off$|info|warning|error|dim|ok|warn)/.test(x) ? x : 'क ' + x)).join('|')).join('\n')];
+		d.screens[0].widgets.find((w) => w.type === 'label').props.text = 'n = {n} {x}'; out.push({ name: 'language', design: d }); }
 	return out;
 }

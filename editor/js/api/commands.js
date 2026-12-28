@@ -23,6 +23,7 @@ import { reactIconsIn } from '../core/react-icons.js';
 import { findOnline, addOnlineIcon, addGoogleFont, putIcon, googleFonts, packInfo } from '../core/online.js';
 import { outsideWidgets, bringInside } from '../core/shape.js';
 import { buildScene } from '../render/scene.js';
+import { dataProblem, bindProblem, designTexts } from '../core/data.js';
 import { cleanLook } from '../core/look.js';
 import { Player } from '../render/player.js';
 import { WHEN, SCREEN_WHEN, DO, ANIMS, actionProblem, setKind } from '../core/actions.js';
@@ -82,7 +83,7 @@ function checkProps(def, props, design) {
 	}
 }
 function outside(d, w) { return w.x < 0 || w.y < 0 || w.x + w.w > d.display.w || w.y + w.h > d.display.h; }
-const brief = (w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.actions?.length ? { actions: w.actions } : {}) });
+const brief = (w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.bind ? { bind: w.bind } : {}), ...(w.actions?.length ? { actions: w.actions } : {}) });
 
 /* ------------------------------------------------ icons and fonts */
 const FONT_KINDS = { sans: 's', serif: 'e', display: 'd', handwriting: 'h', code: 'm' };
@@ -387,10 +388,46 @@ export const COMMANDS = {
 			return { id: w.id, look: look || null };
 		},
 	},
+	setVariables: {
+		description: 'Variables of the app that widgets follow. The list replaces the old one: [{ id, type: "number" | "text", value (start value), dec: decimals of a number (235 with dec 1 is 23.5) }]. Then: bindWidget for values, showing and enabling; write {id} in the text of a label, button, marquee, app bar, 7-segment display, QR code or text on a circle; actions setvar and addvar. In the C code: zl_ui_var_set(&ui_var_id, n).',
+		input: obj({ variables: { type: 'array', items: obj({ id: ID, type: { type: 'string', enum: ['number', 'text'] }, value: { type: ['number', 'string'] }, dec: { type: 'integer', minimum: 0, maximum: 6 } }, ['id']) } }, ['variables']),
+		run(c, a) {
+			if (tkOf(c).mono) fail('Variables are for zerolag-ui (color screens), not for zerolag-ui lite.');
+			const d = c.model.design, list = a.variables.map((v) => { const type = v.type || (typeof v.value === 'string' ? 'text' : 'number'); return { id: v.id, type, value: v.value ?? (type === 'text' ? '' : 0), ...(v.dec ? { dec: v.dec } : {}) }; });
+			const bad = dataProblem({ variables: list }, isCName); if (bad) fail(bad + '.');
+			c.cmds.run(updateDesign({ variables: d.variables || [] }, { variables: list }, 'Variables'));
+			return { variables: list };
+		},
+	},
+	bindWidget: {
+		description: 'Let a widget follow variables (setVariables). value: id of a number variable that is the widget\'s value, on / off state or chosen item, both ways. show, enable: { var, op: "=" "!=" "<" ">" "<=" ">=", value }: only then the widget is shown or enabled. What you leave out is not bound; nothing given = no binding.',
+		input: obj({ id: { type: 'string' }, value: { type: 'string' }, show: { type: 'object' }, enable: { type: 'object' } }, ['id']),
+		run(c, a) {
+			const { s, w } = findWidget(c, a.id), b = {};
+			for (const k of ['value', 'show', 'enable']) if (a[k]) b[k] = clone(a[k]);
+			const bad = bindProblem(c.model.design, w, b); if (bad) fail(bad + '.');
+			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before: { bind: w.bind }, after: { bind: Object.keys(b).length ? b : undefined } }], 'Data of ' + w.id));
+			return { id: w.id, bind: b };
+		},
+	},
+	setLanguages: {
+		description: 'The app in several languages. list: names, first the language the design is written in ("English", "Hindi"). texts: { "text of the design": ["", "translation to the 2nd language", ...] } adds to what is there; use {variable} and :icon: in translations too. show: number of the language in the preview and at the start (0 = first). Returns the texts that still need a translation. The action language changes it in the app. Fonts for the scripts are added by themselves. list [] = one language again.',
+		input: obj({ list: { type: 'array', items: { type: 'string' } }, texts: { type: 'object' }, show: { type: 'integer', minimum: 0 } }),
+		run(c, a) {
+			if (tkOf(c).mono) fail('Languages are for zerolag-ui (color screens), not for zerolag-ui lite.');
+			const d = c.model.design, old = d.languages || { list: [], show: 0, texts: {} };
+			const next = { list: a.list || old.list, show: a.show ?? (a.list && old.show >= a.list.length ? 0 : old.show), texts: { ...old.texts } };
+			for (const [k, v] of Object.entries(a.texts || {})) { if (!Array.isArray(v) || v.some((x) => x !== null && typeof x !== 'string')) fail(`texts["${k}"] must be a list of texts, one for each language.`); next.texts[k] = v.map((x, i) => (i && x ? x : null)); }
+			const bad = next.list.length ? dataProblem({ languages: next }, isCName) : ''; if (bad) fail(bad + '.');
+			c.cmds.run(updateDesign({ languages: d.languages }, { languages: next.list.length ? next : undefined }, 'Languages'));
+			const all = designTexts(d, tkOf(c));
+			return { list: next.list, show: next.show, missing: Object.fromEntries(next.list.slice(1).map((l, i) => [l, all.filter((t) => !next.texts[t.text]?.[i + 1]).map((t) => t.text)])) };
+		},
+	},
 	setActions: {
 		description: 'Events without code: what a widget (id) or a screen (screen) does when something happens. The list replaces the old one; [] removes all. The exported C code and playSteps do them. Not for zerolag-ui lite. ' +
 			`when, widget: ${Object.keys(WHEN).join(', ')}. when, screen: ${Object.keys(SCREEN_WHEN).join(', ')} (open: with after = ms later, for a splash screen). ` +
-			`do: ${Object.entries(DO).map(([k, [, to]]) => k + (to ? ` (to: ${to === 'value' || to === 'text' ? 'widget id, value' : to === 'widget' ? 'widget id on the same screen' : to === 'theme' ? 'theme key' : 'screen id'})` : '')).join(', ')}. ` +
+			`do: ${Object.entries(DO).map(([k, [, to]]) => k + (to ? ` (to: ${to === 'value' || to === 'text' ? 'widget id, value' : to === 'widget' ? 'widget id on the same screen' : to === 'theme' ? 'theme key' : to === 'variable' ? 'variable id, value' : to === 'language' ? 'name of the language' : 'screen id'})` : '')).join(', ')}. ` +
 			'Going to a screen can move: anim and ms (default 250).',
 		input: obj({ id: { type: 'string', description: 'widget id' }, screen: { type: 'string', description: 'screen id, for what the screen itself does' },
 			actions: { type: 'array', items: obj({ when: { type: 'string' }, do: { type: 'string', enum: Object.keys(DO) }, to: { type: 'string' }, value: { type: ['number', 'string'] }, anim: { type: 'string', enum: Object.keys(ANIMS) }, ms: { type: 'number' }, after: { type: 'number' } }, ['when', 'do']) } }, ['actions']),
@@ -437,8 +474,9 @@ export const COMMANDS = {
 			});
 			while (p.moving()) wait(50);
 			wait(300);
+			const vars = Object.fromEntries((p.design.variables || []).map((v) => [v.id, v.value]));
 			const values = Object.fromEntries(p.screen.widgets.filter((w) => setKind(w.type)).map((w) => [w.id, p.value(w.id)])), { w, h } = d.display;
-			return { screen: p.screen.id, events: log, values, ...(a.picture === false ? {} : { image: toBase64(await encodePNG(new Uint8Array(p.pixels()), w, h, c.deflate)), mimeType: 'image/png', w, h }) };
+			return { screen: p.screen.id, events: log, values, ...(Object.keys(vars).length ? { variables: vars } : {}), ...(a.picture === false ? {} : { image: toBase64(await encodePNG(new Uint8Array(p.pixels()), w, h, c.deflate)), mimeType: 'image/png', w, h }) };
 		},
 	},
 	renameWidget: {

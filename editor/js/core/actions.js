@@ -23,6 +23,7 @@ export const DO = {
 	screen: ['Go to a screen', 'screen'], back: ['Go back', ''],
 	show: ['Show a widget', 'widget'], hide: ['Hide a widget', 'widget'], toggle: ['Show or hide a widget', 'widget'],
 	set: ['Set a value', 'value'], add: ['Add to a value', 'value'], text: ['Set a text', 'text'], theme: ['Change the theme', 'theme'],
+	setvar: ['Set a variable', 'variable'], addvar: ['Add to a variable', 'variable'], language: ['Change the language', 'language'],
 };
 /* the order is zerolag-ui's ZL_UI_SCR_* */
 export const ANIMS = { none: 'At once', fade: 'Fade', move_left: 'Move left', move_right: 'Move right', move_up: 'Move up', move_down: 'Move down',
@@ -33,7 +34,7 @@ export const animNumber = (a) => Math.max(0, Object.keys(ANIMS).indexOf(a || 'no
 const VALUE = 'slider bar arc knob progress_ring spinbox rating level gauge thermometer tank bignum bottomnav drive'.split(' ');
 const CHECKED = 'checkbox radio switch tile settings_row imgbutton'.split(' '), SELECTED = 'segmented dropdown roller tabview'.split(' ');
 export const setKind = (type) => (VALUE.includes(type) ? 'value' : CHECKED.includes(type) ? 'checked' : SELECTED.includes(type) ? 'selected' : type === 'led' ? 'led' : null);
-const TEXT = { label: 'zl_ui_label_set_text', textarea: 'zl_ui_textarea_set_text', marquee: 'zl_ui_marquee_set_text', segment_display: 'zl_ui_segment_display_set', appbar: 'zl_ui_appbar_set_title', qrcode: 'zl_ui_qrcode_set', arctext: 'zl_ui_arctext_set_text', button: 'button' };
+export const TEXT = { label: 'zl_ui_label_set_text', textarea: 'zl_ui_textarea_set_text', marquee: 'zl_ui_marquee_set_text', segment_display: 'zl_ui_segment_display_set', appbar: 'zl_ui_appbar_set_title', qrcode: 'zl_ui_qrcode_set', arctext: 'zl_ui_arctext_set_text', button: 'button' };
 export const canText = (type) => type in TEXT;
 /* may this widget be the "to" of that action? */
 export const canTarget = (what, type) => (what === 'text' ? canText(type) : what === 'set' || what === 'add' ? !!setKind(type) && !(what === 'add' && setKind(type) === 'checked') : true);
@@ -45,7 +46,7 @@ export function actionProblem(design, screen, owner, a, themes) {
 	const W = owner ? WHEN : SCREEN_WHEN;
 	if (!W[a.when]) return `when must be one of ${Object.keys(W).join(', ')}`;
 	if (!DO[a.do]) return `do must be one of ${Object.keys(DO).join(', ')}`;
-	if (a.do === 'screen') { if (!design.screens.some((s) => s.id === a.to)) return `there is no screen "${a.to ?? ''}"`; } else if (a.do === 'theme') { if (themes && !themes.includes(a.to)) return `there is no theme "${a.to ?? ''}"`; } else if (a.do !== 'back') {
+	if (a.do === 'screen') { if (!design.screens.some((s) => s.id === a.to)) return `there is no screen "${a.to ?? ''}"`; } else if (a.do === 'theme') { if (themes && !themes.includes(a.to)) return `there is no theme "${a.to ?? ''}"`; } else if (a.do === 'setvar' || a.do === 'addvar') { const v = (design.variables || []).find((x) => x.id === a.to); if (!v) return `there is no variable "${a.to ?? ''}"`; if (a.do === 'addvar' && v.type !== 'number') return `"${v.id}" holds a text`; if (v.type === 'text' ? typeof a.value !== 'string' : !Number.isFinite(a.value)) return `value must be a ${v.type}`; } else if (a.do === 'language') { if (!(design.languages?.list || []).includes(a.to)) return `there is no language "${a.to ?? ''}"`; } else if (a.do !== 'back') {
 		const t = find(design, a.to);
 		if (!t) return `there is no widget "${a.to ?? ''}"`;
 		if (t.s !== screen) return `"${a.to}" is on another screen ("${t.s.id}")`;
@@ -61,7 +62,7 @@ export function actionProblem(design, screen, owner, a, themes) {
 
 /* a widget or screen got another id: actions that mean it follow */
 export function renameTarget(design, from, to, isScreen) {
-	for (const s of design.screens) for (const o of [s, ...s.widgets]) for (const a of o.actions || []) if (a.to === from && (a.do === 'screen') === !!isScreen && a.do !== 'theme') a.to = to;
+	for (const s of design.screens) for (const o of [s, ...s.widgets]) for (const a of o.actions || []) if (a.to === from && (a.do === 'screen') === !!isScreen && !['theme', 'setvar', 'addvar', 'language'].includes(a.do)) a.to = to;
 }
 /* the actions that still work (their screen or widget is there) */
 export const liveActions = (design, screen, owner) => (owner || screen).actions?.filter((a) => !actionProblem(design, screen, owner, a)) || [];
@@ -74,6 +75,9 @@ export function actionCode(design, a, cstr) {
 	if (a.do === 'show' || a.do === 'hide') return `if (${o}) zl_ui_set_hidden(${o}, ${a.do === 'hide'});`;
 	if (a.do === 'toggle') return `if (${o}) zl_ui_set_hidden(${o}, !(${o}->flags & ZL_UI_HIDDEN));`;
 	if (a.do === 'theme') return `ui_change_theme(ZL_UI_THEME_${a.to.toUpperCase()});`;
+	if (a.do === 'setvar') return typeof a.value === 'string' ? `zl_ui_var_set_text(&ui_var_${a.to}, ${cstr(a.value)});` : `zl_ui_var_set(&ui_var_${a.to}, ${Math.round(a.value)});`;
+	if (a.do === 'addvar') return `zl_ui_var_set(&ui_var_${a.to}, ui_var_${a.to}.value + (${Math.round(a.value)}));`;
+	if (a.do === 'language') return `ui_set_language(${design.languages.list.indexOf(a.to)});`;
 	const type = find(design, a.to).w.type;
 	if (a.do === 'text') return type === 'button' ? `if (${o}) zl_ui_label_set_text(zl_ui_child(${o}, 0), ${cstr(a.value)});` : `if (${o}) ${TEXT[type]}(${o}, ${cstr(a.value)});`;
 	const k = setKind(type), v = Math.round(a.value), n = (get) => (a.do === 'add' ? `${get}(${o}) + (${v})` : String(v));

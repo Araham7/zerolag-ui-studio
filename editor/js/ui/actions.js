@@ -12,6 +12,8 @@ function targets(app, s, a) {
 	const kind = DO[a.do][1], d = app.model.design;
 	if (kind === 'screen') return d.screens.map((x) => [x.id, x.name]);
 	if (kind === 'theme') return app.toolkit().themes.map((t) => [t.key, t.name]);
+	if (kind === 'variable') return (d.variables || []).filter((v) => a.do !== 'addvar' || v.type === 'number').map((v) => [v.id, v.id]);
+	if (kind === 'language') return (d.languages?.list || []).map((l) => [l, l]);
 	return s.widgets.filter((w) => canTarget(a.do, w.type)).map((w) => [w.id, w.id]);
 }
 /* another "do": keep what still fits, fill the rest */
@@ -22,6 +24,7 @@ function fit(app, s, a) {
 	if (a.do === 'set') o.value = Number.isFinite(a.value) ? a.value : 0;
 	if (a.do === 'add') o.value = Number.isFinite(a.value) && a.value ? a.value : 1;
 	if (a.do === 'text') o.value = typeof a.value === 'string' ? a.value : 'Hello';
+	if (a.do === 'setvar' || a.do === 'addvar') { const text = app.model.design.variables?.find((v) => v.id === o.to)?.type === 'text'; o.value = text ? (typeof a.value === 'string' ? a.value : 'Hello') : Number.isFinite(a.value) ? a.value : a.do === 'addvar' ? 1 : 0; }
 	if (a.when === 'open') o.after = a.after ?? 0;
 	return o;
 }
@@ -33,11 +36,11 @@ export function actionsForm(app, s, w) {
 		const bad = actionProblem(d, s, w, a, themes), kind = DO[a.do]?.[1], t = DO[a.do] ? targets(app, s, a) : [];
 		return `<div class="act" data-act-i="${i}"><div class="act-row"><span>When</span><select data-a="when" aria-label="When">${all(W, a.when)}</select><button class="mini" type="button" data-a-del title="Delete this event">${icon('trash')}</button></div>
 			${a.when === 'open' ? `<div class="act-row"><span>After</span><div class="unit-in"><input type="number" data-a="after" min="0" max="3600000" step="100" value="${a.after || 0}" aria-label="After"><em>ms</em></div></div>` : ''}
-			<div class="act-row"><span>Do</span><select data-a="do" aria-label="Do">${all(DO, a.do)}</select></div>
-			${kind ? `<div class="act-row"><span>${kind === 'screen' ? 'Screen' : kind === 'theme' ? 'Theme' : 'Widget'}</span><select data-a="to" aria-label="Target">${t.some(([k]) => k === a.to) ? '' : opt(a.to, t.length ? '(choose)' : '(none fits)', a.to)}${t.map(([k, n]) => opt(k, n, a.to)).join('')}</select></div>` : ''}
+			<div class="act-row"><span>Do</span><select data-a="do" aria-label="Do">${Object.entries(DO).filter(([k]) => k === a.do || (DO[k][1] === 'variable' ? d.variables?.length : DO[k][1] === 'language' ? d.languages?.list?.length > 1 : true)).map(([k, v]) => opt(k, v[0], a.do)).join('')}</select></div>
+			${kind ? `<div class="act-row"><span>${kind === 'screen' ? 'Screen' : kind === 'theme' ? 'Theme' : kind === 'variable' ? 'Variable' : kind === 'language' ? 'Language' : 'Widget'}</span><select data-a="to" aria-label="Target">${t.some(([k]) => k === a.to) ? '' : opt(a.to, t.length ? '(choose)' : '(none fits)', a.to)}${t.map(([k, n]) => opt(k, n, a.to)).join('')}</select></div>` : ''}
 			${a.do === 'set' && setKind(s.widgets.find((x) => x.id === a.to)?.type) === 'checked' ? `<div class="act-row"><span>Value</span><select data-a="value" data-num aria-label="Value">${opt('1', 'On', String(a.value ? 1 : 0))}${opt('0', 'Off', String(a.value ? 1 : 0))}</select></div>`
-				: a.do === 'set' || a.do === 'add' ? `<div class="act-row"><span>${a.do === 'add' ? 'Add' : 'Value'}</span><input type="number" data-a="value" data-num step="1" value="${esc(a.value)}" aria-label="Value"></div>`
-					: a.do === 'text' ? `<div class="act-row"><span>Text</span><input type="text" data-a="value" value="${esc(a.value)}" aria-label="Text"></div>` : ''}
+				: a.do === 'set' || a.do === 'add' || ((a.do === 'setvar' || a.do === 'addvar') && typeof a.value === 'number') ? `<div class="act-row"><span>${a.do === 'add' || a.do === 'addvar' ? 'Add' : 'Value'}</span><input type="number" data-a="value" data-num step="1" value="${esc(a.value)}" aria-label="Value"></div>`
+					: a.do === 'text' || a.do === 'setvar' ? `<div class="act-row"><span>Text</span><input type="text" data-a="value" value="${esc(a.value)}" aria-label="Text"></div>` : ''}
 			${a.do === 'screen' || a.do === 'back' ? `<div class="act-row"><span>Movement</span><select data-a="anim" aria-label="Movement">${all(ANIMS, a.anim || 'none')}</select></div>${a.anim && a.anim !== 'none' ? `<div class="act-row"><span>Time</span><div class="unit-in"><input type="number" data-a="ms" min="0" max="5000" step="50" value="${a.ms ?? 250}" aria-label="Time"><em>ms</em></div></div>` : ''}` : ''}
 			${bad ? `<p class="hint bad">This event does nothing: ${esc(bad)}.</p>` : ''}</div>`;
 	}).join('') + `<div class="row-btns"><button class="btn" type="button" data-a-add>${icon('plus')} Add event</button>${list.length ? `<button class="btn" type="button" data-a-play>${icon('play')} Play</button>` : ''}</div>`;
@@ -60,7 +63,7 @@ export function bindActions(app, el, s, w, put) {
 			const k = f.dataset.a, num = f.type === 'number' || 'num' in f.dataset;
 			let v = num ? Math.round(Number(f.value) || 0) : f.value;
 			if (f.type === 'number' && f.min !== '') v = Math.max(Number(f.min), Math.min(Number(f.max), v));
-			set(k === 'do' || k === 'when' ? fit(app, s, { ...list[i], [k]: v }) : { ...list[i], [k]: v });
+			set(k === 'do' || k === 'when' || (k === 'to' && list[i].do === 'setvar') ? fit(app, s, { ...list[i], [k]: v }) : { ...list[i], [k]: v });
 		};
 	}
 }

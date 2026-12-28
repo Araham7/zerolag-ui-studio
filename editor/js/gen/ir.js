@@ -6,6 +6,7 @@
  * them to the preview engine). So the exported code and the preview start
  * from the same values. No DOM here: it runs in the browser and in Node. */
 
+import { dataProps } from '../core/data.js';
 import { liveActions } from '../core/actions.js';
 import { visibleRows } from '../core/shape.js';
 import { resolveProp, fontPlan } from '../core/text.js';
@@ -61,12 +62,12 @@ export function buildIR(design, reg) {
 			const p = {};
 			for (const q of def?.props || []) p[q.key] = q.default;
 			Object.assign(p, w.props || {});
-			const S = {};
-			for (const [k, v] of Object.entries(p)) S[k] = valText(resolveProp(def?.props?.find((q) => q.key === k), v, design, tk.mono, p));
+			const S = {}, base = tk.mono ? design : { ...design, languages: undefined }, D = tk.mono ? { props: p, hidden: w.hidden, disabled: w.disabled } : dataProps(base, w, def, p);
+			for (const [k, v] of Object.entries(D.props)) S[k] = valText(resolveProp(def?.props?.find((q) => q.key === k), v, design, tk.mono, D.props));
 			return {
 				id: w.id, type: w.type, known: known.has(w.type), name: def?.name || w.type,
 				x: Math.round(w.x), y: Math.round(w.y), w: Math.round(w.w), h: Math.round(w.h),
-				hidden: !!w.hidden, disabled: !!w.disabled, p: S, look: tk.mono ? null : w.look, actions: tk.mono ? [] : liveActions(design, s, w),
+				hidden: !!D.hidden, disabled: !!D.disabled, p: S, raw: p, vars: design.variables, bind: tk.mono ? null : w.bind, look: tk.mono ? null : w.look, actions: tk.mono ? [] : liveActions(design, s, w),
 			};
 		}),
 	}));
@@ -74,7 +75,7 @@ export function buildIR(design, reg) {
 		.map((m) => ({ name: m.name, version: m.version, license: m.license, credit: m.credit, homepage: m.homepage }));
 	return {
 		name: design.meta?.name || 'My UI',
-		toolkit: tk.id, edition: tk.edition, mono: !!tk.mono,
+		tk, toolkit: tk.id, edition: tk.edition, mono: !!tk.mono,
 		board: board ? { ...board } : { id: design.board, name: design.board },
 		display: { w: design.display.w, h: design.display.h, color: design.display.color, shape: design.display.shape?.type || 'rect', rows: visibleRows(design.display, reg.shapes) },
 		theme: { key: theme.key, id: theme.id, name: theme.name, ink: theme.ink, top: theme.top },

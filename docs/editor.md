@@ -196,6 +196,18 @@ Select a widget, or click beside all widgets for the screen, and open **Events**
 
 The exported code has the same events, so the app works before you write a line. Your `ui_on_...` functions still run, after the events. A widget can only change widgets of its own screen. Values stay when you leave a screen; after a theme change the screen is made again. zerolag-ui lite (Uno, Nano, Mega) has no events without code.
 
+## Variables and languages
+
+![A variable in a Hindi text, two languages](screens/data-laptop.png)
+
+Click beside all widgets to see the design's form, then **Data**.
+
+**Variables**: one value for many widgets. Add `speed`, choose it as **Its value** for a slider and a gauge, and write `Speed {speed} rpm` in a label: move the slider and all three change. A widget can be **Shown** or **Enabled** only while a variable is more than, less than... a number. Events can set a variable or add to it. In your code: `zl_ui_var_set(&ui_var_speed, 1450)`, and `ui_on_var_speed()` is called after every change.
+
+**Languages**: add Hindi, Urdu or any other language, press **Texts** and write the translations. **Shown** is the language of the preview and the one the app starts in; the event **Change the language** switches it while the app runs (`ui_set_language(UI_LANG_HINDI)` in C). Studio adds the fonts of every language.
+
+<img src="screens/texts-phone.png" alt="Texts in every language, on a phone" height="480">
+
 ## How the code is split
 
 | File | What it is |
@@ -275,7 +287,7 @@ See [fonts-and-icons.md](fonts-and-icons.md): the **Icons** panel (zerolag-ui's 
 ## Not yet (next phases)
 
 - Phase 2 (WebAssembly preview) and phase 3 (code export, Command API, MCP server) are done.
-- Phase 4: variables (one value shown by several widgets) and texts in several languages. Events without code are done. See [architecture.md](architecture.md).
+- Phase 4 (events without code, variables, languages) is done. See [architecture.md](architecture.md).
 
 ---
 <sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>

@@ -40,7 +40,7 @@ const pixels = (page) => page.evaluate(async () => {
 });
 
 /* where the controls are */
-const places = (page) => page.evaluate(() => [...document.querySelectorAll('button, input:not(.held), .dd, .cc, h2, h3')].filter((e) => e.checkVisibility?.() ?? e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return [(e.id || e.className || e.tagName) + ' ' + (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }));
+const places = (page) => page.evaluate(() => [...document.querySelectorAll('button, input:not(.held), .dd, .cc, h2, h3')].filter((e) => e.checkVisibility?.() ?? e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); let sc = 0; for (let p = e.parentElement; p; p = p.parentElement) sc += p.scrollTop; /* how far the test scrolled a panel does not count */ return [(e.id || e.className || e.tagName) + ' ' + (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24), Math.round(r.x), Math.round(r.y + sc), Math.round(r.width), Math.round(r.height)]; }));
 
 async function work(name, page, shot, phone) {
 	const st = (f, a) => page.evaluate(f, a), tap = (s) => page.locator(s).first().click(), wait = (ms) => page.waitForTimeout(ms);

@@ -248,7 +248,7 @@ Your code (or a button) changes a variable; the screen does the rest. Click besi
 | **Empty a chart or log** | |
 | **Colour a picture** | also as the setting *Colour over it*: 1-bit and alpha pictures get this colour, others are mixed half with it |
 
-**PIN entry**: write the right PIN in its settings; it then shakes on a wrong one, and the events *The PIN is right* and *The PIN is wrong* go on. Leave it empty when your code checks it (*Say: the PIN is right / wrong*). The PIN is readable in the program file, so it keeps children out, not a thief.
+**PIN entry**: the ✓ button left of the 0 (setting *OK button*) lights up with the first digit and hands the PIN in; without it the last digit does. Write the right PIN in its settings; it then shakes on a wrong one, and the events *The PIN is right* and *The PIN is wrong* go on. Leave it empty when your code checks it (*Say: the PIN is right / wrong*). The PIN is readable in the program file, so it keeps children out, not a thief.
 
 A chart starts with sample values; switch **Sample values** off for one that starts empty. In your code you only write `zl_ui_var_set(&ui_var_temp, 87);`. Try it: `editor/?example=live-tabs` (PIN 2580).
 

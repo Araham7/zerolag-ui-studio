@@ -489,7 +489,7 @@ function widget(w, use, ir) {
 		break;
 	}
 	/* 11. Machine panels */
-	case 'pin': add(`o = zl_ui_pin_create(scr, ${S('code', '') ? S('code', '').length : I('digits', 4)});`); break;
+	case 'pin': add(`o = zl_ui_pin_create(scr, ${S('code', '') ? S('code', '').length : I('digits', 4)});`); if (I('ok', 1)) add('zl_ui_pin_set_ok(o, true);'); break;
 	case 'swipe': add(`o = zl_ui_swipe_create(scr, ${cstr(S('text', ''))});`); break;
 	case 'tank':
 		add(`o = zl_ui_tank_create(scr, ${I('min', 0)}, ${I('max', 1000)}, ${I('value', 640)}, ${cstr(S('unit', ''))});`);

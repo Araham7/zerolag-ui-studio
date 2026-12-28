@@ -733,7 +733,7 @@ export const drawers = {
 		const n = Math.max(1, num(p.digits, 4));
 		if (P.t.mono) { for (let i = 0; i < n; i++) P.rr(i * 14 + 1.5, 1.5, 11, h - 3, 0, null, P.c.text); return; }
 		for (let i = 0; i < n; i++) P.circle(w / 2 + (i - (n - 1) / 2) * 18, h * 0.08, 5, null, P.c.muted, 2);
-		['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].forEach((k, i) => { if (!k) return; const x = (i % 3) * w / 3, y = h * 0.17 + Math.floor(i / 3) * h * 0.2; P.box(x + 3, y + 3, w / 3 - 6, h * 0.2 - 6, P.c.surface2); P.text(k, x + w / 6, y + h * 0.1, { align: 'center', size: 'large' }); });
+		['1', '2', '3', '4', '5', '6', '7', '8', '9', p.ok === false ? '' : '✓', '0', '⌫'].forEach((k, i) => { if (!k) return; const x = (i % 3) * w / 3, y = h * 0.17 + Math.floor(i / 3) * h * 0.2; P.box(x + 3, y + 3, w / 3 - 6, h * 0.2 - 6, P.c.surface2); P.text(k, x + w / 6, y + h * 0.1, { align: 'center', size: 'large' }); });
 	},
 	swipe(P, w, h, p) { P.rr(0, 0, w, h, h / 2, P.c.surface2); P.text(plain(p.text), w / 2 + h / 3, h / 2, { align: 'center', color: P.c.muted, max: w - h }); P.circle(h / 2, h / 2, h / 2 - 3, P.c.primary); },
 	tank(P, w, h, p) {

@@ -116,7 +116,7 @@ const widgets = [
 	W('shade', 'Notification shade', 'App shell', 'zl_ui_shade_create', 240, 320, [B('open', 'Open at start', true), L('tiles', 'Tiles (name|on)', ':wifi: Wi-Fi|on\n:bluetooth: Bluetooth|off'), L('notes', 'Notes (title|text|time)', ':info: Update ready|Version 2.1 can be installed.|9:02\n:warning: Filter 90% full|Change it this week.|11:40')], { fullScreen: true }),
 
 	/* 11. Machine panels (7) */
-	W('pin', 'PIN entry', 'Machine panels', 'zl_ui_pin_create', 200, 220, [N('digits', 'Digits', 4, 1, 12), T('code', 'Right PIN (empty = your code checks it)', '')]),
+	W('pin', 'PIN entry', 'Machine panels', 'zl_ui_pin_create', 200, 220, [N('digits', 'Digits', 4, 1, 12), T('code', 'Right PIN (empty = your code checks it)', ''), B('ok', 'OK button (✓)', true)]),
 	W('swipe', 'Swipe to unlock', 'Machine panels', 'zl_ui_swipe_create', 220, 44, [T('text', 'Text', 'Swipe to unlock')]),
 	W('tank', 'Tank', 'Machine panels', 'zl_ui_tank_create', 100, 120, [...RANGE(640, 0, 1000), T('unit', 'Unit', 'L'), B('limits', 'Warning limits', true), N('low', 'Low limit', 100), N('high', 'High limit', 900)]),
 	W('alarms', 'Alarm list', 'Machine panels', 'zl_ui_alarms_create', 230, 90, [L('items', 'Alarms (info / warning / error|text|time)', 'warning|Tank 2 almost empty|10:42\nerror|Motor too hot|10:47')]),

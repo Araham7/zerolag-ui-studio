@@ -237,7 +237,7 @@ for (const ex of examples(studio.reg)) {
 			if (process.env.DBG && n) { writeFileSync('/tmp/a.raw', A); writeFileSync('/tmp/b.raw', new Uint8Array(B.buffer)); } assert.equal(n, 0, `nested, screen ${i}: play and board differ at ${n} pixels`); };
 		const v = (id) => p.design.variables.find((z) => z.id === id).value;
 		p.start(); p.tick(0); tick(500); tap(50, 68); assert.equal(v('temp'), 55); tap(50, 68); tick(1500); assert.ok(v('load') > 126); same(0);
-		tap(180, 298); tick(300); assert.equal(p.screen.id, 'lock'); tap(120, 65); tap(120, 65); tick(700); tap(47, 65); tap(120, 65); tick(700); same(1);
+		tap(180, 298); tick(300); assert.equal(p.screen.id, 'lock'); tap(120, 65); tap(120, 65); tap(47, 205); tick(700); tap(47, 65); tap(120, 65); tap(47, 205); tick(700); same(1);
 		p.go('keys', 'none', 0); tick(300); tap(170, 22); tap(20, 180); tap(60, 22); tap(20, 180); tap(20, 180); tick(3000); same(2);
 		console.log('ok widgets in tabs, chart, log, alarm and scope from variables, PIN, one keyboard for two text areas, scroll bar: the same pixels in Play');
 	}

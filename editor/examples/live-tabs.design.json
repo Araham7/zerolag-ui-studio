@@ -92,6 +92,7 @@
      "props": {
       "digits": 4,
       "code": "2580",
+      "ok": true,
       "text_color": "",
       "c_back": "",
       "c_surface": "",

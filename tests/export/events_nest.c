@@ -28,8 +28,8 @@ int main(int argc, char **argv)
 	tick(1500); CHECK(ui_var_load.value > 105 + 21, "again and again");
 	shot(argv[1], 0);
 	tap(180, 298); tick(300); CHECK(ui_current() == UI_SCREEN_LOCK, "PIN screen");
-	tap(120, 65); tap(120, 65); tick(700); CHECK(!strcmp(zl_ui_label_get_text(ui_say), "No"), "22 is wrong");
-	tap(47, 65); tap(120, 65); tick(700); CHECK(!strcmp(zl_ui_label_get_text(ui_say), "Open"), "12 is right");
+	tap(120, 65); tap(120, 65); CHECK(!strcmp(zl_ui_label_get_text(ui_say), "?"), "nothing before the OK button"); tap(47, 205); tick(700); CHECK(!strcmp(zl_ui_label_get_text(ui_say), "No"), "22 is wrong");
+	tap(47, 65); tap(120, 65); tap(47, 205); tick(700); CHECK(!strcmp(zl_ui_label_get_text(ui_say), "Open"), "12 is right");
 	shot(argv[1], 1);
 	ui_go(UI_SCREEN_KEYS); tick(300);
 	tap(170, 22); zl_ui_obj *kk = ui_kk; CHECK(kk && ui_li, "keys");

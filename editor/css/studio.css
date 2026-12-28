@@ -481,7 +481,7 @@ body > .panel { display: none; } /* until the layout puts it in a dock */
 
 .f { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 6px; margin: 5px 0; }
 .f > span { color: var(--muted); font-size: 12.5px; }
-.f input[type="text"], .f input[type="number"], .f select, .f textarea {
+.f input[type="text"], .f input[type="number"], .f select, .f textarea, .act-row input[type="text"], .act-row input[type="number"], .act-row select {
 	width: 100%;
 	min-width: 0;
 	padding: 7px 8px;
@@ -651,7 +651,7 @@ dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 2
 	.item canvas { width: 70px; height: 36px; }
 	.spacer { padding: 18px; }
 	.f { grid-template-columns: 88px 1fr; }
-	.f input, .f select, .f textarea, .search { font-size: 16px; } /* no zoom-in on iOS */
+	.f input, .f select, .f textarea, .act-row input, .act-row select, .search { font-size: 16px; } /* no zoom-in on iOS */
 	.toasts { bottom: calc(var(--tab-h) + 14px); }
 }
 
@@ -867,3 +867,5 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 .play-layer { position: absolute; inset: 0; touch-action: none; cursor: pointer; } body.playing #overlay, body.playing #shape-mask .out, body.playing #out-bar, body.playing #stage-bar { display: none; }
 .play-bar { display: flex; align-items: center; gap: 12px; padding: 6px 12px; min-height: 44px; background: var(--accent); color: #fff; } .play-bar[hidden] { display: none; } .play-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .play-bar .btn { color: var(--text); flex: none; }
+.act-on { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; } .parts > .act-row { margin: 8px 0; } .parts .act .btn { justify-self: start; } .sides { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; } .sides label { display: inline-flex; align-items: center; gap: 6px; }
+.act-row > .own-color, .act-row > .sides { flex: 1 1 0; min-width: 0; }

@@ -11,6 +11,7 @@ import { isCName } from '../core/model.js';
 import { UNITS, GRID_DEFAULTS, clampSpacing, convertSpacing, dpiOf, gridStep } from '../core/grid.js';
 import { outlineOf, place, isRect, withDefaults, simplifyClosed, toFraction, shapeCenter, arrangeOnCircle } from '../core/shape.js';
 import { fontsForm, bindFonts, pickIcon, iconPicture } from './fonts.js';
+import { lookForm, bindLook } from './look.js';
 import { actionsForm, bindActions } from './actions.js';
 import { svgToPoints } from './svg-import.js';
 
@@ -82,6 +83,7 @@ export class Props {
 			const parts = def.props.filter((p) => p.part), own = parts.filter((p) => val(p)).length;
 			if (parts.length) html += `<details class="parts" data-fold="parts"${fold.parts ? ' open' : ''}><summary>Colours${own ? ` <small>${own} of your own</small>` : ''}</summary>${parts.map((p) => this.field(p, val(p))).join('')}${own ? '<div class="row-btns"><button class="btn" type="button" data-parts-back>All back to the theme</button></div>' : ''}</details>`;
 		}
+		if (def) html += lookForm(app, w);
 		if (def) html += actionsForm(app, app.screen(), w);
 		html += '<h3>State</h3>';
 		html += `<div class="f"><span>Hidden</span><input type="checkbox" data-key="hidden"${w.hidden ? ' checked' : ''}></div>`;
@@ -164,6 +166,7 @@ export class Props {
 			};
 			f.onkeydown = (e) => { if (e.key === 'Enter' && f.tagName !== 'TEXTAREA') f.blur(); };
 		}
+		bindLook(app, this.el, w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Look')));
 		bindActions(app, this.el, app.screen(), w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Events')));
 		this.bindFolds();
 		const back = this.el.querySelector('[data-parts-back]');

@@ -4,6 +4,7 @@
  * tests can use it in Node too. */
 
 import { resolveProp, fontPlan } from '../core/text.js';
+import { lookScene } from '../core/look.js';
 import { THEME_COLOURS } from '../core/theme.js';
 
 const RS = '\x1e', FS = '\x1f';
@@ -29,6 +30,7 @@ export function buildScene(design, screen, tk, theme, allFonts = false) {
 		Object.assign(props, w.props);
 		const f = [clean(w.type), Math.round(w.x), Math.round(w.y), Math.round(w.w), Math.round(w.h), (w.hidden ? 1 : 0) | (w.disabled ? 2 : 0) | (w.actions?.length ? 4 : 0)];
 		for (const [k, v] of Object.entries(props)) if (v !== '' || !/^(c_|text_color)/.test(k)) f.push(clean(k), val(resolveProp(def?.props?.find((p) => p.key === k), v, design, tk.mono, props)));
+		if (!tk.mono && w.look) f.push('look', lookScene(w.look, design));
 		recs.push(f.join(FS));
 	}
 	return recs.join(RS);

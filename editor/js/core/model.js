@@ -3,6 +3,7 @@
  * It has a format name and a version number. migrate() brings older files
  * up to the current version, so old designs always open. */
 
+import { cleanLook } from './look.js';
 import { THEME_COLOURS } from './theme.js';
 import { GRID_DEFAULTS, normalizeGrid } from './grid.js';
 import { SHAPE_DEFAULT, normalizeShape, shapeProblems } from './shape.js';
@@ -151,6 +152,7 @@ const migrations = {
 	},
 	/* 6 -> 7: widgets and screens can have actions (events without code, see
 	 * core/actions.js). Old designs have none. */
+	/* also in 7: widget.look, see core/look.js */
 	6(old) { return { ...JSON.parse(JSON.stringify(old)), version: 7 }; },
 };
 
@@ -197,6 +199,7 @@ export function validate(d) {
 			if (typeof w.type !== 'string') err.push('Widget "' + w.id + '" has no type.');
 			for (const k of ['x', 'y', 'w', 'h']) if (typeof w[k] !== 'number') err.push('Widget "' + w.id + '" needs a number ' + k + '.');
 			err.push(...actionProblems(w.actions, `Widget "${w.id}"`));
+			if (w.look !== undefined) { try { cleanLook(w.look, null, (m) => { throw new Error(m); }); } catch (e) { err.push(`Widget "${w.id}": ${e.message}`); } }
 			if (w.props && typeof w.props !== 'object') err.push('Widget "' + w.id + '" props must be an object.');
 		}
 	}

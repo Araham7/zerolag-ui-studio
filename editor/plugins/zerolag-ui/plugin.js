@@ -22,7 +22,7 @@ const W = (type, name, group, c, w, h, props = [], extra = {}) => ({ type, name,
 const widgets = [
 	/* 1. Basic (17; zerolag-ui lists the two codes as their own group) */
 	W('container', 'Container', 'Basic', 'zl_ui_obj_create', 120, 80, [S('layout', 'Layout', 'none', ['none', 'row', 'column'])]),
-	W('label', 'Label', 'Basic', 'zl_ui_label_create', 100, 24, [T('text', 'Text', 'Label'), S('align', 'Align', 'left', ['left', 'center', 'right']), S('size', 'Font', 'normal', ['small', 'normal', 'large', 'title', 'huge']), S('mode', 'Long text', 'wrap', ['wrap', 'clip', 'dots', 'scroll']), F()]),
+	W('label', 'Label', 'Basic', 'zl_ui_label_create', 100, 24, [T('text', 'Text', 'Label'), S('align', 'Align', 'left', ['left', 'center', 'right']), S('size', 'Font', 'normal', ['small', 'normal', 'large', 'title', 'huge']), S('mode', 'Long text', 'wrap', ['wrap', 'clip', 'dots', 'scroll']), N('letter', 'Letter spacing (px)', 0, -10, 40), N('line', 'Line spacing (px)', 0, -20, 60), B('underline', 'Underline', false), B('strike', 'Line through', false), B('markup', 'Coloured pieces: [#ff8800]text[/]', false), F()]),
 	W('button', 'Button', 'Basic', 'zl_ui_button_create', 100, 40, [T('text', 'Text', 'Button'), S('kind', 'Kind', 'filled', ['filled', 'outline', 'text', 'danger', 'round'])]),
 	W('checkbox', 'Checkbox', 'Basic', 'zl_ui_checkbox_create', 120, 28, [T('text', 'Text', 'Wi-Fi'), B('checked', 'Checked', true)]),
 	W('radio', 'Radio button', 'Basic', 'zl_ui_radio_create', 110, 28, [T('text', 'Text', 'Low'), B('checked', 'On', false)]),

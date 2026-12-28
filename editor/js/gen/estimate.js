@@ -11,6 +11,13 @@ import { findImage, imageBytes } from '../image/store.js';
 import SIZES from './sizes.js';
 import { ownSets } from '../core/text.js';
 
+/* what a look of its own and the label extras take in the pool (measured on 64 bit, which needs more than a board) */
+function extraPool(w) {
+	let n = w.look ? 100 + 96 * Object.keys(w.look).filter((k) => k !== 'ms').length : 0;
+	if (w.type === 'label' && ['letter', 'line', 'underline', 'strike', 'markup'].some((k) => Number(w.p[k]))) n += 72 + (Number(w.p.markup) ? 48 + new TextEncoder().encode(w.p.text || '').length + 16 * (String(w.p.text).split('[#').length - 1) : 0);
+	return n;
+}
+
 export function estimate(ir) {
 	const S = SIZES[ir.edition];
 	if (!S) return { flash: 0, ram: 0, pool: 32768, exact: false, arch: '' };
@@ -41,6 +48,7 @@ export function estimate(ir) {
 		for (const id of ir.fonts.images) { const r = findImage(ir.design, id); flash += imageBytes(r) + 12 * r.frames.length; }
 	}
 	if (ir.edition !== 'full') for (const p of new Set(all.filter((w) => w.type === 'image' && w.p.src).map((w) => w.p.src))) flash += (p.length - 5) / 2;
+	if (ir.edition === 'full' && all.some((w) => w.look)) flash += 7000;   /* w_look.c and the gradients */
 	/* full: the object pool holds the widgets of the screen that is shown */
 	let pool = 0;
 	if (ir.edition === 'full') {
@@ -49,7 +57,7 @@ export function estimate(ir) {
 		let most = 0, second = 0;
 		for (const s of ir.screens) {
 			let p = S.poolBase;
-			for (const w of s.widgets) if (w.known) p += S.pool[w.type] ?? S.poolUnknown;
+			for (const w of s.widgets) if (w.known) p += (S.pool[w.type] ?? S.poolUnknown) + extraPool(w);
 			if (p > most) { second = most; most = p; } else second = Math.max(second, p);
 		}
 		if (two) most += second;

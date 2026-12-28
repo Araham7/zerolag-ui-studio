@@ -263,6 +263,9 @@ await bad('loadDesign', { design: { format: 'x' } }, /not a zerolag-ui Studio de
 	const r = await T('playSteps', { screen: S[0], steps: [{ tap: 'nxt' }, { tap: 'nxt' }] });
 	assert.deepEqual([r.screen, r.values.sl, r.events.filter((e) => e.when === 'click').length], [S[0], 24, 2]); assert.equal(Buffer.from(r.image, 'base64').subarray(1, 4).toString(), 'PNG');
 	assert.equal((await call('playSteps', { screen: S[0], steps: [{ hold: 'nxt' }], picture: false })).screen, S[1]); assert.equal((await call('playSteps', { screen: S[0], steps: [{ hold: 'nxt' }, { swipe: 'right' }], picture: false })).screen, S[0]);
+	const lk = await T('setLook', { id: 'nxt', look: { normal: { colors: ['tomato', 'gold'], angle: 45, shadow: 8 }, pressed: { fill: 'color', colors: ['lime'] }, ms: 150 } }); assert.deepEqual(lk.look.normal, { colors: ['#ff6347', '#ffd700'], angle: 45, shadow: 8, fill: 'linear' });
+	assert.match((await call('exportCode', { target: 'c' })).files['ui_gen.c'], /ZL_UI_GRAD_LINEAR, 2, 45, \{ 0xff6347, 0xffd700 \}[\s\S]*zl_ui_look_fill\(o, ZL_UI_STATE_PRESSED, 0x00ff00\);[\s\S]*zl_ui_look_transition\(o, 150\)/);
+	await bad('setLook', { id: 'nxt', look: { hover: { radius: 1 } } }, /no state "hover"/); await bad('setLook', { id: 'nxt', look: { normal: { glow: 1 } } }, /no such setting/); await bad('setLook', { id: 'nxt', look: { normal: { radius: 900 } } }, /0 to 255/); assert.equal((await call('setLook', { id: 'nxt', look: {} })).look, null);
 	await bad('playSteps', { steps: [{ tap: 'zz' }] }, /no widget "zz"/);
 	await call('renameWidget', { id: 'sl', newId: 'speed' }); assert.equal((await call('listWidgets', { screen: S[0] }))[0].actions[0].to, 'speed', 'actions follow a rename'); await call('undo'); assert.equal((await call('listWidgets', { screen: S[0] }))[0].actions[0].to, 'sl');
 	assert.match((await call('exportCode', { target: 'c' })).files['ui_gen.c'], /ui_go_anim\(UI_SCREEN_\w+, ZL_UI_SCR_MOVE_LEFT, 250\)/);

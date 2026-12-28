@@ -70,7 +70,7 @@ If the picture is mirrored, set `lcd.mirror = 1`. If a GC9A01 or ST7796S module 
 
 A design with a round or other shaped display also gets the table of the rows the glass shows (`ui_visible_rows`), and every main program sets `disp.visible = UI_VISIBLE_ROWS;` before `zl_ui_init()`. For a rectangle it is `NULL`. See [display-shapes.md](display-shapes.md#option-b-the-shape-in-exported-code).
 
-The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`0f1d7e6`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
+The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`9d07c0d`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
 
 ## The three ways to save an export
 

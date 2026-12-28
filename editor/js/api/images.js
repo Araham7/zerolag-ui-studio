@@ -2,6 +2,7 @@
 /* The Command API's picture commands. The work is done by the same code as
  * the image editor (editor/js/image/), in a browser tab and in Node.js. */
 
+import { lookImages } from '../core/look.js';
 import { parseColor, toHex, COLOR_HELP } from '../core/color.js';
 import * as O from '../image/ops.js';
 import * as F from '../image/formats.js';
@@ -85,7 +86,7 @@ export function imageCommands({ fail, tkOf, screenOf, outside }) {
 		listImages: {
 			description: 'Pictures of the design: id (for the "src" setting of an image widget), size, format, frames, flash bytes and which widgets show them.',
 			input: obj({}),
-			run(c) { const d = c.model.design; return { images: (d.assets?.images || []).map((r) => ({ ...brief(r), usedBy: d.screens.flatMap((s) => s.widgets.filter((w) => w.type === 'image' && w.props.src === r.id).map((w) => w.id)) })) }; },
+			run(c) { const d = c.model.design; return { images: (d.assets?.images || []).map((r) => ({ ...brief(r), usedBy: d.screens.flatMap((s) => s.widgets.filter((w) => (w.type === 'image' && w.props.src === r.id) || lookImages(w.look).includes(r.id)).map((w) => w.id)) })) }; },
 		},
 		listImageTools: {
 			description: 'What the image editor can do: the steps, all effects with their settings (enhance, edges, negative, remove background...), pixel formats, palettes, dithering, C libraries and file types.',

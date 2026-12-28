@@ -100,6 +100,9 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		zl_ui_set_text_align(o, (uint8_t)pick(S("align", "left"), A, 3, 0));
 		zl_ui_set_font(o, zs_own_font(S("font", ""), font_named(S("size", "normal"))));
 		zl_ui_label_set_mode(o, (uint8_t)pick(S("mode", "wrap"), M, 4, 0));
+		if (I("letter", 0) || I("line", 0)) zl_ui_label_set_spacing(o, (int8_t)I("letter", 0), (int8_t)I("line", 0));
+		if (I("underline", 0) || I("strike", 0)) zl_ui_label_set_decor(o, (uint8_t)((I("underline", 0) ? ZL_UI_UNDERLINE : 0) | (I("strike", 0) ? ZL_UI_STRIKE : 0)));
+		if (I("markup", 0)) zl_ui_label_set_markup(o, true);
 	} else if (IS("button")) {
 		o = zl_ui_button_create(scr, S("text", "Button"));
 		static const char *const K[] = { "filled", "outline", "text", "danger", "round" };
@@ -424,6 +427,50 @@ void zs_full_build(const zs_scene *s)
 	zs_full_widgets(s, zl_ui_screen());
 }
 
+/* the look of a widget: see lookScene() in editor/js/core/look.js */
+static int field(const char **p, char *b, int n)        /* the next "a," or "a" */
+{
+	int k = 0;
+	while (**p && **p != ',' && **p != ';' && **p != '|') { if (k < n - 1) b[k++] = **p; (*p)++; }
+	b[k] = 0;
+	if (**p == ',') (*p)++;
+	return k;
+}
+static int num(const char **p) { char b[40]; field(p, b, sizeof b); return dec(b); }
+static zl_color hex(const char **p) { char b[40]; field(p, b, sizeof b); return (zl_color)strtoul(b, NULL, 16); }
+static void looks(zl_ui_obj *o, const char *p)
+{
+	while (*p) {
+		if (*p == 'm') { p += 2; zl_ui_look_transition(o, (uint16_t)num(&p)); }
+		else {
+			uint8_t st = (uint8_t)(*p++ - '0');
+			while (*p == ';') {
+				char k = p[1];
+				p += 3;
+				if (k == 'g') {
+					zl_ui_gradient g = { (uint8_t)num(&p), 0, 0, { 0 }, { 0 } };
+					g.angle = (int16_t)num(&p);
+					while (*p && *p != ';' && *p != '|' && g.stops < ZL_UI_STOPS) { g.color[g.stops] = hex(&p); g.at[g.stops++] = (uint8_t)num(&p); }
+					if (g.stops == 1) zl_ui_look_fill(o, st, g.color[0]); else zl_ui_look_gradient(o, st, &g);
+				} else if (k == 'i') {
+					char id[72]; int n; const uint16_t *ms;
+					field(&p, id, sizeof id);
+					const zl_ui_image_dsc *m = zs_own_image(id, &n, &ms);
+					bool tile = num(&p);
+					if (m) zl_ui_look_image(o, st, m, tile);
+				} else if (k == 's') { zl_color c = hex(&p); int a = num(&p), s = num(&p), x = num(&p), y = num(&p); zl_ui_look_shadow(o, st, c, (uint8_t)a, (uint8_t)s, (int8_t)x, (int8_t)y); }
+				else if (k == 'o') { zl_color c = hex(&p); int w = num(&p), g = num(&p); zl_ui_look_outline(o, st, c, (uint8_t)w, (uint8_t)g); }
+				else if (k == 'b') { zl_color c = hex(&p); int w = num(&p), g = num(&p); zl_ui_look_border(o, st, c, (uint8_t)w, (uint8_t)g); }
+				else if (k == 'r') zl_ui_look_radius(o, st, (uint8_t)num(&p));
+				else if (k == 't') zl_ui_look_text(o, st, hex(&p));
+				else if (k == 'a') zl_ui_look_opa(o, st, (uint8_t)num(&p));
+				while (*p && *p != ';' && *p != '|') p++;
+			}
+		}
+		while (*p && *p++ != '|') { }
+	}
+}
+
 void zs_full_widgets(const zs_scene *s, zl_ui_obj *scr)
 {
 	n_made = 0; shown = s;
@@ -445,6 +492,7 @@ void zs_full_widgets(const zs_scene *s, zl_ui_obj *scr)
 			uint32_t c = zs_c(w, PARTS[k].key, NO_COLOR);
 			if (c != NO_COLOR) zl_ui_set_color(o, PARTS[k].part, c);
 		}
+		if (*zs_s(w, "look", "")) looks(o, zs_s(w, "look", ""));
 		if (strcmp(w->type, "shade")) {          /* the shade always covers the whole screen */
 			zl_ui_set_pos(o, (zl_coord)w->x, (zl_coord)w->y);
 			zl_ui_set_size(o, (zl_coord)w->w, (zl_coord)w->h);

@@ -29,6 +29,7 @@ function pack(tk, W, H, pad, tag) {
 
 import { readFileSync } from 'node:fs';
 import { imageWidgets, ownAssets, TEXTS } from './assets.mjs';
+import { packImage } from '../../editor/js/image/store.js';
 import { migrate, normalize } from '../../editor/js/core/model.js';
 
 export function examples(reg) {
@@ -110,5 +111,14 @@ export function examples(reg) {
 		{ id: 'm', type: 'msgbox', x: 2, y: 30, w: 110, h: 30, props: { title: 'A very long title that goes on and on and on past 46', text: 'Text', buttons: 'No\nYes' } },
 		{ id: 'big', type: 'label', x: 300, y: -5, w: 400, h: 10, props: { text: 'off screen' } },
 	] }], 'Lite tricky') });
+	/* looks: every kind, every state, on widgets of different kinds; label extras */
+	const LK = [{ fill: 'color', colors: ['#ff8800'], radius: 0 }, { fill: 'linear', colors: ['#ff0000', '#00ff00', '#0000ff'], at: [0, 20, 100], angle: 30, shadow: 10, shadow_color: '#00ffff', shadow_opa: 80, shadow_x: -6, shadow_y: 5 },
+		{ fill: 'radial', colors: ['#ffffff', '#7c3aed'], outline: 3, outline_color: '#22c55e', outline_gap: 2, text: '#101010' }, { fill: 'conic', colors: ['#f00000', '#00f000', '#0000f0', '#f00000'], angle: 200, border: 4, border_color: '#ffffff', sides: ['left', 'bottom'], radius: 12 },
+		{ image: 'pic', tile: true, opacity: 60 }, { border: 3, border_color: '#ff00ff', radius: 255, shadow: 6 }];
+	const LT = ['button', 'label', 'card', 'slider', 'gauge', 'container'];
+	const lw = LT.flatMap((type, y) => LK.map((l, x) => ({ id: `${type}_${x}`, type, x: 14 + x * 78, y: 12 + y * 52, w: 64, h: 38, props: { text: 'Ab' }, hidden: false, disabled: x === 1, look: { normal: l, disabled: { fill: 'color', colors: ['#404040'], opacity: 80 }, checked: { radius: 3 }, ms: 100 } })));
+	const L2 = (id, y, text, props) => ({ id, type: 'label', x: 10, y, w: 300, h: 44, props: { text, ...props }, hidden: false, disabled: false });
+	const pic = packImage('pic', 'pic', 'rgb565', [{ img: { w: 8, h: 8, d: Uint8ClampedArray.from({ length: 256 }, (_, k) => (k % 4 === 3 ? 255 : (k * 37) & 255)) }, ms: 0 }], {});
+	for (const [n, color] of [['565', 'rgb565'], ['888', 'xrgb8888']]) { const d = base('zerolag-ui', 'custom', 480, 320, color, 'dark', [{ id: 'looks', name: 'Looks', widgets: lw }, { id: 'texts', name: 'Texts', widgets: [L2('a1', 10, 'Wide letters\nand lines', { letter: 3, line: 6 }), L2('a2', 70, 'Under and through', { underline: true, strike: true, size: 'large' }), L2('a3', 120, 'Speed [#ff8800]1450[/] rpm [[x] [#22c55e]ok', { markup: true }), L2('a4', 170, 'नमस्ते [#ff0000]दुनिया[/]', { markup: true, underline: true }), L2('a5', 220, 'A long text with [#00ffff]dots at the end of it', { markup: true, mode: 'dots', letter: 2, w: 100 })] }], 'Looks'); d.assets.images = [pic]; out.push({ name: 'looks-' + n, design: d }); }
 	return out;
 }

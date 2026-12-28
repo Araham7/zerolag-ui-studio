@@ -16,7 +16,7 @@
 #include "zl_ui.h"
 
 #define ZS_MAX_WIDGETS 256
-#define ZS_MAX_PROPS   24
+#define ZS_MAX_PROPS   32
 
 typedef struct {
 	const char *type;

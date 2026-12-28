@@ -11,6 +11,7 @@
  * - Your own fonts and icons are pictures at fixed sizes, kept in
  *   design.assets (docs/fonts-and-icons.md). */
 
+import { lookImages } from './look.js';
 import { findImage, imageData, liteImage, imageProblems } from '../image/store.js';
 import { ZL_FORMATS } from '../image/formats.js';
 import { ICONS } from './icon-names.js';
@@ -115,6 +116,7 @@ export function fontPlan(design, tk, screen) {
 	const own = new Set(), pics = new Set();
 	for (const s of screens) for (const w of s.widgets) {
 		const def = defs.get(w.type);
+		for (const v of lookImages(w.look)) if (findImage(design, v)) pics.add(v);
 		for (const p of def?.props || []) {
 			const v = w.props?.[p.key] ?? p.default;
 			if (p.kind === 'font') { if (v) own.add(v); continue; }

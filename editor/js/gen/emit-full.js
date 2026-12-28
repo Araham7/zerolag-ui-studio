@@ -6,6 +6,7 @@
  * output natively and checks it against the WebAssembly preview, pixel for
  * pixel, for every widget. */
 
+import { lookCode } from '../core/look.js';
 import { WHEN, actionCode } from '../core/actions.js';
 import { cInt, cFixed, cColor, lines } from './ir.js';
 import { PART_C } from '../../plugins/zerolag-ui/parts.js';
@@ -158,6 +159,9 @@ function widget(w, use, ir) {
 		const f = FONTS.includes(S('size', 'normal')) ? S('size', 'normal') : 'normal';
 		add(`zl_ui_set_font(o, ${ownFont(ir, p.font, 'th->' + f, f)});`);
 		add(`zl_ui_label_set_mode(o, ${MODE[pick(S('mode', 'wrap'), ['wrap', 'clip', 'dots', 'scroll'], 0)]});`);
+		if (I('letter', 0) || I('line', 0)) add(`zl_ui_label_set_spacing(o, ${I('letter', 0)}, ${I('line', 0)});`);
+		if (I('underline', 0) || I('strike', 0)) add(`zl_ui_label_set_decor(o, ${[I('underline', 0) && 'ZL_UI_UNDERLINE', I('strike', 0) && 'ZL_UI_STRIKE'].filter(Boolean).join(' | ')});`);
+		if (I('markup', 0)) add('zl_ui_label_set_markup(o, true);   ' + ccom('[#ff8800]coloured[/] pieces'));
 		break;
 	}
 	case 'button':
@@ -496,6 +500,7 @@ export function emitFull(ir) {
 			const tc = cColor(w.p.text_color, null);   /* '' = the theme's */
 			if (tc !== null) out.push(`\t\t${w.type === 'segment_display' ? 'zl_ui_set_accent(o' : 'zl_ui_set_color(o, ZL_UI_C_TEXT'}, ${hex6(tc)});`);
 			for (const [k, n] of Object.entries(PART_C)) { const c = cColor(w.p[k], null); if (c !== null) out.push(`\t\tzl_ui_set_color(o, ZL_UI_C_${n}, ${hex6(c)});`); }
+			if (w.look) for (const l of lookCode(w.look, ir.design)) out.push('\t\t' + l);
 			out.push(`\t\t${w.type === 'shade' ? 'ui_flags(o' : `ui_place(o, ${w.x}, ${w.y}, ${w.w}, ${w.h}`}, ${(w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)});`);
 			if (extra.includes(w)) out.push('\t\tzl_ui_set_flag(o, ZL_UI_CLICKABLE, true);');
 			if (FULL_EVENTS.has(w.type) || extra.includes(w)) out.push(`\t\tzl_ui_set_cb(o, cb_${w.id}, NULL);`);

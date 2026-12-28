@@ -156,6 +156,16 @@ The code starts with the theme and puts your colours in (`zl_ui_theme_preset`, t
 
 The widget changes while you turn; **Done** makes one undo step, **Cancel** puts the old colour back.
 
+## A look of its own
+
+![A slider with a gradient, an outline and a shadow](screens/look-laptop.png)
+
+**Look** in Properties gives one widget its own background (a colour, or a gradient: straight at any angle, from the middle, or around, with up to 4 colours), a picture behind it, shadow, outline, border sides, corners, text colour and opacity. Start with one of the six **Ready looks** (Sunset, Ocean, Neon, Metal, Block, Ring) and change it.
+
+**State** chooses what you change: Normal, On / checked, Focused, Pressed or Disabled. A state holds only what is different. **Soft change** is the time from one state to the next. See it with **Play**.
+
+A label also has letter spacing, line spacing, underline, line through and coloured pieces: switch on **Coloured pieces** and write `Speed [#ff8800]1450[/] rpm`.
+
 ## Events without code, and Play
 
 ![A slider with an event](screens/events-laptop.png)

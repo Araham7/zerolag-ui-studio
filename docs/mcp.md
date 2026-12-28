@@ -69,6 +69,7 @@ All [Command API](api.md#commands) commands are tools, with the same names, desc
 | `setThemeColors` | an own theme: any of its 12 colours for the whole app |
 | `convertColor` | one colour in every notation, with RGB565 for C code |
 | `bringInside` | after a change of board: brings widgets back onto the screen |
+| `setLook` | gradients, shadows, outlines, borders and corners of one widget, also for pressed, checked, focused and disabled |
 | `setActions` | events without code: a tap goes to a screen, a swipe goes back, a switch hides a widget |
 | `playSteps` | **the AI uses its own app**: taps, swipes and drags, and gets the events, the values and a picture back |
 | `renderPreview` | **a PNG of a screen, drawn by zerolag-ui itself**: the AI looks at its work and fixes overlaps (returned as an MCP image) |

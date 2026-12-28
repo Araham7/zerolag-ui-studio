@@ -78,11 +78,17 @@ async function work(name, page, shot, phone) {
 	rows.parts = await places(page); await shot('3c-parts'); await page.locator('[data-parts-back]').click(); await wait(120); assert.equal(await pv('c_primary') + await pv('c_knob'), ''); await st(() => { zlStudio.cmds.undo(); }); assert.equal(await pv('c_knob'), '#ffe0b0');
 	/* own theme colour */
 	await st(() => zlStudio.select([])); await wait(150); const th = page.locator('details[data-fold=theme]'); await th.locator('summary').click(); const tcc = th.locator('.own-color:has([data-tc=primary]) .cc'); await tcc.scrollIntoViewIfNeeded(); await tcc.click(); await wait(80); await page.locator('.cw-code input').fill('#22c55e'); await page.keyboard.press('Enter'); await wait(150); assert.deepEqual(await st(() => zlStudio.model.design.colors), { primary: '#22c55e' }); await shot('3d-theme'); await st(() => { zlStudio.cmds.undo(); }); assert.deepEqual(await st(() => zlStudio.model.design.colors), {}); await st(() => zlStudio.select(['sli']));
+	/* a look of its own */
+	await st(() => zlStudio.select(['sli'])); await wait(150); const was0 = await st(() => JSON.stringify(zlStudio.model.design.screens));
+	const lk = page.locator('details[data-fold-look]'), choose = (q, v) => page.evaluate(([a, b]) => { const e = document.querySelector(a); e.value = b; e.dispatchEvent(new Event('change', { bubbles: true })); }, [q, v]);
+	await lk.locator('summary').first().click(); await choose('[data-l-ready]', 'ocean'); await wait(150); await choose('[data-l-state]', 'pressed'); await wait(100); assert.ok(await page.locator('[data-l=fill]').count()); await choose('[data-l-state]', 'normal'); await wait(100);
+	await page.locator('[data-l-on=outline]').click(); await wait(100); assert.equal(await st(() => { const l = zlStudio.screen().widgets.find((w) => w.id === 'sli').look; return l.normal.fill + l.normal.outline + l.ms; }), 'linear2150');
+	await lk.locator('summary').first().scrollIntoViewIfNeeded(); rows.look = await places(page); await shot('3g-look'); await st(() => { zlStudio.cmds.undo(); zlStudio.cmds.undo(); }); assert.equal(await st(() => JSON.stringify(zlStudio.model.design.screens)), was0, 'the look is undone'); await wait(100); await lk.locator('summary').first().click();
 	/* events without code, and Play: the design runs in the canvas */
 	await st(() => zlStudio.select(['sli'])); await wait(150); const before = await st(() => JSON.stringify(zlStudio.model.design.screens));
-	await page.locator('[data-a-add]').scrollIntoViewIfNeeded(); await page.locator('[data-a-add]').click(); await wait(150); await st(() => { const A = document.querySelector('.act select[data-a=do]'); A.value = 'theme'; A.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(150);
+	await page.locator('[data-a-add]').scrollIntoViewIfNeeded(); await page.locator('[data-a-add]').click(); await wait(150); await st(() => { const A = document.querySelector('.act[data-act-i] select[data-a=do]'); A.value = 'theme'; A.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(150);
 	assert.deepEqual(await st(() => zlStudio.model.design.screens.find((q) => q.id === zlStudio.state.screen).widgets.find((w) => w.id === 'sli').actions.map((a) => [a.when, a.do])), [['click', 'theme']]);
-	await page.locator('.act').scrollIntoViewIfNeeded(); rows.events = await places(page); await shot('3e-events');
+	await page.locator('.act[data-act-i]').first().scrollIntoViewIfNeeded(); rows.events = await places(page); await shot('3e-events');
 	if (phone) await st(() => zlStudio.sheetOpen?.('props', false)); await wait(300);
 	await st(() => zlStudio.play.start()); await page.waitForFunction(() => zlStudio.play.on); await wait(500);
 	const lay = await page.locator('.play-layer').boundingBox(), sl = await st(() => { const d = zlStudio.model.design, w = zlStudio.screen().widgets.find((x) => x.id === 'sli'); return [w.x / d.display.w, (w.y + w.h / 2) / d.display.h, w.w / d.display.w]; });

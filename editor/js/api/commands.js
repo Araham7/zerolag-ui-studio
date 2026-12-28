@@ -23,6 +23,7 @@ import { reactIconsIn } from '../core/react-icons.js';
 import { findOnline, addOnlineIcon, addGoogleFont, putIcon, googleFonts, packInfo } from '../core/online.js';
 import { outsideWidgets, bringInside } from '../core/shape.js';
 import { buildScene } from '../render/scene.js';
+import { cleanLook } from '../core/look.js';
 import { Player } from '../render/player.js';
 import { WHEN, SCREEN_WHEN, DO, ANIMS, actionProblem, setKind } from '../core/actions.js';
 import { encodePNG, toBase64 } from './png.js';
@@ -81,7 +82,7 @@ function checkProps(def, props, design) {
 	}
 }
 function outside(d, w) { return w.x < 0 || w.y < 0 || w.x + w.w > d.display.w || w.y + w.h > d.display.h; }
-const brief = (w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.actions?.length ? { actions: w.actions } : {}) });
+const brief = (w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.actions?.length ? { actions: w.actions } : {}) });
 
 /* ------------------------------------------------ icons and fonts */
 const FONT_KINDS = { sans: 's', serif: 'e', display: 'd', handwriting: 'h', code: 'm' };
@@ -372,6 +373,18 @@ export const COMMANDS = {
 			for (const k of ['hidden', 'disabled']) if (k in a) { before[k] = !!w[k]; after[k] = a[k]; }
 			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before, after }], 'State'));
 			return brief(w);
+		},
+	},
+	setLook: {
+		description: 'The look of one widget: background, shadow, outline, border, corners, text colour, opacity, for each state. look: { normal: {...}, pressed: {...}, checked: {...}, focused: {...}, disabled: {...}, ms: time of the soft change between states }. ' +
+			'Keys of a state: fill (color, linear, radial, conic), colors (1 to 4, any colour code), at (where each colour is, 0 to 100), angle (0 to the right, 90 down), image (id of a picture of the design), tile; shadow (size), shadow_color, shadow_opa (%), shadow_x, shadow_y; outline (width), outline_color, outline_gap; border (width), border_color, sides (left, top, right, bottom); radius; text (colour); opacity (%). ' +
+			'It replaces the whole look; {} takes it away. Labels also have the settings letter, line, underline, strike and markup (setProps). Not for zerolag-ui lite.',
+		input: obj({ id: { type: 'string' }, look: { type: 'object' } }, ['id', 'look']),
+		run(c, a) {
+			if (tkOf(c).mono) fail('Looks are for zerolag-ui (color screens), not for zerolag-ui lite.');
+			const { s, w } = findWidget(c, a.id), look = cleanLook(a.look, c.model.design, fail);
+			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before: { look: w.look }, after: { look } }], 'Look of ' + w.id));
+			return { id: w.id, look: look || null };
 		},
 	},
 	setActions: {

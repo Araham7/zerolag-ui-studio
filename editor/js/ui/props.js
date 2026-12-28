@@ -154,6 +154,7 @@ export class Props {
 			};
 			f.onkeydown = (e) => { if (e.key === 'Enter' && f.tagName !== 'TEXTAREA') f.blur(); };
 		}
+		for (const b of this.el.querySelectorAll('[data-img]')) b.onclick = () => (b.dataset.img === 'open' ? app.images.pick((id) => app.images.use(id)) : app.images.edit(w.props.src));
 		this.el.querySelector('[data-act="dup"]').onclick = () => app.duplicate();
 		this.el.querySelector('[data-act="del"]').onclick = () => app.deleteSelected();
 		this.el.querySelector('[data-act="front"]').onclick = () => app.toFront();
@@ -165,6 +166,10 @@ export class Props {
 		case 'bool': return `<div class="f">${lab}<input type="checkbox" data-key="${k}"${v ? ' checked' : ''}></div>`;
 		case 'number': return `<div class="f">${lab}<input type="number" data-key="${k}" data-kind="number" value="${esc(v)}"${p.min !== undefined ? ` min="${p.min}"` : ''}${p.max !== undefined ? ` max="${p.max}"` : ''} step="any"></div>`;
 		case 'icon': return `<div class="f">${lab}<button class="btn icon-pick" type="button" data-icon="${p.key}" data-set="${p.set && w.props.px === '8' ? 'lite8' : p.set || ''}"><i></i>${esc(v || 'none')}</button></div>`;
+		case 'image': {
+			const pics = this.app.model.design.assets?.images || [];
+			return `<div class="f">${lab}<select data-key="${k}"><option value="">${pics.length ? '(choose)' : '(none yet)'}</option>${pics.map((x) => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.id)} (${x.w} × ${x.h})</option>`).join('')}</select></div><div class="row-btns"><button class="btn" type="button" data-img="open">${icon('image')} Open a picture</button>${pics.some((x) => x.id === v) ? `<button class="btn" type="button" data-img="edit">${icon('edit')} Edit</button>` : ''}</div>`;
+		}
 		case 'font': {
 			const own = this.app.model.design.assets?.fonts || [];
 			return own.length ? `<div class="f">${lab}<select data-key="${k}"><option value="">(app font)</option>${own.map((f) => `<option value="${esc(f.id)}"${f.id === v ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>` : '';

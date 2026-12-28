@@ -5,9 +5,11 @@
 // change settings, check the picture, export code. Model Context Protocol
 // over stdio (JSON-RPC 2.0, one message per line). No packages needed.
 //
-//   node tools/mcp/server.mjs [--design file.json] [--allow-write folder] [--live [port]]
+//   node tools/mcp/server.mjs [--design file.json] [--allow-read folder] [--allow-write folder] [--live [port]]
 //
 //   --design       open this design at start (else a new one on an ESP32 screen)
+//   --allow-read   let the tool addImageFile open pictures, only from inside this
+//                  folder (off by default; the --allow-write folder can be read too)
 //   --allow-write  let the tools saveDesign and exportToFolder write files, only
 //                  inside this folder (off by default: the server writes nothing)
 //   --live         also listen on 127.0.0.1:port (default 8787) for an open
@@ -20,17 +22,18 @@
 // Fonts. They send the icon or font name, never the design.
 
 import { createInterface } from 'node:readline';
-import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
-import { resolve, dirname, join, sep } from 'node:path';
+import { readFile, writeFile, mkdir, access, realpath, stat } from 'node:fs/promises';
+import { resolve, dirname, join, sep, basename } from 'node:path';
 import { randomInt } from 'node:crypto';
 import { createHeadlessStudio } from '../../editor/js/api/headless.js';
-import { StudioAPI, ApiError } from '../../editor/js/api/commands.js';
+import { StudioAPI, ApiError, COMMANDS } from '../../editor/js/api/commands.js';
 import { createDesign, STUDIO_VERSION } from '../../editor/js/core/model.js';
 import { wsServer } from './ws.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k) => { const i = argv.indexOf(k); return i < 0 ? undefined : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
 const writeRoot = typeof opt('--allow-write') === 'string' ? resolve(opt('--allow-write')) : null;
+const readRoot = typeof opt('--allow-read') === 'string' ? resolve(opt('--allow-read')) : null;
 const log = (...a) => process.stderr.write('[zerolag-ui-studio mcp] ' + a.join(' ') + '\n');
 
 const core = await createHeadlessStudio();
@@ -84,6 +87,16 @@ function inside(p) {
 	if (f !== writeRoot && !f.startsWith(writeRoot + sep)) throw new ApiError(`"${p}" is outside the allowed folder ${writeRoot}.`);
 	return f;
 }
+/* a file to read: inside the allowed folders, also after following links */
+async function readable(p) {
+	const roots = [readRoot, writeRoot].filter(Boolean);
+	if (!roots.length) throw new ApiError('Reading files is off. Start the server with --allow-read <folder> (see docs/mcp.md), or give the picture to addImage as base64.');
+	for (const r of roots) {
+		const f = await realpath(resolve(r, p)).catch(() => null), R = await realpath(r).catch(() => null);
+		if (f && R && f.startsWith(R + sep)) return f;
+	}
+	throw new ApiError(`"${p}" is not in the allowed folder${roots.length > 1 ? 's' : ''} ${roots.join(' or ')}.`);
+}
 const exists = (f) => access(f).then(() => true, () => false);
 const EXTRA = {
 	liveLink: {
@@ -94,6 +107,16 @@ const EXTRA = {
 			if (a.action !== 'status') await startLive(a.port || 8787);
 			return { linked: !!live, listening: !!liveServer, port: livePort, code: liveServer ? liveCode : null,
 				tell: liveServer && !live ? `Open https://araham7.github.io/zerolag-ui-studio/ (or your local Studio), ⋯ menu > AI live link, port ${livePort}, code ${liveCode}.` : undefined };
+		},
+	},
+	addImageFile: {
+		description: 'addImage for a picture file on this computer (needs --allow-read; only files inside that folder): path instead of data, everything else the same. WebP, AVIF, SVG and PDF need a linked Studio tab (liveLink).',
+		inputSchema: (({ data, code, ...p }) => ({ type: 'object', properties: { path: { type: 'string', description: 'for example photos/logo.png' }, ...p }, required: ['path'], additionalProperties: false }))(COMMANDS.addImage.input.properties),
+		async run({ path, ...a }) {
+			if (typeof path !== 'string') throw new ApiError('addImageFile: arguments.path is missing.');
+			const f = await readable(path);
+			if ((await stat(f)).size > 40e6) throw new ApiError('The file is bigger than 40 MB.');
+			return run('addImage', { name: basename(f), ...a, data: (await readFile(f)).toString('base64') });
 		},
 	},
 	saveDesign: {
@@ -131,15 +154,15 @@ const tools = () => [...api.list(), ...Object.entries(EXTRA).map(([name, t]) => 
 const INSTRUCTIONS = 'zerolag-ui Studio designs UIs for small screens (ESP32, STM32, Raspberry Pi, Arduino Uno OLED) and writes their C code. ' +
 	'Start with getDesign or newDesign (listBoards for boards), listWidgetTypes for the widgets of that board, then addWidget / setProps / move / resize. ' +
 	'Positions are pixels on the board screen. Check the result with renderPreview (a PNG, the real pixels) and fix overlaps. exportCode gives the C files. ' +
-	'Icons: listIcons has the built-in ones; for another one use addIcon with a React Icons name (LuHouse) or findIcons. Fonts: findFonts and addFont for Google Fonts. After setBoard use bringInside when widgets are outside the screen. ' +
+	'Icons: listIcons has the built-in ones; for another one use addIcon with a React Icons name (LuHouse) or findIcons, or draw one with drawIcon. Pictures: addImage / addImageFile (photos, logos, GIF animations), editImage, convertImage (C arrays for TFT_eSPI, Adafruit GFX, U8g2, LVGL), listImageTools for the effects. Fonts: findFonts and addFont for Google Fonts. After setBoard use bringInside when widgets are outside the screen. ' +
 	'Every change is one undo step.';
 
 /* own fonts and icons are 200 KB of base64 that says nothing to an AI (saveDesign writes them) */
 function noPictures(d) {
 	const a = d.assets;
-	if (!a?.fonts?.length && !a?.icons?.length) return d;
-	const cut = ({ sizes, px, ...x }) => x;
-	return { ...d, assets: { fonts: (a.fonts || []).map(cut), icons: (a.icons || []).map(cut), note: 'pictures left out here; saveDesign writes the whole file' } };
+	if (!a?.fonts?.length && !a?.icons?.length && !a?.images?.length) return d;
+	const cut = ({ sizes, px, frames, ...x }) => (frames ? { ...x, frames: frames.length } : x);
+	return { ...d, assets: { fonts: (a.fonts || []).map(cut), icons: (a.icons || []).map(cut), images: (a.images || []).map(cut), note: 'pictures left out here; saveDesign writes the whole file' } };
 }
 
 async function handle(m) {

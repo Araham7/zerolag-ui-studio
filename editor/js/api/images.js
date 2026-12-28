@@ -1,0 +1,148 @@
+/* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
+/* The Command API's picture commands. The work is done by the same code as
+ * the image editor (editor/js/image/). In a browser tab every file Studio can
+ * open works; in Node (the MCP server alone) JPG, PNG, GIF, BMP, TIFF, PSD,
+ * TGA, QOI, PNM, XBM and C arrays do. */
+
+import * as O from '../image/ops.js';
+import * as F from '../image/formats.js';
+import { imageFrames, imageBytes, findImage } from '../image/store.js';
+import { putImage, putDrawnIcon, dropImage } from '../image/design.js';
+import { unb64 } from '../core/text.js';
+import { encodePNG, toBase64 } from './png.js';
+
+const obj = (props, required = []) => ({ type: 'object', properties: props, required, additionalProperties: false });
+const N = (d, minimum, maximum) => ({ type: 'number', description: d, ...(minimum !== undefined ? { minimum } : {}), ...(maximum !== undefined ? { maximum } : {}) });
+const zl = F.LIBS.zerolag.takes, FILES = ['png', 'gif', 'bmp', 'qoi', 'tga', 'ppm', 'pgm', 'pbm', 'xbm'];
+
+/* one change of a picture: what each "do" takes, and how it is done */
+const COLOUR = { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' };
+const STEPS = {
+	crop: { text: 'x, y, w, h: keep this part', need: ['x', 'y', 'w', 'h'], run: (m, a) => O.crop(m, a.x, a.y, a.w, a.h) },
+	trim: { text: 'cut empty edges; tolerance (12)', need: [], opt: ['tolerance'], run: (m, a) => O.trim(m, a.tolerance ?? 12) },
+	resize: { text: 'w and / or h (one alone keeps the shape); mode: stretch, fit (whole picture, empty edges), fill (edges cut); how: smooth, sharp, soft, pixel (icons, pixel art); background', need: [], opt: ['w', 'h', 'mode', 'how', 'background'],
+		run(m, a) { if (!a.w && !a.h) throw new Error('resize needs w or h'); const w = a.w || (m.w * a.h) / m.h, h = a.h || (m.h * a.w) / m.w; return O.resizeTo(m, Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), a.mode || 'stretch', a.how || 'smooth', a.background || null); } },
+	rotate: { text: 'angle in degrees, clockwise, any number; keepSize: true cuts the corners; background', need: ['angle'], opt: ['keepSize', 'background', 'how'], run: (m, a) => O.rotate(m, a.angle, { grow: !a.keepSize, bg: a.background || null, smooth: a.how !== 'pixel' }) },
+	flip: { text: 'way: horizontal (left / right) or vertical (up / down)', need: ['way'], run: (m, a) => (a.way === 'vertical' ? O.flipV(m) : O.flipH(m)) },
+	adjust: { text: 'values: ' + O.ADJUST.map((p) => `${p.key} ${p.min}..${p.max}`).join(', '), need: ['values'], run: (m, a) => { const bad = Object.keys(a.values).find((k) => !O.ADJUST.some((p) => p.key === k)); if (bad) throw new Error(`adjust has no "${bad}" (it has: ${O.ADJUST.map((p) => p.key).join(', ')})`); return O.adjust(m, a.values); } },
+	effect: { text: 'effect: an id from listImageTools; values: its settings', need: ['effect'], opt: ['values'], run(m, a) { const e = O.EFFECTS.find((x) => x.id === a.effect); if (!e) throw new Error(`no effect "${a.effect}". Effects: ${O.EFFECTS.map((x) => x.id).join(', ')}`); const bad = Object.keys(a.values || {}).find((k) => !e.params.some((p) => p.key === k)); if (bad) throw new Error(`${e.id} has no setting "${bad}" (it has: ${e.params.map((p) => p.key).join(', ') || 'none'})`); return O.effect(m, e.id, a.values); } },
+};
+const STEP = obj({ do: { type: 'string', enum: Object.keys(STEPS) }, x: N('crop'), y: N('crop'), w: N('crop, resize', 1, O.MAX_SIDE), h: N('crop, resize', 1, O.MAX_SIDE), mode: { type: 'string', enum: ['stretch', 'fit', 'fill'] }, how: { type: 'string', enum: ['smooth', 'sharp', 'soft', 'pixel'] },
+	angle: N('rotate'), keepSize: { type: 'boolean' }, background: COLOUR, way: { type: 'string', enum: ['horizontal', 'vertical'] }, tolerance: N('trim', 0, 255), values: { type: 'object' }, effect: { type: 'string' } }, ['do']);
+const STEPS_IN = { type: 'array', items: STEP, description: 'changes, done in this order: ' + Object.entries(STEPS).map(([k, s]) => `${k} (${s.text})`).join('; ') + '. Example: [{"do":"effect","effect":"nobg"},{"do":"resize","w":64},{"do":"rotate","angle":17}]' };
+const LOOK = { dither: { type: 'string', enum: Object.keys(F.DITHER), description: 'default none; floyd looks best for photos in few colours' }, level: { type: 'integer', minimum: 0, maximum: 255, description: '1-bit formats: brighter than this is on (128)' }, invert: { type: 'boolean' }, palette: { type: 'string', enum: Object.keys(F.PALETTES), description: 'palette formats; auto = the best colours of this picture' }, background: { ...COLOUR, description: 'colour under see-through parts, for formats without them' } };
+const look = (a) => ({ dither: a.dither, level: a.level, invert: a.invert, palette: a.palette, bg: a.background });
+const SOURCE = { data: { type: 'string', description: 'the picture file as base64 (JPG, PNG, GIF, BMP, TIFF, PSD, TGA, QOI, PBM / PGM / PPM; with a linked Studio tab also WebP, AVIF, SVG, PDF). With the MCP server, addImageFile reads a file for you' }, code: { type: 'string', description: 'or: C code of a picture array (drawBitmap, XBM, RGB565...); its size is read from names like logo_W 64 or from 64x64' }, page: { type: 'integer', minimum: 1, description: 'PDF: which page (1)' } };
+
+export function imageCommands({ fail, tkOf, screenOf, outside }) {
+	const target = (c) => ({ design: c.model.design, run: (x) => c.cmds.run(x) });
+	const say = (what, run) => { try { return run(); } catch (e) { return fail(`${what}: ${e.message}.`.replace(/\.\.$/, '.')); } };
+	const recOf = (c, id) => findImage(c.model.design, id) || fail(`No picture "${id}" in this design. Pictures: ${(c.model.design.assets?.images || []).map((x) => x.id).join(', ') || 'none'}. Use listImages.`);
+	const brief = (r) => ({ id: r.id, name: r.name, w: r.w, h: r.h, format: r.fmt, frames: r.frames.length, flashBytes: imageBytes(r) });
+	const framesOf = (r) => imageFrames(r).map((img, i) => ({ img, ms: r.ms[i] || 100 }));
+	async function read(c, a) {
+		if (!a.data === !a.code) fail('Give data (a file as base64) or code (C code), one of them.');
+		if (a.code) { const m = say('The code', () => F.readC(a.code)); return { frames: [{ img: m || fail('No picture was found in this code. It needs its size, for example "#define logo_W 64" and "#define logo_H 32", or 64x32 in a comment.'), ms: 100 }] }; }
+		let u; try { u = unb64(a.data.replace(/^data:[^,]*,/, '').replace(/\s+/g, '')); } catch { fail('data is not base64.'); }
+		if (!u.length) fail('data is empty.');
+		try {
+			if (c.openPicture) return await c.openPicture(u, a.name || 'picture', a.page || 1);
+			let r = await F.decode(u, a.name || '');
+			if (!r && u[0] === 0x89 && u[1] === 0x50) r = { frames: [{ img: await F.readPNG(u), ms: 100 }] };
+			if (!r && u[0] === 0xff && u[1] === 0xd8) r = { frames: [{ img: await F.readJPG(u), ms: 100 }] };
+			if (!r) throw new Error('only a browser can read this kind of file (WebP, AVIF, SVG, PDF). Link a Studio tab (liveLink) and try again, or give a PNG or JPG; for an SVG shape in one colour use addIcon');
+			const k = O.MAX_SIDE / Math.max(r.frames[0].img.w, r.frames[0].img.h);
+			return k < 1 ? { frames: r.frames.map((f) => ({ ...f, img: O.resize(f.img, f.img.w * k, f.img.h * k) })) } : r;
+		} catch (e) { return fail(`The picture was not read: ${e.message}.`); }
+	}
+	function steps(frames, list = []) {
+		list.forEach((s, i) => {
+			const S = STEPS[s.do], miss = S.need.find((k) => !(k in s)), known = ['do', ...S.need, ...(S.opt || [])], odd = Object.keys(s).find((k) => !known.includes(k));
+			if (miss) fail(`steps[${i}] (${s.do}) needs "${miss}": ${S.text}.`);
+			if (odd) fail(`steps[${i}] (${s.do}) has no "${odd}". It takes ${S.text}.`);
+			frames = say(`steps[${i}] (${s.do})`, () => frames.map((f) => ({ ...f, img: S.run(f.img, s) })));
+		});
+		return frames;
+	}
+	/* the board's format, checked */
+	function format(c, want, frames) {
+		const mono = tkOf(c).mono;
+		if (!mono) return want ? (zl.includes(want) ? want : fail(`zerolag-ui can not draw "${want}". Formats for the screen: ${zl.join(', ')}. For other formats use convertImage.`)) : O.hasAlpha(frames[0].img) ? 'argb8888' : 'rgb565';
+		if (want && want !== 'mono_page') fail('This board uses zerolag-ui lite: pictures are 1 bit (mono_page). Leave format out.');
+		return 'mono_page';
+	}
+	/* not bigger than the screen, unless asked for */
+	function fit(c, frames, off) {
+		const D = c.model.design.display, mono = tkOf(c).mono, W = mono ? Math.min(128, D.w) : D.w, H = mono ? Math.min(64, D.h) : D.h, m = frames[0].img, k = Math.min(1, W / m.w, H / m.h);
+		if (k === 1) return [frames];
+		if (off) return mono ? fail(`zerolag-ui lite takes pictures up to 128 x 64, this one is ${m.w} x ${m.h}. Add a resize step or leave fit out.`) : [frames];
+		const w = Math.max(1, Math.round(m.w * k)), h = Math.max(1, Math.round(m.h * k));
+		return [frames.map((f) => ({ ...f, img: O.resize(f.img, w, h) })), `made smaller to fit the screen (it was ${m.w} x ${m.h})`];
+	}
+
+	return {
+		listImages: {
+			description: 'Pictures of the design: id (for the "src" setting of an image widget), size, format, frames, flash bytes and which widgets show them.',
+			input: obj({}),
+			run(c) { const d = c.model.design; return { images: (d.assets?.images || []).map((r) => ({ ...brief(r), usedBy: d.screens.flatMap((s) => s.widgets.filter((w) => w.type === 'image' && w.props.src === r.id).map((w) => w.id)) })) }; },
+		},
+		listImageTools: {
+			description: 'What the image editor can do: the steps, all effects with their settings (enhance, edges, negative, remove background...), pixel formats, palettes, dithering, C libraries and file types.',
+			input: obj({}),
+			run: () => ({ steps: Object.fromEntries(Object.entries(STEPS).map(([k, s]) => [k, s.text])), effects: O.EFFECTS.map((e) => ({ id: e.id, name: e.name, group: e.group, values: Object.fromEntries(e.params.map((p) => [p.key, p.options ? p.options : p.min !== undefined ? `${p.min}..${p.max} (${p.default})` : `colour (${p.default})`])) })),
+				formats: F.PIXELS.map((p) => ({ id: p.id, name: p.name, bitsPerPixel: p.bits, onScreen: zl.includes(p.id) || p.id === 'mono_page', seeThrough: !!p.alpha, note: p.note })), palettes: Object.keys(F.PALETTES), dither: Object.keys(F.DITHER), libraries: Object.fromEntries(Object.entries(F.LIBS).map(([k, l]) => [k, { name: l.name, formats: l.takes }])), files: FILES }),
+		},
+		addImage: {
+			description: 'Add a picture to the design and (unless place is false) an image widget that shows it, as one undo step. A picture bigger than the screen is made smaller. An animated GIF plays. format: how the board keeps it (default rgb565, argb8888 with see-through parts; i4 / i8 palettes need much less flash). On zerolag-ui lite (Uno) it becomes 1 bit, up to 128 x 64.',
+			input: obj({ ...SOURCE, name: { type: 'string', description: 'file name or name; the id is made from it' }, steps: STEPS_IN, format: { type: 'string', enum: [...zl, 'mono_page'] }, ...LOOK, fit: { type: 'boolean', description: 'false: keep it bigger than the screen' }, place: { type: 'boolean', description: 'false: only add the picture' }, x: N('left of the widget (0)'), y: N('top (0)'), screen: { type: 'string', description: 'screen id; leave out for the open one' } }),
+			async run(c, a) {
+				const s = screenOf(c, a.screen), [frames, note] = fit(c, steps((await read(c, a)).frames, a.steps), a.fit === false), d = c.model.design, def = tkOf(c).widgets.find((x) => x.type === 'image');
+				const widget = a.place === false ? null : { id: c.model.uniqueId('image', c.model.allIds()), type: 'image', x: Math.round(a.x || 0), y: Math.round(a.y || 0), props: Object.fromEntries(def.props.map((p) => [p.key, p.default])), hidden: false, disabled: false };
+				const rec = say('Not added', () => putImage(target(c), { name: (a.name || 'picture').replace(/\.[a-z0-9]{1,5}$/i, ''), fmt: format(c, a.format, frames), frames, opts: look(a), place: widget && { screen: s.id, widget } }));
+				return { ...brief(rec), ...(widget ? { widget: widget.id, screen: s.id, ...(outside(d, { ...widget, w: rec.w, h: rec.h }) ? { warning: 'the widget is partly outside the screen' } : {}) } : {}), ...(note ? { note } : {}) };
+			},
+		},
+		editImage: {
+			description: 'Change a picture of the design with steps, and / or give it another format. Widgets that show it at its own size follow. It works on the picture as the board has it: for the best quality do big changes in addImage, from the first file.',
+			input: obj({ id: { type: 'string' }, steps: STEPS_IN, format: { type: 'string', enum: [...zl, 'mono_page'] }, ...LOOK, name: { type: 'string' } }, ['id']),
+			run(c, a) {
+				const r = recOf(c, a.id), frames = steps(framesOf(r), a.steps), mono = tkOf(c).mono;
+				if (mono && (frames[0].img.w > 128 || frames[0].img.h > 64)) fail(`zerolag-ui lite takes pictures up to 128 x 64, this would be ${frames[0].img.w} x ${frames[0].img.h}.`);
+				let fmt = a.format ? format(c, a.format, frames) : mono ? 'mono_page' : r.fmt;
+				if (!a.format && !F.pixelFormat(fmt).alpha && !mono && O.hasAlpha(frames[0].img)) fmt = 'argb8888';   /* the step made see-through parts */
+				return brief(say('Not changed', () => putImage(target(c), { id: r.id, name: a.name || r.name, fmt, frames, opts: look(a) })));
+			},
+		},
+		removeImage: {
+			description: 'Remove a picture from the design. Widgets that show it stay, empty.',
+			input: obj({ id: { type: 'string' } }, ['id']), run(c, a) { recOf(c, a.id); dropImage(target(c), a.id); return { removed: a.id }; },
+		},
+		convertImage: {
+			description: 'Convert a picture (of the design: id; or a file: data; or C code: code) without changing the design. to: "c" gives a .h file for a library (TFT_eSPI, Adafruit GFX, U8g2, LVGL, zerolag-ui, plain C) in a pixel format; or a file type, as base64.',
+			input: obj({ id: { type: 'string' }, ...SOURCE, name: { type: 'string' }, steps: STEPS_IN, to: { type: 'string', enum: ['c', ...FILES] }, library: { type: 'string', enum: Object.keys(F.LIBS), description: 'for c (default plain)' }, format: { type: 'string', enum: F.PIXELS.map((p) => p.id), description: 'for c (default: the first one the library takes)' }, highByteFirst: { type: 'boolean', description: 'rgb565 with the bytes swapped' }, bmpBits: { type: 'integer', enum: [1, 4, 8, 16, 24, 32] }, ...LOOK }, ['to']),
+			async run(c, a) {
+				const r = a.id ? recOf(c, a.id) : null; if (r && (a.data || a.code)) fail('Give id, data or code, one of them.');
+				const frames = steps(r ? framesOf(r) : (await read(c, a)).frames, a.steps), m = frames[0].img, name = (a.name || r?.id || 'picture').replace(/\.[a-z0-9]{1,5}$/i, ''), o = look(a);
+				if (a.to === 'c') {
+					const lib = F.LIBS[a.library || 'plain'], id = a.format || lib.takes[0];
+					if (!lib.takes.includes(id)) fail(`${lib.name} does not take "${id}". It takes: ${lib.takes.join(', ')}.`);
+					const f = F.pixelFormat(id), swap = !!a.highByteFirst && id === 'rgb565', data = frames.map((x) => ({ ms: x.ms, data: F.toPixels(x.img, id, { ...o, swap }).data }));
+					return { file: name.replace(/[^\w-]+/g, '_') + '.h', w: m.w, h: m.h, format: id, frames: frames.length, flashBytes: F.byteSize(f, m.w, m.h) * frames.length, text: F.cHeader({ name, id, w: m.w, h: m.h, lib: a.library || 'plain', swap, frames: data }) };
+				}
+				const u = a.to === 'png' ? await encodePNG(m.d, m.w, m.h, c.deflate) : a.to === 'gif' ? F.encodeGIF(frames, o) : a.to === 'bmp' ? F.encodeBMP(m, a.bmpBits || 24, o) : a.to === 'qoi' ? F.encodeQOI(m) : a.to === 'tga' ? F.encodeTGA(m) : a.to === 'xbm' ? F.encodeXBM(m, name, o) : F.encodePNM(m, a.to, o);
+				return { file: `${name}.${a.to}`, w: m.w, h: m.h, bytes: u.length, base64: toBase64(u) };
+			},
+		},
+		drawIcon: {
+			description: 'Draw an own icon pixel by pixel. rows: one text per row, "#" (or X, 1) is on, "." (or space, 0) is off, "+" is half; all rows equally long, 4 to 48 pixels. Square 16 (OLED) or 24 looks best. Use it like any icon: icon settings, or ":name:" in a text. One undo step.',
+			input: obj({ name: { type: 'string', minLength: 1 }, rows: { type: 'array', items: { type: 'string' } } }, ['name', 'rows']),
+			run(c, a) {
+				const h = a.rows.length, w = a.rows[0]?.length || 0;
+				if (w < 4 || h < 4 || w > 48 || h > 48) fail(`The icon is ${w} x ${h}; it must be 4 to 48 pixels each way.`);
+				const i = a.rows.findIndex((r) => r.length !== w); if (i >= 0) fail(`rows[${i}] has ${a.rows[i].length} pixels, the first row has ${w}.`);
+				const id = say('The icon', () => putDrawnIcon(target(c), a.name, O.mapPixels(O.image(w, h), (r, g, b, al, x, y) => [255, 255, 255, /[#Xx1]/.test(a.rows[y][x]) ? 255 : a.rows[y][x] === '+' ? 128 : 0])));
+				return { icon: id, use: tkOf(c).mono ? `icon settings: "${id}"` : `icon settings: "${id}"; in a text: ":${id}: ..."` };
+			},
+		},
+	};
+}

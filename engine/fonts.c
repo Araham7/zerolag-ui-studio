@@ -41,17 +41,61 @@ static const zl_ui_font *built_in(int px)
 	     : px <= 28 ? &zl_ui_font_28 : &zl_ui_font_40;
 }
 
+/* --------------------------------------------------------- own pictures */
+
+#define IMG_MAX 64
+#define FRAMES_MAX 600
+static zl_ui_image_dsc frames[FRAMES_MAX];
+static struct { const char *id; const uint16_t *ms; int first, n; } imgs[IMG_MAX];
+static int n_img, n_frames;
+
+static uint32_t img_size(uint32_t fmt, uint32_t w, uint32_t h)
+{
+	static const uint8_t bits[] = { 32, 16, 8, 24, 8, 8, 1, 2, 4, 8, 1 };
+	uint32_t pal = fmt >= ZL_UI_IMG_I1 && fmt <= ZL_UI_IMG_I8 ? 4u << bits[fmt] : 0;
+	return pal + (w * bits[fmt] + 7) / 8 * h;
+}
+
+static int add_image(const own_head *h, const uint8_t *d)
+{
+	uint32_t fmt = h->count, n = h->base, ms = (n * 2 + 3) & ~3u;
+	if (!n_img) n_frames = 0;
+	if (fmt > ZL_UI_IMG_A1 || !h->px || !h->line_h || h->px > 4096 || h->line_h > 4096 || !n || n > FRAMES_MAX || n_img == IMG_MAX || n_frames + (int)n > FRAMES_MAX) return 0;
+	uint32_t one = (img_size(fmt, h->px, h->line_h) + 3) & ~3u;
+	if (h->bytes != ms + one * n) return 0;
+	imgs[n_img].id = h->id; imgs[n_img].ms = (const uint16_t *)d; imgs[n_img].first = n_frames; imgs[n_img].n = (int)n;
+	n_img++;
+	for (uint32_t i = 0; i < n; i++) {
+		zl_ui_image_dsc *q = &frames[n_frames++];
+		q->w = (uint16_t)h->px; q->h = (uint16_t)h->line_h; q->fmt = (uint8_t)fmt; q->data = d + ms + one * i;
+	}
+	return 1;
+}
+
+/* own picture `id`: its first frame, how many and their times; NULL when there is none */
+const zl_ui_image_dsc *zs_own_image(const char *id, int *n, const uint16_t **ms)
+{
+	for (int i = 0; id && *id && i < n_img; i++)
+		if (!strcmp(imgs[i].id, id)) { *n = imgs[i].n; *ms = imgs[i].ms; return &frames[imgs[i].first]; }
+	return NULL;
+}
+
 int zs_assets_load(int len)
 {
-	n_own = 0;
+	n_own = 0; n_img = 0;
 	if (len <= 0) return 0;
 	if (len < 8 || len > ZS_ASSETS_MAX || own_buf[0] != 0x3141535Au) return -1;
 	const uint8_t *b = (const uint8_t *)own_buf;
 	uint32_t o = 8, n = own_buf[1], end = (uint32_t)len;
-	for (uint32_t i = 0; i < n && i < OWN_MAX; i++) {
+	for (uint32_t i = 0; i < n && n_own < OWN_MAX; i++) {
 		if (end - o < sizeof(own_head)) return -2;
 		const own_head *h = (const own_head *)(b + o);
 		const uint8_t *d = b + o + sizeof *h;
+		if (h->icons == 2) {                /* a picture: count = format, px x line_h, base frames */
+			if (h->bytes > end - o - sizeof *h || h->id[31] || !add_image(h, d)) return -5;
+			o += (uint32_t)sizeof *h + ((h->bytes + 3) & ~3u);
+			continue;
+		}
 		if (h->bytes > end - o - sizeof *h || h->count > 4095 || h->bytes < h->count * 16 || h->id[31]) return -3;
 		const zl_ui_glyph *g = (const zl_ui_glyph *)(d + h->count * 4);
 		for (uint32_t k = 0; k < h->count; k++)

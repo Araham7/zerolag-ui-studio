@@ -1,6 +1,6 @@
 # The editor
 
-Studio's editor runs in any modern browser on a phone, tablet, laptop or PC, with mouse, touch, pen and keyboard. It is plain HTML, CSS and JavaScript with no framework and no library, so it also works offline once loaded and can later run inside a VS Code extension.
+Studio's editor runs in any modern browser on a phone, tablet, laptop or PC, with mouse, touch, pen and keyboard. It is plain HTML, CSS and JavaScript with no framework (pdf.js is loaded only when you open a PDF), so it also works offline once loaded and can later run inside a VS Code extension.
 
 Open it: **https://araham7.github.io/zerolag-ui-studio/** (after GitHub Pages is switched on, see the README).
 
@@ -46,14 +46,14 @@ flowchart LR
     end
     subgraph PH["Phone (and phone sideways)"]
         direction TB
-        B3["Canvas"] --- S3["Bottom sheet<br/>Widgets / Icons / Fonts / Layers / Properties"] --- T3["Tab bar"]
+        B3["Canvas"] --- S3["Bottom sheet<br/>Widgets / Icons / Images / Fonts / Layers / Properties"] --- T3["Tab bar"]
     end
 ```
 
-- **PC and laptop:** widgets, icons and fonts as tabs on the left with the layers below, canvas in the middle, properties on the right.
+- **PC and laptop:** widgets, icons, images and fonts as tabs on the left with the layers below, canvas in the middle, properties on the right.
 - **Tablet held sideways** (768 to 1180 px wide): the same three columns, narrower; properties and layers share the right column as tabs.
 - **Tablet held upright:** canvas on top at full width, widget list and properties / layers side by side below.
-- **Phone:** the canvas fills the screen. The tab bar at the bottom opens a sheet with Widgets, Icons, Fonts, Layers or Properties. Tap the open tab again (or the small bar on top of the sheet) to close it. Board, theme, New, Open, Save and Export are in Properties (with nothing selected) and in the ⋯ menu.
+- **Phone:** the canvas fills the screen. The tab bar at the bottom opens a sheet with Widgets, Icons, Images, Fonts, Layers or Properties. Tap the open tab again (or the small bar on top of the sheet) to close it. Board, theme, New, Open, Save and Export are in Properties (with nothing selected) and in the ⋯ menu.
 
 ## What you can do
 
@@ -84,7 +84,7 @@ Other things:
 - **Screens:** add, copy, rename (Properties with nothing selected), switch with the pills above the canvas, delete from the layers panel. Every change is one undo step.
 - **Layers:** top of the list = drawn last = on top. Hide a widget with the eye, move it with Up / Down or "To front".
 - **Properties:** C name (checked: letters, digits, `_`, unique, not a C keyword), X, Y, W, H, the widget's own settings (text, min, max, value, items, kind, color...), hidden and disabled. Several widgets selected: align left, centers, right, top, middles, bottom.
-- **Board:** 12 boards, one of them round (ESP32 + GC9A01 1.28", 240 x 240, brings a circle shape). Arduino Uno, Nano and Mega switch to zerolag-ui lite (51 widgets, 1-bit OLED look, pixel exact size); Studio says first which widget types the lite edition does not have. "Custom screen" lets you type any size.
+- **Board:** 12 boards, one of them round (ESP32 + GC9A01 1.28", 240 x 240, brings a circle shape). Arduino Uno, Nano and Mega switch to zerolag-ui lite (52 widgets, 1-bit OLED look, pixel exact size); Studio says first which widget types the lite edition does not have. "Custom screen" lets you type any size.
 - **Themes:** the 20 zerolag-ui themes with their real colors, or the 3 OLED colors for lite.
 - **Preview:** the canvas is drawn by the real zerolag-ui in WebAssembly, with the board's own pixels ([wasm-preview.md](wasm-preview.md)). ⋯ menu → Preview switches to the quick JS drawing and back; `editor/?renderer=js` opens with the JS drawing. If the engine can't load, the JS drawing is used.
 - **Grid:** Properties with nothing selected → Grid. It is only a help for placing widgets: it is never drawn into the WebAssembly preview or the exported code, and every change is one undo step.

@@ -1,0 +1,129 @@
+# Images and the Icon Maker
+
+The **Images** panel puts your own pictures on the screen: photos, logos, drawings, GIF animations, a page of a PDF. The picture opens in an **image editor** first, where you crop, resize, turn, repair and reduce it, and where you see the board's own pixels before you save. The same editor makes `.h` files for other libraries (TFT_eSPI, Adafruit GFX, U8g2, LVGL), so it is an image converter too.
+
+| The panel on a phone | Effects | In the design |
+|---|---|---|
+| <img src="screens/images-phone.png" width="200" alt="The Images panel on a phone"> | ![Effects in the image editor](screens/images-effects.png) | ![A picture on the ESP32 screen](screens/images-in-design.png) |
+
+```mermaid
+flowchart LR
+    F["File, drag and drop,<br/>paste, PDF page,<br/>SVG or C code"] --> E["Image editor<br/>js/image/editor.js"]
+    N["Draw an icon<br/>(Icon Maker)"] --> E
+    E --> D["Design<br/>Image widget"]
+    E --> I["Icons → Yours"]
+    E --> S["Picture file<br/>12 types"]
+    E --> C["C code<br/>.h or .bin, 7 libraries"]
+    D --> P["Preview and export:<br/>the same pixels"]
+```
+
+Everything happens **on your device**. No picture is sent anywhere.
+
+## Open a picture
+
+| Way | How |
+|---|---|
+| File | **Images → Open a picture or PDF** |
+| Drag and drop | drop a file anywhere on Studio |
+| Paste | **Paste**, or Ctrl V (a screenshot, a copied picture, SVG code, a C array) |
+| PDF | pick the page in the small preview; a PDF with a password asks for it |
+| SVG | stays sharp: **Size** draws it again at the new size, as long as you made no other change |
+| Empty | **Empty picture**, any size up to 4096 |
+
+It reads JPG, PNG, WebP, AVIF, GIF (animated), SVG and SVGZ, PDF, BMP, ICO, TIFF, PSD (the merged picture), TGA, QOI, PBM / PGM / PPM, XBM and C arrays (`.h`, `.c`, `.ino`: 1-bit, RGB565, RGB332, RGB888, gray, palette). HEIC photos open only in a browser that can read them (Safari). A picture larger than 4096 pixels is made smaller.
+
+## Change it
+
+| Tool | What it does |
+|---|---|
+| **Size** | width and height, percent, *Fit this screen*, *Fill this screen*, icon sizes; 4 qualities (smooth, sharp, soft, hard pixels) |
+| **Crop** | drag a box or type numbers; free, 1:1, 4:3, 16:9 or your screen's shape; *Cut empty edges* |
+| **Turn** | 90°, 180°, flip ↔ and ↕, **any angle with the gauge**, slant |
+| **Colour** | brightness, contrast, exposure, gamma, shadows, highlights, saturation, hue, warmth, red, green, blue, opacity |
+| **Effects** | 30 of them, each with a small preview: *Enhance, Auto levels, Sharpen, Remove noise, Negative, Grayscale, Black and white, Scan to black and white, Edge lines, Soft edges, Emboss, Pencil, Cartoon, Blur, Pixelate, Round corners, Circle, Remove background, Border...* |
+| **Draw** | pen, eraser, line, box, circle, fill, clear a colour, pick a colour, text in any language, mirror |
+| **Select** | copy, cut, paste, move, make bigger or smaller, turn a part; pictures can be pasted onto each other |
+| **Save** | see below |
+
+![The gauge turns the picture to any angle](screens/images-gauge.png)
+
+Undo and redo work for every step. An animated GIF shows its frames below the picture; a change is made on all of them.
+
+| Keys | |
+|---|---|
+| Ctrl Z, Ctrl Shift Z | undo, redo |
+| Ctrl C, X, V, A | copy, cut, paste, select all |
+| wheel, two fingers | zoom and move |
+| Enter, Esc | put the piece down, close |
+
+*Enhance* and *Remove background* are arithmetic, not AI: Enhance spreads the light and dark parts and sharpens; Remove background takes away the plain colour that touches the edges, so it needs a plain background. Making a small picture bigger does not bring back details it never had.
+
+## Save it
+
+**Design** puts an Image widget on the screen. Pick a format: the picture changes to the board's own pixels at once, and the flash it needs is shown.
+
+| Format | A 100 x 100 picture | Good for |
+|---|---|---|
+| RGB565 | 20,000 bytes | photos |
+| RGB332 | 10,000 | photos, half the flash |
+| Palette 256 / 16 / 4 / 2 | 11,024 / 5,064 / 2,516 / 1,308 | logos, drawings, screenshots |
+| Gray 256 | 10,000 | gray photos |
+| ARGB8888 | 40,000 | smooth see-through edges |
+| RGB888 | 30,000 | every colour |
+| One colour (8 bit or 1 bit) | 10,000 / 1,300 | shapes in one colour |
+
+**Dithering** (Floyd-Steinberg, Atkinson, pattern) makes few colours look like more. An Arduino Uno, Nano or Mega with an OLED gets a 1-bit picture of 128 x 64 at most:
+
+![A photo on an Arduino Uno's OLED](screens/images-uno.png)
+
+**Icon** saves the shape into **Icons → Yours**. **File** saves PNG, JPG, WebP, GIF, BMP (1 to 32 bits), QOI, ICO, TGA, PPM, PGM, PBM or XBM; for JPG and WebP set a quality, or type *Not bigger than ... KB*.
+
+**C code** makes a `.h` (or raw `.bin`) without using it in the design:
+
+| Library | Formats |
+|---|---|
+| zerolag-ui | RGB565, ARGB8888, RGB888, RGB332, palettes, gray, one colour |
+| zerolag-ui lite | 1 bit in OLED pages |
+| TFT_eSPI | RGB565, RGB332, 1 bit |
+| Adafruit GFX | RGB565, 1 bit (both bit orders), gray |
+| U8g2 | 1 bit (XBM order) |
+| LVGL 9 | RGB565, ARGB8888, palettes, gray, A8, A1 |
+| Plain C array | all 16, also 2- and 4-bit gray for e-paper |
+
+The file says in a comment how to call the library. *High byte first* swaps the two bytes of RGB565 for code that sends the array straight to the display.
+
+![C code for other libraries](screens/images-c-code.png)
+
+## Icon Maker
+
+**Images → Draw an icon** (also in **Icons → Yours**) opens the same editor with a pixel grid, 8 x 8 to 48 x 48. Draw with the pen, line, box and circle, mirror the drawing, move it, swap on and off. **Save icon** makes it one of your icons: use it in every icon setting, or as `:my_icon:` in a text.
+
+<img src="screens/icon-maker-phone.png" width="260" alt="Drawing an icon on a phone">
+
+An icon has one colour, the colour of its text. For a drawing with more colours use **Empty picture**.
+
+## In the code
+
+`ui_gen.c` holds each used picture once, as `ui_img_<id>`, however many widgets show it. zerolag-ui draws every format itself, so the export has no decoder: a JPG or PNG becomes plain pixels. A GIF plays with `zl_ui_image_set_frames()`; every frame takes flash (240 x 160 with 16 colours: about 19 KB each). See zerolag-ui's [images guide](https://github.com/Araham7/zerolag-ui/blob/main/docs/images.md) for changing a picture while the program runs.
+
+## With an AI
+
+The MCP server has `addImage`, `addImageFile`, `editImage`, `convertImage`, `removeImage`, `drawIcon`, `listImages` and `listImageTools`: see [mcp.md](mcp.md#pictures).
+
+## Limits
+
+- One picture: 4096 x 4096 in the editor, 6 MB of board pixels in a design; the preview takes 8 MB of own fonts, icons and pictures together.
+- A design keeps the picture as the board has it. Until you close the tab, **Edit** goes back to the first picture; later it edits the saved one, so keep your original file.
+- The board does not read JPG, PNG or GIF files from an SD card: pictures are built into the program.
+- Checked on the PC and in the browser, pixel for pixel; no picture test was made on a real display yet.
+
+## Who made what
+
+The editor, the effects and all readers and writers for BMP, GIF, QOI, TIFF, PSD, TGA, PNM, XBM and C code are Studio's own code (`editor/js/image/`). JPG, PNG, WebP, AVIF, ICO and SVG are read by the browser. PDF pages are drawn by **[pdf.js](https://mozilla.github.io/pdf.js/)** 6.5.438, © Mozilla Foundation and contributors, Apache License 2.0, kept unchanged in `editor/vendor/` with its license files and loaded only when you open a PDF. The MCP server reads JPG with pdf.js's decoder.
+
+## Tests
+
+`node tests/image.test.mjs`: every change, effect, pixel format, dithering, file writer and reader, and the C code of every library read back to the same pixels. `tests/wasm.test.mjs` and `tests/export.test.mjs` compare pictures in all formats between the preview, zerolag-ui's simulator and the exported code.
+
+---
+<sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>

@@ -5,7 +5,7 @@
 // Run: node tests/api.test.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, readdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request } from 'node:http';
@@ -54,7 +54,7 @@ await T('newDesign', { name: 'Fan', board: 'esp32-ili9341-240x320' });
 assert.equal(design().display.w, 240);
 const types = await T('listWidgetTypes', {});
 assert.equal(types.widgets.length, 76);
-assert.equal((await T('listWidgetTypes', { toolkit: 'zerolag-ui-lite' })).widgets.length, 51);
+assert.equal((await T('listWidgetTypes', { toolkit: 'zerolag-ui-lite' })).widgets.length, 52);
 
 /* schema errors say what to fix */
 await bad('addWidget', { type: 'slider', x: 1 }, /arguments\.y is missing/);
@@ -206,11 +206,37 @@ const png = await T('renderPreview', {});
 assert.equal(Buffer.from(png.image, 'base64').subarray(1, 4).toString(), 'PNG');
 const d0 = await T('getDesign', {});
 
+/* pictures */
+const P2 = '/* two rows */ #define dot_W 4\n#define dot_H 2\nconst uint16_t dot[] = { 0xF800, 0xF800, 0x07E0, 0x07E0, 0xF800, 0xF800, 0x07E0, 0x07E0 };';
+const steps0 = core.cmds.state();
+const pic = await T('addImage', { code: P2, name: 'dot.h', steps: [{ do: 'resize', w: 40, how: 'pixel' }, { do: 'rotate', angle: 90 }], x: 5, y: 6 });
+assert.deepEqual([pic.id, pic.w, pic.h, pic.format, pic.flashBytes], ['dot', 20, 40, 'rgb565', 1600]);
+assert.deepEqual((await T('listImages', {})).images[0].usedBy, [pic.widget]);
+await call('undo'); assert.ok(!design().assets.images.length && !design().screens.some((s) => s.widgets.some((w) => w.id === pic.widget)), 'the picture and its widget are one undo step'); await call('redo');
+await bad('setProps', { id: pic.widget, props: { src: 'nope' } }, /No picture "nope".*addImage/);
+assert.equal((await T('editImage', { id: 'dot', steps: [{ do: 'effect', effect: 'round', values: { radius: 6 } }] })).format, 'argb8888', 'see-through corners need a format that has them');
+assert.equal((await call('editImage', { id: 'dot', format: 'i4', steps: [{ do: 'rotate', angle: 90 }] })).w, 40);
+assert.equal(design().screens.flatMap((s) => s.widgets).find((w) => w.id === pic.widget).w, 40, 'the widget follows the size');
+const back = await T('convertImage', { id: 'dot', to: 'png' }); assert.equal((await call('addImage', { data: back.base64, place: false, name: 'again' })).w, 40, 'PNG written and read');
+assert.match((await call('convertImage', { code: P2, name: 'dot', to: 'c', library: 'u8g2' })).text, /drawXBMP\(0, 0, 4, 2, dot\)/);
+for (const to of ['gif', 'bmp', 'qoi', 'tga', 'ppm', 'pgm', 'pbm', 'xbm']) assert.ok((await call('convertImage', { id: 'dot', to, name: 'a' })).bytes > 20, to);
+await bad('convertImage', { id: 'dot', to: 'c', library: 'u8g2', format: 'rgb565' }, /U8g2 does not take.*mono_lsb/);
+await bad('addImage', {}, /Give data.*or code/); await bad('addImage', { data: 'aGVsbG8gd29ybGQ=' }, /liveLink/);
+await bad('addImage', { code: P2, steps: [{ do: 'rotate' }] }, /steps\[0\] \(rotate\) needs "angle"/); await bad('addImage', { code: P2, steps: [{ do: 'effect', effect: 'x' }] }, /no effect "x"\. Effects: enhance/);
+await bad('editImage', { id: 'zz' }, /No picture "zz".*Pictures: dot, again/);
+assert.ok((await T('listImageTools', {})).effects.length >= 30);
+assert.equal((await T('drawIcon', { name: 'arrow up', rows: ['...##...', '..####..', '.######.', '########', '...##...', '...##...', '...##...', '........'] })).icon, design().assets.icons.at(-1).id);
+await bad('drawIcon', { name: 'x', rows: ['####', '###', '####', '####'] }, /rows\[1\] has 3 pixels/);
+await T('removeImage', { id: 'again' }); assert.equal(design().assets.images.length, 1);
+assert.match((await call('exportCode', { files: ['ui_gen.c'] })).files['ui_gen.c'], /ui_img_dot/);
+
 /* lite board: widgets of the full edition are refused with a way out */
 await T('setBoard', { board: 'uno-ssd1306-128x64' });
 await bad('addWidget', { type: 'arc', x: 0, y: 0 }, /not in zerolag-ui lite.*setBoard.*32-bit board/);
 assert.equal((await T('addWidget', { type: 'toggle', x: 2, y: 2 })).note.includes('size themselves'), true);
 assert.equal(Buffer.from((await T('renderPreview', { scale: 3 })).image, 'base64').readUInt32BE(16), 384);
+const li = await call('addImage', { code: P2, name: 'big', steps: [{ do: 'resize', w: 300, h: 300 }] }); assert.deepEqual([li.w, li.h, li.format], [64, 64, 'mono_page'], 'made smaller for the OLED');
+await bad('addImage', { code: P2, format: 'rgb565' }, /1 bit/);
 await T('loadDesign', { design: d0 });
 assert.equal(design().meta.name, 'Fan panel');
 await bad('loadDesign', { design: { format: 'x' } }, /not a zerolag-ui Studio design/);
@@ -250,6 +276,14 @@ assert.ok((await tool('exportToFolder', { target: 'plain-c', folder: '../escape'
 assert.ok(!existsSync(join(dir, '..', 'escape')));
 await tool('saveDesign', { path: 'fan.design.json' });
 assert.equal(JSON.parse(readFileSync(join(dir, 'fan.design.json'), 'utf8')).format, 'zerolag-ui-studio');
+/* a picture file: only from the allowed folder, and getDesign stays small */
+await call('newDesign', { board: 'custom' }); await call('addImage', { code: P2, name: 'f' });
+writeFileSync(join(dir, 'f.png'), Buffer.from((await call('convertImage', { id: 'f', to: 'png' })).base64, 'base64'));
+assert.match((await tool('addImageFile', { path: 'f.png', place: false })).content[0].text, /"id": "f"/);
+for (const p of ['../../etc/passwd', '/etc/passwd', 'none.png']) assert.match((await tool('addImageFile', { path: p })).content[0].text, /not in the allowed folder/);
+symlinkSync('/etc/passwd', join(dir, 'link.png')); assert.match((await tool('addImageFile', { path: 'link.png' })).content[0].text, /not in the allowed folder/, 'a link out of the folder');
+assert.equal(JSON.parse((await tool('getDesign', {})).content[0].text).assets.images[0].frames, 1, 'getDesign: how many frames, not their data');
+await tool('saveDesign', { path: 'p.design.json' }); assert.equal(typeof JSON.parse(readFileSync(join(dir, 'p.design.json'), 'utf8')).assets.images[0].frames[0], 'string');
 console.log('ok MCP server: initialize, tools/list, tools/call, image result, errors, export to folder keeps ui_user.c');
 
 /* ------------------------------------------------ live link (a stand-in Studio tab) */

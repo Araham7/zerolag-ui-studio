@@ -37,7 +37,7 @@ Same text = same picture, so a screen that did not change is not drawn again.
 | Imports | none (no Emscripten JS glue, no WASI): loaded with plain `WebAssembly.instantiate` |
 | Memory | no malloc: a 2 MB object pool, a 40-line draw buffer, 4 MB for own fonts and icons, and the RGBA picture are static |
 | Biggest screen | 2048 px wide, 2048 x 1600 pixels; bigger custom screens use the JS drawing |
-| zerolag-ui version | git submodule `third_party/zerolag-ui`, pinned to commit `73196c5` (no release tag yet; it moves to a tag later). It brought 16 new full and 5 new lite widgets, the 194 icons and the new shaper |
+| zerolag-ui version | git submodule `third_party/zerolag-ui`, pinned to commit `33873fd` (no release tag yet; it moves to a tag later). It brought 16 new full and 5 new lite widgets, the 194 icons and the new shaper |
 | Fallback | if the .wasm file can't load or a render fails, the phase 1 JS drawing is used; ⋯ menu → Preview switches between them, `editor/?renderer=js` opens with the JS drawing |
 
 ## Checked pixel for pixel
@@ -52,9 +52,10 @@ Same text = same picture, so a screen that did not change is not drawn again.
 | 194 icons; 192 + 67 lite icons | 8 | same |
 | 19 texts (Hindi, Bangla, Urdu Naskh and Nastaliq, Chinese, mixed...) in 5 sizes | 19 | same |
 | Own font and own icons | 2 | same |
-| All 51 lite widgets, 3 OLED colors, 128 x 64, and 128 x 32 | 85 | same |
+| All 52 lite widgets, 3 OLED colors, 128 x 64, and 128 x 32 | 85 | same |
+| Own pictures: every format, an animation; 1 bit on lite | 2 | same |
 | Own icons on lite, 1-bit | 1 | same |
-| **Total** | **381 screens, 47 million pixels** | **0 pixels differ** |
+| **Total** | **383 screens, 47 million pixels** | **0 pixels differ** |
 
 The test runs in GitHub Actions on every push, before the site is put online.
 
@@ -107,7 +108,7 @@ The built .wasm is also kept in the repo, so Studio works from any static web se
 | `engine/zs.h` | the scene format and the bridge's functions |
 | `engine/parse.c` | reads the scene text (in place, no malloc) |
 | `engine/full.c` | makes the 76 zerolag-ui widgets from the scene |
-| `engine/lite.c` | makes the 51 zerolag-ui lite widgets (static `zll_obj`, as in a sketch) |
+| `engine/lite.c` | makes the 52 zerolag-ui lite widgets (static `zll_obj`, as in a sketch) |
 | `engine/fonts.c` | adds icon and script fonts by name, reads the design's own fonts and icons |
 | `engine/pixels.c`, `engine/engine.h` | toolkit pixels to RGBA, sizes, letting animations finish |
 | `engine/wasm.c` | the WebAssembly exports: `zs_scene_buf`, `zs_render`, `zs_pixels`, `zs_width`, `zs_height`, `zs_hit` |

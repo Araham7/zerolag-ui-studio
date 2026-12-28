@@ -11,6 +11,8 @@
  * - Your own fonts and icons are pictures at fixed sizes, kept in
  *   design.assets (docs/fonts-and-icons.md). */
 
+import { findImage, imageData, liteImage, imageProblems } from '../image/store.js';
+import { ZL_FORMATS } from '../image/formats.js';
 import { ICONS } from './icon-names.js';
 
 export const ICON_CP = new Map(ICONS.map(([n, , cp]) => [n, cp]));
@@ -21,7 +23,7 @@ export const OWN_SIZES = [16, 24, 32, 48];
 export const FONT_SIZES = [12, 14, 16, 20, 28, 40];    /* every size zerolag-ui's themes use */
 
 export const FONTS_DEFAULT = { app: '', urdu: 'naskh', oneSize: false };
-export const ASSETS_DEFAULT = () => ({ fonts: [], icons: [] });
+export const ASSETS_DEFAULT = () => ({ fonts: [], icons: [], images: [] });
 
 /* name -> the character that draws the icon ('' when there is no such icon) */
 export function iconChar(name, design) {
@@ -53,6 +55,7 @@ export function liteIcon(name, design, size) {
 export function resolveProp(def, v, design, mono, props) {
 	if (!def) return v;
 	if (mono) {
+		if (def.kind === 'image') return liteImage(v, design);
 		if (def.kind === 'icon') return liteIcon(String(v ?? ''), design, props?.px === '8' ? 8 : def.set === 'lite8' ? 8 : 16);
 		if (def.icons) return String(v ?? '').split('\n').map((n) => liteIcon(n, design, 8)).join('\n');
 		return v;
@@ -103,18 +106,19 @@ export function scriptsOf(text) {
  * level: 0 = the normal preview engine, 1 = with script fonts, 2 = with CJK too
  * fonts: own fonts in use (ids), icons: sizes of the own icon font in use */
 export function fontPlan(design, tk, screen) {
-	const none = { add: [], scripts: [], thai: false, level: 0, app: '', fonts: [], icons: [] };
+	const none = { add: [], scripts: [], thai: false, level: 0, app: '', fonts: [], icons: [], images: [] };
 	if (tk.mono) return none;
 	const defs = new Map(tk.widgets.map((d) => [d.type, d]));
 	const screens = [...(design.screens || [])];
 	if (screen && !screens.includes(screen)) screens.push(screen);
 	let text = '', big = 0;
-	const own = new Set();
+	const own = new Set(), pics = new Set();
 	for (const s of screens) for (const w of s.widgets) {
 		const def = defs.get(w.type);
 		for (const p of def?.props || []) {
 			const v = w.props?.[p.key] ?? p.default;
 			if (p.kind === 'font') { if (v) own.add(v); continue; }
+			if (p.kind === 'image') { if (findImage(design, v)) pics.add(v); continue; }
 			if (p.kind !== 'text' && p.kind !== 'lines' && p.kind !== 'icon') continue;
 			const t = resolveProp(p, v, design);
 			text += t;
@@ -136,7 +140,7 @@ export function fontPlan(design, tk, screen) {
 	}
 	const icons = /[\uF000-\uF8FF]/.test(text) ? OWN_SIZES.filter((p) => p <= 24 || p <= big) : [];
 	return { add, scripts, thai: scripts.includes('thai'), level: scripts.some((k) => SCRIPTS[k].big) ? 2 : scripts.length ? 1 : 0,
-		app, fonts: [...own].filter((id) => have.has(id)), icons };
+		app, fonts: [...own].filter((id) => have.has(id)), icons, images: [...pics] };
 }
 
 /* -------------------------------------------------- own fonts and icons
@@ -201,16 +205,23 @@ export function ownSets(design, plan) {
 
 /* the same as one block of bytes for the preview engine (engine/assets.c) */
 export function assetBlob(design, plan) {
-	const sets = ownSets(design, plan);
-	if (!sets.length) return null;
-	const parts = sets.map((s) => ({ s, u: unb64(s.set.data) }));
+	const parts = ownSets(design, plan).map((s) => ({ name: s.name, u: unb64(s.set.data), head: [s.set.count, s.px, s.set.line_h, s.set.base, s.name ? 0 : 1] }));
+	for (const id of plan.images || []) {
+		/* a picture: frame times (16 bit), then every frame, each on a multiple of 4 */
+		const rec = findImage(design, id), fr = imageData(rec), al = (n) => (n + 3) & ~3, u = new Uint8Array(al(fr.length * 2) + fr.reduce((a, f) => a + al(f.length), 0));
+		let o = al(fr.length * 2);
+		rec.ms.forEach((t, i) => { u[i * 2] = t; u[i * 2 + 1] = t >> 8; });
+		for (const f of fr) { u.set(f, o); o += al(f.length); }
+		parts.push({ name: id, u, head: [ZL_FORMATS.indexOf(rec.fmt), rec.w, rec.h, fr.length, 2] });
+	}
+	if (!parts.length) return null;
 	const size = 8 + parts.reduce((a, p) => a + 56 + ((p.u.length + 3) & ~3), 0);
 	const out = new Uint8Array(size), dv = new DataView(out.buffer), enc = new TextEncoder();
 	dv.setUint32(0, 0x3141535a, true); dv.setUint32(4, parts.length, true);
 	let o = 8;
-	for (const { s, u } of parts) {
-		[u.length, s.set.count, s.px, s.set.line_h, s.set.base, s.name ? 0 : 1].forEach((v, i) => dv.setUint32(o + i * 4, v, true));
-		out.set(enc.encode(s.name).slice(0, 31), o + 24);
+	for (const { name, head, u } of parts) {
+		[u.length, ...head].forEach((v, i) => dv.setUint32(o + i * 4, v, true));
+		out.set(enc.encode(name).slice(0, 31), o + 24);
 		out.set(u, o + 56);
 		o += 56 + ((u.length + 3) & ~3);
 	}
@@ -243,5 +254,6 @@ export function assetProblems(d) {
 		ids.add('i:' + i.id);
 		for (const [px, s] of Object.entries(i.px || {})) if (!OWN_SIZES.includes(Number(px)) || bytes(s) !== ((Number(px) + 1) >> 1) * px) err.push(`Icon "${i.id}" ${px} px is damaged.`);
 	}
+	err.push(...imageProblems(d));
 	return err;
 }

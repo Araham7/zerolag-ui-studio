@@ -17,7 +17,7 @@ import { icon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const own = (d) => ({ fonts: d.assets?.fonts || [], icons: d.assets?.icons || [] });
+const own = (d) => ({ fonts: d.assets?.fonts || [], icons: d.assets?.icons || [], images: d.assets?.images || [] });
 
 /* the setting of a selected widget that takes this icon, or null. An icon
  * widget does not count: a tap on another icon then adds one more. */
@@ -92,7 +92,10 @@ export class IconsPanel {
 				const box = document.createElement('div'), x = document.createElement('button');
 				box.className = 'mine'; x.type = 'button'; x.className = 'x'; x.title = 'Remove ' + n; x.innerHTML = icon('trash');
 				x.onclick = () => this.remove(n);
-				box.append(b, x); g.append(box);
+				const e = document.createElement('button');
+				e.type = 'button'; e.className = 'x e'; e.title = 'Edit a copy of ' + n; e.innerHTML = icon('edit');
+				e.onclick = () => this.app.images.editIcon(n);
+				box.append(b, e, x); g.append(box);
 			} else g.append(b);
 		}
 		return g;
@@ -136,11 +139,12 @@ export class IconsPanel {
 	mine(mono, mine) {
 		const row = document.createElement('div');
 		row.className = 'row-btns';
-		row.innerHTML = `<button class="btn primary" type="button">${icon('plus')} Add an SVG</button>`;
+		row.innerHTML = `<button class="btn primary" type="button">${icon('plus')} Add an SVG</button><button class="btn" type="button">${icon('pen')} Draw an icon</button>`;
+		row.lastChild.onclick = () => this.app.images.drawIcon();
 		row.firstChild.onclick = async () => { const n = await addSvgIcon(this.app); if (n) useIcon(this.app, n, mono ? 'lite16' : ''); };
 		this.main.append(row);
 		if (mine.length) this.main.append(this.section('In this design', this.grid(mine.map((i) => i.id), mono ? 'lite16' : '', true)));
-		this.main.insertAdjacentHTML('beforeend', `<p class="hint">${mine.length ? 'In any text, write the name between colons: <code>:' + esc(mine[0].id) + ':</code>' : 'Icons you add from React icons or from an SVG file are kept here, inside the design.'}</p>`);
+		this.main.insertAdjacentHTML('beforeend', `<p class="hint">${mine.length ? 'In any text, write the name between colons: <code>:' + esc(mine[0].id) + ':</code>' : 'Icons you draw, or add from React icons or from an SVG file are kept here, inside the design.'}</p>`);
 	}
 
 	remove(id) {

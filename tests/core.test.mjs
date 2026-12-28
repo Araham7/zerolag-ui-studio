@@ -315,7 +315,7 @@ test('migrate a version 3 design: no own fonts or icons', () => {
 	v3.version = 3; delete v3.fonts; delete v3.assets;
 	const d = normalize(migrate(v3));
 	assert.equal(d.version, VERSION);
-	assert.deepEqual(d.assets, { fonts: [], icons: [] });
+	assert.deepEqual(d.assets, { fonts: [], icons: [], images: [] });
 	assert.deepEqual(validate(d), []);
 });
 

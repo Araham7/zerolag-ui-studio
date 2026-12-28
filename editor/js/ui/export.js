@@ -132,6 +132,13 @@ export function studioCore(app) {
 		deflate: browserDeflate,
 		scene: buildScene,
 		draw: DRAW,
+		/* every file the image editor opens; for a PDF the page asked for */
+		async openPicture(bytes, name, page) {
+			const { openFile, openPdf } = await import('../image/open.js'), r = await openFile(new File([bytes], name));
+			if (!r.pdf) return r;
+			const doc = await openPdf(r.pdf);
+			try { if (page > doc.pages) throw new Error(`this PDF has ${doc.pages} page${doc.pages === 1 ? '' : 's'}`); return { frames: [{ img: await doc.page(page), ms: 100 }] }; } finally { doc.close(); }
+		},
 	};
 }
 

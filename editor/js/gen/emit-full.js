@@ -8,6 +8,8 @@
 
 import { cInt, cFixed, cColor, lines } from './ir.js';
 import { CP_ICON, OWN_ICON0, FONT_SIZES, ownSets, unpackGlyphs } from '../core/text.js';
+import { imageData, imageBytes } from '../image/store.js';
+import { pixelFormat, cBytes, cWords } from '../image/formats.js';
 import { cstr as rawstr, ccom, hex6, genHeader } from './c.js';
 
 const pick = (v, names, def) => { const i = names.indexOf(v); return i < 0 ? def : i; };
@@ -69,7 +71,8 @@ function fontCode(ir) {
 		theme.push('\t{', '\t\tzl_ui_theme t = *zl_ui_theme_get();   /* your font for the whole app */',
 			...['small', 'normal', 'large', 'title', 'huge'].map((k) => `\t\tt.${k} = &ui_font_${plan.app}_${m[k]};`), '\t\tzl_ui_set_theme(&t);', '\t}');
 	}
-	if (!sets.length) return { add, decl, theme, file: '' };
+	const pics = imageCode(ir, decl);
+	if (!sets.length) return { add, decl, theme, file: pics };
 	const wrap = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push('\t' + a.slice(i, i + n).join(',') + ','); return o; };
 	const near = (px) => FONT_SIZES.reduce((a, b) => (Math.abs(b - px) < Math.abs(a - px) ? b : a));
 	const credits = A.fonts.filter((f) => plan.fonts.includes(f.id)).map((f) => ` * - ${String(f.name).replace(/\*\//g, '')}: ${String(f.license || 'license: see where you got the font').replace(/\*\//g, '')}`)
@@ -82,7 +85,26 @@ function fontCode(ir) {
 			`const zl_ui_font ${n} = { ${s.set.line_h}, ${s.set.base}, 4, ${g.length}, ${n}_cp, ${n}_gl, ${n}_px, ${s.name ? '&zl_ui_font_' + near(s.px) : 'NULL'}, NULL, ${s.px} };`, ''];
 	});
 	return { add, decl, theme, file: ['/* ------------------------------------------------ your own fonts and icons, as pictures',
-		' * These shapes come from other people\'s fonts and icons and keep their licenses:', ...credits, ' */', '', ...body].join('\n') };
+		' * These shapes come from other people\'s fonts and icons and keep their licenses:', ...credits, ' */', '', ...body].join('\n') + pics };
+}
+
+/* the design's pictures: zl_ui_image_dsc tables at the end of ui_gen.c */
+function imageCode(ir, decl) {
+	const recs = ir.fonts.images.map((id) => ir.design.assets.images.find((x) => x.id === id));
+	if (!recs.length) return '';
+	decl.push('/* your pictures: zl_ui_image_create(parent, &ui_img_...) */');
+	const o = ['/* ------------------------------------------------ your pictures */', ''];
+	for (const r of recs) {
+		const n = 'ui_img_' + r.id, f = pixelFormat(r.fmt), fr = imageData(r), many = fr.length > 1, word = { rgb565: 2, argb8888: 4 }[r.fmt] || 1;
+		decl.push(many ? `extern const zl_ui_image_dsc ${n}[${fr.length}];` : `extern const zl_ui_image_dsc ${n};`);
+		if (many) decl.push(`extern const uint16_t ${n}_ms[${fr.length}];   /* how long each frame stays */`);
+		o.push(`/* ${String(r.name).replace(/\*\//g, '')}: ${r.w} x ${r.h}, ${f.name}${many ? `, ${fr.length} frames` : ''}, ${imageBytes(r)} bytes */`);
+		fr.forEach((u, k) => o.push(`static const uint${word * 8}_t ${n}_px${many ? k : ''}[${u.length / word}] = {`, word > 1 ? cWords(u, word, 16) : cBytes(u, 24), '};'));
+		const d = (k) => `{ ${r.w}, ${r.h}, ${f.zl}, ${n}_px${many ? k : ''} }`;
+		if (many) o.push(`const zl_ui_image_dsc ${n}[${fr.length}] = {`, ...fr.map((_, k) => `\t${d(k)},`), '};', `const uint16_t ${n}_ms[${fr.length}] = { ${r.ms.join(', ')} };`, '');
+		else o.push(`const zl_ui_image_dsc ${n} = ${d(0)};`, '');
+	}
+	return '\n' + o.join('\n') + '\n';
 }
 
 /* What the widget gives your code: a variable that follows it, and an event hook. */
@@ -153,6 +175,12 @@ function widget(w, use, ir) {
 		if (S('title', '')) add(`zl_ui_set_font(zl_ui_label_create(o, ${cstr(S('title', ''))}), th->large);`);
 		break;
 	case 'image':
+		if (ir.fonts.images.includes(S('src', ''))) {
+			const n = S('src', ''), many = ir.design.assets.images.find((x) => x.id === n).frames.length;
+			add(`o = zl_ui_image_create(scr, ${many > 1 ? '' : '&'}ui_img_${n});`);
+			if (many > 1) add(`zl_ui_image_set_frames(o, ui_img_${n}, ui_img_${n}_ms, ${many}, true);`);
+			break;
+		}
 		use.image = true;
 		add('o = zl_ui_image_create(scr, &ui_sample_image);   ' + ccom('64x64 sample picture; put yours in with zl_ui_image_create / your own zl_ui_image_dsc'));
 		break;

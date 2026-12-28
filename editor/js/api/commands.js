@@ -22,6 +22,7 @@ import { findOnline, addOnlineIcon, addGoogleFont, putIcon, googleFonts, packInf
 import { outsideWidgets, bringInside } from '../core/shape.js';
 import { buildScene } from '../render/scene.js';
 import { encodePNG, toBase64 } from './png.js';
+import { imageCommands } from './images.js';
 
 export class ApiError extends Error {}
 const fail = (m) => { throw new ApiError(m); };
@@ -66,6 +67,7 @@ function checkProps(def, props, design) {
 			const ok = !v || (p.kind === 'font' ? a.fonts?.some((x) => x.id === v) : p.set ? (v === 'settings' || (p.set === 'lite8' ? LITE8 : LITE16).includes(v) || a.icons?.some((x) => x.id === v)) : ICON_CP.has(v) || a.icons?.some((x) => x.id === v));
 			if (!ok) fail(p.kind === 'font' ? `No own font "${v}" in this design. Add it with addFont first.` : `No icon "${v}". Use listIcons, or add it with addIcon (React Icons names like LuHouse work).`);
 		}
+		if (p.kind === 'image' && v !== '' && !design.assets?.images?.some((x) => x.id === v)) fail(`No picture "${v}" in this design. Add it with addImage first (listImages shows the ids).`);
 		if (p.kind === 'select' && !p.options.includes(v)) fail(`${def.type}.${k} must be one of: ${p.options.join(', ')}.`);
 	}
 }
@@ -177,6 +179,7 @@ export const COMMANDS = {
 			return { fonts: d.fonts, ownFonts: own, languages: plan.scripts.map((k) => SCRIPTS[k].name) };
 		},
 	},
+	...imageCommands({ fail, tkOf, screenOf, outside }),
 	listScreens: {
 		description: 'Screens of the design: id, name and how many widgets. "current" is the screen that new widgets go on.',
 		input: obj({}), run: (c) => ({ current: screenOf(c).id, screens: c.model.design.screens.map((s) => ({ id: s.id, name: s.name, widgets: s.widgets.length })) }),

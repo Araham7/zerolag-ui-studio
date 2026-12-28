@@ -8,7 +8,7 @@ import { SHAPE_DEFAULT, normalizeShape, shapeProblems } from './shape.js';
 import { FONTS_DEFAULT, ASSETS_DEFAULT, assetProblems } from './text.js';
 
 export const FORMAT = 'zerolag-ui-studio';
-export const VERSION = 4;
+export const VERSION = 5;
 export const STUDIO_VERSION = '0.1.0';
 
 const C_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
@@ -131,6 +131,13 @@ const migrations = {
 		d.fonts = { ...FONTS_DEFAULT };
 		d.assets = ASSETS_DEFAULT();
 		d.version = 4;
+		return d;
+	},
+	/* 4 -> 5: own pictures (see docs/images.md). Old designs have none. */
+	4(old) {
+		const d = JSON.parse(JSON.stringify(old));
+		d.assets = { ...ASSETS_DEFAULT(), ...(d.assets || {}) };
+		d.version = 5;
 		return d;
 	},
 };

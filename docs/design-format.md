@@ -1,4 +1,4 @@
-# Design file format (version 4)
+# Design file format (version 5)
 
 A design is one JSON file (`*.design.json`). Studio saves it with **Save**, opens it with **Open**, and keeps the open design in the browser's local storage while you work. It is plain text, so it works well with git.
 
@@ -18,7 +18,7 @@ flowchart TD
 ```json
 {
   "format": "zerolag-ui-studio",
-  "version": 4,
+  "version": 5,
   "meta": { "name": "Motor panel", "created": "2026-12-27T09:00:00.000Z", "modified": "2026-12-27T09:10:00.000Z", "studio": "0.1.0" },
   "toolkit": "zerolag-ui",
   "board": "esp32-ili9341-240x320",
@@ -27,7 +27,7 @@ flowchart TD
   "grid": { "show": true, "snap": true, "unit": "px", "spacing": 8, "style": "lines",
             "majorEvery": 4, "color": "#78a0ff", "opacity": 0.16 },
   "fonts": { "app": "", "urdu": "naskh", "oneSize": false },
-  "assets": { "fonts": [], "icons": [] },
+  "assets": { "fonts": [], "icons": [], "images": [] },
   "variables": [],
   "screens": [
     {
@@ -78,6 +78,7 @@ flowchart TD
 | `fonts.oneSize` | true / false | Only one font size per language (less flash). |
 | `assets.fonts[]` | list | Own fonts: `id`, `name`, `license`, and `sizes`: for 12, 14, 16, 20, 28 and 40 px a glyph set `{ px, line_h, base, count, data }`. |
 | `assets.icons[]` | list | Own icons: `id`, `name`, `license`, `src` (where it came from, for example `lucide:house`), and `px`: the 16, 24, 32 and 48 px pictures as base64. |
+| `assets.images[]` | list | Own pictures: `id`, `name`, `fmt` (pixel format on the board: `rgb565`, `i4`, `mono_page`...), `w`, `h`, `frames` (one or more pictures with the board's own colours, as [QOI](https://qoiformat.org) in base64) and `ms` (how long each frame shows). An Image widget holds the id in its `src` setting. See [images.md](images.md). |
 
 `data` is base64 of `count` code points (32-bit), `count` glyphs of 12 bytes (offset, advance, width, height, x, y) and the 4-bit pixels, two in a byte: zerolag-ui's own `zl_ui_font` layout (`editor/js/core/text.js`). Icon settings hold the icon's name (`"pump"`); texts hold it as `:pump:`.
 
@@ -114,6 +115,7 @@ Lists of items (dropdown, list, roller, tabs, segmented...) are one text with a 
 ## Versions and old files
 
 - Every file has a `version`. When the format changes, the version goes up and Studio gets a migration step in `editor/js/core/model.js` that turns the old file into the new one. So old designs always open.
+- Version `4` → `5` (December 2026): `assets.images` is added, empty. Nothing else changes.
 - Version `3` → `4` (December 2026): `fonts` and `assets` are added, empty. Nothing else changes.
 - Version `2` → `3` (December 2026): `display` gets `shape: { "type": "rect" }`, so old designs look the same. Nothing else changes.
 - Version `1` → `2` (December 2026): `grid.size` (pixels) becomes `grid.spacing` with `grid.unit: "px"`; the grid gets `style: "lines"`, `majorEvery: 4`, `color: "#78a0ff"`, `opacity: 0.16` (the old look), and `display` gets `dpi: null`. Widgets do not move.

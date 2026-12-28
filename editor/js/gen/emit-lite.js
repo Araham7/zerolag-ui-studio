@@ -100,6 +100,12 @@ function widget(w, data) {
 	case 'frame': add(`zll_frame(${o}, ${x}, ${y}, ${ww}, ${hh}, ${T(S('title', ''))}, UI_PGM);`); break;
 	case 'separator': add(`zll_separator(${o}, ${y});`, ); add(`ui_${w.id}.x = ${x}; ui_${w.id}.w = ${ww};`); break;
 	case 'icon': add(S('px', '16') === '8' ? `zll_icon(${o}, ${x}, ${y}, ${i8pic(S('symbol', 'home'))}, 8, 8);` : `zll_icon(${o}, ${x}, ${y}, ${i16pic(S('symbol', 'home'))}, 16, 16);`); break;
+	case 'image': {
+		const s = S('src', '');
+		if (s[0] !== '#') { add(`zll_frame(${o}, ${x}, ${y}, ${ww}, ${hh}, ${T('Image')}, UI_PGM);   ${ccom('no picture chosen in Studio yet')}`); break; }
+		add(`zll_icon(${o}, ${x}, ${y}, ${ownPic('#' + s.slice(5))}, ${parseInt(s.slice(1, 3), 16)}, ${parseInt(s.slice(3, 5), 16)});`);
+		break;
+	}
 	case 'icon_big': add(`zll_icon_big(${o}, ${x}, ${y}, ${i16pic(S('symbol', 'home'))}, 16, 16, ${u8(I('scale', 2))});`); break;
 	case 'symbol': add(`zll_symbol(${o}, ${x}, ${y}, ${SYM8[S('symbol', 'home')] || 'ZLL_SYM_HOME'});`); break;
 	case 'check': case 'toggle': case 'radio': {
@@ -248,7 +254,7 @@ export function emitLite(ir) {
 		'#if defined(__GNUC__) || defined(__clang__)', '#define UI_WEAK __attribute__((weak))', '#else', '#define UI_WEAK', '#endif', '',
 		...ir.screens.map((s) => `zll_screen ui_scr_${s.id};`),
 		...known.map((w) => `zll_obj ui_${w.id};`), '',
-		...[...ownPics].map(([hex, n]) => `static const uint8_t ${n}[${(hex.length - 1) / 2}] ZLL_PROGMEM = { ${hex.slice(1).match(/../g).map((h) => '0x' + h).join(', ')} };   /* your own icon */`), ...data, data.length ? '' : null,
+		...[...ownPics].map(([hex, n]) => `static const uint8_t ${n}[${(hex.length - 1) / 2}] ZLL_PROGMEM = { ${hex.slice(1).match(/../g).map((h) => '0x' + h).join(', ')} };   /* your own icon or picture */`), ...data, data.length ? '' : null,
 		'static int ui_cur = -1;', '',
 		'UI_WEAK void ui_user_init(void) {}',
 		...events.flatMap((w) => [`UI_WEAK void ui_on_${w.id}(zll_obj *o, uint8_t ev) { (void)o; (void)ev; }`,

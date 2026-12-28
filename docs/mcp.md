@@ -14,8 +14,9 @@ flowchart LR
 ```
 
 - It runs **on your own computer**, started by the AI tool. Node.js 18 or newer, no packages.
-- **No API key** is read, stored or sent. The AI tool talks to the server; the server talks to the Studio tab you link yourself. Only `findIcons` and `addIcon` (Iconify) and `addFont` (Google Fonts) use the internet: they send the icon or font name, never your design.
+- **No API key** is read, stored or sent. The AI tool talks to the server; the server talks to the Studio tab you link yourself. Only `findIcons` and `addIcon` (Iconify) and `addFont` (Google Fonts) use the internet: they send the icon or font name, never your design. Pictures are read and changed on your computer.
 - **It writes no files** unless you start it with `--allow-write <folder>`, and then only inside that folder. `ui_user.c` (your own code) is never written over.
+- **It reads no files** either, unless you allow a folder with `--allow-read <folder>` (the `--allow-write` folder can be read too): then `addImageFile` opens pictures inside it, and nothing outside it.
 - Every change the AI makes is one undo step.
 
 ## Set it up
@@ -48,6 +49,7 @@ Any other MCP client: start `node tools/mcp/server.mjs` and talk JSON-RPC 2.0 on
 | Option | What it does |
 |---|---|
 | `--design file.json` | open this design at start (else an empty one on an ESP32 2.8" screen) |
+| `--allow-read folder` | let `addImageFile` open pictures, only inside this folder. Off by default. |
 | `--allow-write folder` | let `saveDesign` and `exportToFolder` write, only inside this folder. Off by default. |
 | `--live [port]` | listen for a Studio tab on `127.0.0.1:port` (default 8787) at start. The AI can also start it with `liveLink`. |
 
@@ -63,15 +65,17 @@ All [Command API](api.md#commands) commands are tools, with the same names, desc
 | `addWidget`, `setProps`, `move`, `resize`, `deleteWidget`... | change the design |
 | `findIcons`, `addIcon` | icons from the internet: a React Icons name (`LuHouse`), a word to search, or SVG code the AI drew |
 | `findFonts`, `addFont` | any of the Google Fonts for the whole app or for one text |
+| `addImage`, `editImage`, `convertImage`, `drawIcon`, `listImageTools` | pictures and own icons, see [below](#pictures) |
 | `bringInside` | after a change of board: brings widgets back onto the screen |
 | `renderPreview` | **a PNG of a screen, drawn by zerolag-ui itself**: the AI looks at its work and fixes overlaps (returned as an MCP image) |
 | `estimate`, `exportCode` | flash / RAM, and every file of an export as text |
 
-And three that only the server has:
+And four that only the server has:
 
 | Tool | What it does |
 |---|---|
 | `liveLink` | `{ "action": "start" }` starts the live link and returns the port and a 6-digit code to tell you; `status`, `stop` |
+| `addImageFile` | `{ "path": "photos/logo.png" }`: `addImage` for a file on your computer (needs `--allow-read` or `--allow-write`) |
 | `saveDesign` | `{ "path": "fan.design.json" }`: saves the design (needs `--allow-write`) |
 | `exportToFolder` | `{ "target": "esp-idf", "folder": "fan" }`: writes the project; an existing `ui_user.c` is kept and reported (needs `--allow-write`) |
 
@@ -92,6 +96,21 @@ addWidget {"type":"button","x":16,"y":40,"props":{"text":":robot: Start"}}
 <img src="screens/mcp-react-icons-poppins.png" alt="React icons and the Poppins font added through the Command API" width="200">
 
 Without a linked tab there is no browser, so the server draws the icons and letters itself (`editor/js/core/raster.js`), the same shapes with a slightly different smoothing at the edges. An SVG with masks, text or pictures inside needs a linked Studio tab. The limits of [fonts-and-icons.md](fonts-and-icons.md) hold here too.
+
+## Pictures
+
+Ask for example: *"Put logo.png on the screen, without its white background, 80 pixels wide, with few colours."* The AI calls:
+
+```
+addImageFile {"path":"logo.png","x":80,"y":20,"format":"i4",
+              "steps":[{"do":"effect","effect":"nobg"},{"do":"trim"},{"do":"resize","w":80}]}
+convertImage {"id":"logo","to":"c","library":"tft"}        -> logo.h for TFT_eSPI
+drawIcon     {"name":"up","rows":["...##...","..####..",".######.","########"]}
+```
+
+`steps` are `crop`, `trim`, `resize`, `rotate` (any angle), `flip`, `adjust` and `effect` (30 effects: `enhance`, `edges`, `negative`, `nobg`...). The same code as in the [image editor](images.md) does the work. The server alone reads JPG, PNG, GIF, BMP, TIFF, PSD, TGA, QOI, PBM / PGM / PPM, XBM and C arrays; with a linked Studio tab also WebP, AVIF, SVG and PDF (`page`).
+
+`getDesign` leaves the picture data out; `saveDesign` writes the whole file.
 
 ## Watch it live in Studio
 
@@ -151,7 +170,7 @@ Open it in Studio: https://araham7.github.io/zerolag-ui-studio/editor/?example=a
 
 `tests/online.test.mjs` runs the icon and font tools of the server against the real Iconify and Google Fonts (19 React Icons names, 5 fonts, export, preview). It has its own workflow (`online.yml`): when that code changes, and every Monday.
 
-`tests/api.test.mjs` checks every command, with a stand-in internet for icons and fonts, then starts the server and checks `initialize`, `tools/list`, `tools/call`, image results, error results, `exportToFolder` keeping `ui_user.c`, a path outside the allowed folder being refused, and the live link: another web site and a wrong code are refused, and with the right code the commands and their errors go through the tab.
+`tests/api.test.mjs` checks every command, with a stand-in internet for icons and fonts, then starts the server and checks `initialize`, `tools/list`, `tools/call`, image results, error results, `exportToFolder` keeping `ui_user.c`, a path outside the allowed folder (also through a link) being refused, for writing and for reading pictures, and the live link: another web site and a wrong code are refused, and with the right code the commands and their errors go through the tab.
 
 ---
 <sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>

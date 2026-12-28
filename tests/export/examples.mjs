@@ -28,7 +28,7 @@ function pack(tk, W, H, pad, tag) {
 }
 
 import { readFileSync } from 'node:fs';
-import { ownAssets, TEXTS } from './assets.mjs';
+import { imageWidgets, ownAssets, TEXTS } from './assets.mjs';
 import { migrate, normalize } from '../../editor/js/core/model.js';
 
 export function examples(reg) {
@@ -81,6 +81,10 @@ export function examples(reg) {
 	own.assets = ownAssets(); own.fonts.app = 'blocks';
 	own.screens.push({ id: 'icons', name: 'Icons', widgets: [X('logo', 'icon', 4, 4, 60, 60, { symbol: 'my_logo' }), X('start', 'button', 80, 4, 200, 44, { text: ':my_logo: Go "fast" :save:' }), X('nav', 'bottomnav', 0, 270, 480, 50, { items: ':my_logo: One\n:pump: Two' }), X('bar', 'appbar', 0, 80, 480, 44, { actions: ':my_logo:\n:gear:' })] });
 	out.push({ name: 'full-own', design: own });
+	/* own pictures: every format zerolag-ui draws, and an animation */
+	const pics = base('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'light', [{ id: 'main', name: 'Main', widgets: [...imageWidgets(), X('no_pic', 'image', 4, 200, 64, 64)] }], 'Own pictures');
+	pics.assets = ownAssets();
+	out.push({ name: 'full-pictures', design: pics });
 	for (const th of lite.themes) out.push({ name: 'lite-' + th.key, design: base('zerolag-ui-lite', 'uno-ssd1306-128x64', 128, 64, 'mono', th.key, pack(lite, 128, 64, 1, 'p'), 'Lite ' + th.name) });
 	out.push({ name: 'lite-128x32', design: base('zerolag-ui-lite', 'nano-ssd1306-128x32', 128, 32, 'mono', 'oled_white', pack(lite, 128, 32, 1, 'q'), 'Lite 128x32') });
 	/* a small 2-screen panel that fits an Arduino Uno (all 51 lite widgets need a Mega) */
@@ -92,7 +96,7 @@ export function examples(reg) {
 	], 'Pump panel') });
 	/* own icons (from React Icons or an SVG) as 1-bit pictures */
 	const lo = base('zerolag-ui-lite', 'uno-ssd1306-128x64', 128, 64, 'mono', 'oled_white', [{ id: 'main', name: 'Main', widgets: [{ id: 'o1', type: 'icon', x: 2, y: 2, w: 16, h: 16, props: { symbol: 'my_logo' } }, { id: 'o2', type: 'icon', x: 22, y: 2, w: 8, h: 8, props: { symbol: 'my_logo', px: '8' } }, { id: 'o3', type: 'icon', x: 34, y: 2, w: 8, h: 8, props: { symbol: 'wifi', px: '8' } },
-		{ id: 'o4', type: 'icon_big', x: 50, y: 2, w: 32, h: 32, props: { symbol: 'my_logo' } }, { id: 'o5', type: 'tile', x: 86, y: 2, w: 40, h: 31, props: { icon: 'my_logo' } }, { id: 'o6', type: 'iconbar', x: 0, y: 50, w: 128, h: 12, props: { icons: 'home\nmy_logo\nfan' } }] }], 'Lite own icons');
+		{ id: 'o4', type: 'icon_big', x: 50, y: 2, w: 32, h: 32, props: { symbol: 'my_logo' } }, { id: 'o5', type: 'tile', x: 86, y: 2, w: 40, h: 31, props: { icon: 'my_logo' } }, { id: 'o7', type: 'image', x: 2, y: 20, w: 45, h: 30, props: { src: 'img_mono' } }, { id: 'o6', type: 'iconbar', x: 0, y: 50, w: 128, h: 12, props: { icons: 'home\nmy_logo\nfan' } }] }], 'Lite own icons');
 	lo.assets = ownAssets();
 	out.push({ name: 'lite-own-icons', design: lo });
 	out.push({ name: 'lite-tricky', design: base('zerolag-ui-lite', 'mega-sh1106-128x64', 128, 64, 'mono', 'oled_white', [{ id: 'main', name: 'Main', widgets: [

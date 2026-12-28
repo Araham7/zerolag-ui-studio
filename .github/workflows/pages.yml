@@ -39,7 +39,9 @@ jobs:
           for f in $(find editor tests -name '*.js' -o -name '*.mjs'); do node --check "$f"; done
           for f in $(find editor -name '*.json' -o -name '*.webmanifest'); do node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))"; done
       - name: Test the design model and undo / redo
-        run: node tests/core.test.mjs
+        run: |
+          node tests/core.test.mjs
+          node tests/image.test.mjs
       - name: Install Emscripten (official emsdk, pinned version)
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"

@@ -121,9 +121,16 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		const char *t = S("title", "");
 		if (*t) zl_ui_set_font(zl_ui_label_create(o, t), th->large);
 	} else if (IS("image")) {
+		int nf = 0; const uint16_t *ms = NULL;
+		const zl_ui_image_dsc *own = zs_own_image(S("src", ""), &nf, &ms);
+		if (own) {
+			o = zl_ui_image_create(scr, own);
+			if (nf > 1) zl_ui_image_set_frames(o, own, ms, nf, true);
+		} else {
 		image_dsc.w = 64; image_dsc.h = 64;          /* a 64x64 sample picture; your image comes in the export */
 		image_dsc.fmt = ZL_UI_IMG_RGB565; image_dsc.data = image_px;
 		o = zl_ui_image_create(scr, &image_dsc);
+		}
 	} else if (IS("icon")) {
 		o = zl_ui_icon_create(scr, S("symbol", ""), zs_icon_font(S("symbol", ""), w->h));
 		zl_ui_set_text_color(o, th->primary);

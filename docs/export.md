@@ -42,7 +42,7 @@ What your code gets:
 - Every `ui_on_...` has an empty default (a weak function) in `ui_gen.c`. So a widget that you add later works without touching `ui_user.c`; copy its line from `ui_gen.h` when you want to use it.
 - **Full edition: one screen at a time.** `ui_show()` deletes the shown screen's widgets and builds the new screen, so the object pool only holds one screen. Values are kept in `ui_val_...` and the new screen starts from them. A screen change asked for in a callback (`ui_show_<screen>()` or `ui_go()`) happens on the next `zl_ui_tick()`.
 - **Lite: every screen is built once** (22 bytes of RAM per widget) and `zll_show()` switches. Texts are in flash on AVR (`PSTR` + `ZLL_PGM`), so they cost no RAM.
-- Charts, sparklines, heatmaps, images and canvas get the preview's sample data, so the board shows what Studio shows. Give them your data with `zl_ui_chart_set()` / `zll_chart_push()` in `ui_user.c`.
+- Charts, sparklines, heatmaps and canvas (and an Image widget without a picture) get the preview's sample data, so the board shows what Studio shows. Give them your data with `zl_ui_chart_set()` / `zll_chart_push()` in `ui_user.c`.
 - Widget and screen ids are C names. A few names are used by the generated code itself (`init`, `show`, `go`, `current`, and names starting with `show_`, `on_`, `val_`, `lo_`, `hi_`, `scr_`...): Studio refuses them with a message that says what to rename.
 - The display shape (round, polygon...) is not part of the code: the code draws the whole W x H framebuffer, and the panel shows its shape.
 
@@ -70,7 +70,7 @@ If the picture is mirrored, set `lcd.mirror = 1`. If a GC9A01 or ST7796S module 
 
 A design with a round or other shaped display also gets the table of the rows the glass shows (`ui_visible_rows`), and every main program sets `disp.visible = UI_VISIBLE_ROWS;` before `zl_ui_init()`. For a rectangle it is `NULL`. See [display-shapes.md](display-shapes.md#option-b-the-shape-in-exported-code).
 
-The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`73196c5`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
+The projects take zerolag-ui from GitHub at the commit that Studio is tested with (`33873fd`, the same as the `third_party/zerolag-ui` submodule; a test checks they match).
 
 ## The three ways to save an export
 
@@ -97,12 +97,13 @@ On a phone the dialog shows the files under each other:
 | Hard texts (quotes, backslash, `*/`, UTF-8), changed settings, a widget type the toolkit does not have | 1 | 1 | same pixels |
 | Studio's starter (2 screens), the round watch, the AI-made fan controller | 3 | 6 | same pixels |
 | The watch on a flat-top hexagon (shaped screen, rows table set) | 1 | 1 | same pixels inside the shape; hidden rows never sent |
-| All 51 lite widgets in the 3 OLED colours, 128 x 64 and 128 x 32 | 4 | 85 | same pixels |
+| All 52 lite widgets in the 3 OLED colours, 128 x 64 and 128 x 32 | 4 | 85 | same pixels |
 | Lite: small panel (2 screens), hard texts | 2 | 3 | same pixels |
 | Hindi, Urdu (Naskh, Nastaliq), Bangla, Tamil, Thai, Japanese, Korean... with icons in the texts | 4 | 11 | same pixels |
 | Own font for the app and own icons | 1 | 3 | same pixels |
 | Own icons as 1-bit pictures on lite (16x16, 8x8, big icon, tile, icon bar) | 1 | 1 | same pixels |
-| **Total** | **39** | **376 screens, 45.6 million pixels** | **0 pixels differ** |
+| Own pictures in the zerolag-ui formats, one of them an animation | 1 | 1 | same pixels |
+| **Total** | **40** | **377 screens, 45.7 million pixels** | **0 pixels differ** |
 
 - The exported files are built with `-Wall -Wextra -Werror`.
 - The pool the native build uses is exactly `UI_POOL_SIZE` from `ui_gen.h`, so the test also shows that Studio's pool size is enough.
@@ -120,16 +121,16 @@ The Export dialog shows how much flash and RAM the design needs, next to the boa
 
 | Design | Real flash | Estimate | | Real RAM | Estimate |
 |---|---|---|---|---|---|
-| All 76 widgets and the icons (Cortex-M4F) | 317,097 | 316,367 | -0.2% | 105,448 | 105,448 |
+| All 76 widgets and the icons (Cortex-M4F) | 317,481 | 316,751 | -0.2% | 105,448 | 105,448 |
 | Studio's starter (Cortex-M4F) | 192,101 | 185,166 | -3.6% | 15,996 | 15,996 |
 | Hard texts and an icon (Cortex-M4F) | 252,389 | 246,315 | -2.4% | 15,972 | 15,972 |
 | A page in Hindi, 4 sizes (Cortex-M4F) | 653,448 | 652,817 | -0.1% | 44,376 | 44,381 |
-| Own font and icons (Cortex-M4F) | 303,277 | 307,015 | 1.2% | 24,312 | 24,312 |
-| All 51 lite widgets (128 KB chip) | 34,912 | 34,656 | -0.7% | 1,544 | 1,508 |
+| Own font and icons (Cortex-M4F) | 303,661 | 307,166 | 1.2% | 24,312 | 24,312 |
+| All 52 lite widgets (128 KB chip) | 34,970 | 34,708 | -0.7% | 1,566 | 1,530 |
 | Lite hard texts (ATmega328P) | 6,208 | 6,205 | 0.0% | 281 | 285 |
 
   (bytes; RAM here without the display buffer and pool, which both builds give the same way)
-- An ESP32 (Xtensa) build is a little different from Cortex-M4F; the board's own drivers and your code come on top. All 51 lite widgets together need about 35 KB, so they fit a Mega, not an Uno (32 KB with the boot loader); the meter turns red when a design is too big.
+- An ESP32 (Xtensa) build is a little different from Cortex-M4F; the board's own drivers and your code come on top. All 52 lite widgets together need about 35 KB, so they fit a Mega, not an Uno (32 KB with the boot loader); the meter turns red when a design is too big.
 
 ### Real builds in CI (whole program: board core, drivers and the UI)
 

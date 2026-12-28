@@ -51,6 +51,13 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `findFonts` | `query`?, `kind`?, `limit`? | Search the list of all Google Fonts. |
 | `addFont` | `family`, `weight`?, `app`? | Add a Google Font and use it for the whole app (`app: false`: only add it). |
 | `setFonts` | `app`?, `urdu`?, `oneSize`? | App font (an own font of the design), Urdu style, one size per language. |
+| `listImages` | none | Pictures of the design: id, size, format, frames, flash, which widgets show them. |
+| `listImageTools` | none | The steps, effects with their settings, pixel formats, palettes, libraries and file types. |
+| `addImage` | `data` or `code`, `name`?, `steps`?, `format`?, `dither`?, `palette`?, `x`?, `y`?, `place`?, `page`?... | Add a picture (a file as base64, or C code) and an Image widget, as one undo step. |
+| `editImage` | `id`, `steps`?, `format`?... | Change a picture of the design. |
+| `convertImage` | `id`, `data` or `code`, `to`, `library`?, `format`?, `steps`?... | A picture as C code (7 libraries) or as a PNG, GIF, BMP, QOI, TGA, PPM, PGM, PBM or XBM file. The design does not change. |
+| `removeImage` | `id` | Remove a picture. |
+| `drawIcon` | `name`, `rows` | An own icon from rows of `#` and `.`, 4 to 48 pixels. |
 | `listScreens` | none | Screens of the design: id, name and how many widgets. "current" is the screen that new widgets go on. |
 | `listWidgets` | `screen`? | Widgets of one screen in drawing order (the last is on top), with position, size and settings. |
 | `newDesign` | `name`?, `board` | Start a new, empty design for a board (clears undo). Use listBoards for the ids. |

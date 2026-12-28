@@ -30,7 +30,7 @@ const widgets = [
 	W('badge', 'Badge', 'Basic', 'zl_ui_badge_create', 24, 20, [N('value', 'Number', 3, 0, 999)]),
 	W('chip', 'Chip', 'Basic', 'zl_ui_chip_create', 72, 28, [T('text', 'Text', 'Tag'), B('closable', 'Close mark', true)]),
 	W('card', 'Card', 'Basic', 'zl_ui_card_create', 160, 100, [T('title', 'Title', 'Card')]),
-	W('image', 'Image', 'Basic', 'zl_ui_image_create', 64, 64, [T('src', 'Image name', 'img_logo'), S('format', 'Format', 'rgb565', ['argb8888', 'rgb565', 'a8'])]),
+	W('image', 'Image', 'Basic', 'zl_ui_image_create', 64, 64, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }]),
 	W('icon', 'Icon', 'Basic', 'zl_ui_icon_create', 28, 28, [I('symbol', 'Icon', 'home')]),
 	W('avatar', 'Avatar', 'Basic', 'zl_ui_avatar_create', 40, 40, [T('text', 'Initials', 'AA'), C('color', 'Color', '#7c3aed')]),
 	W('line', 'Line', 'Basic', 'zl_ui_line_create', 120, 40, [N('width', 'Line width', 2, 1, 16)]),

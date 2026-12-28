@@ -10,7 +10,7 @@
 #define ZS_POOL      (2 * 1024 * 1024)   /* zerolag-ui object pool */
 #define ZS_MAX_W     2048
 #define ZS_MAX_PX    (2048 * 1600)       /* biggest screen the preview draws */
-#define ZS_ASSETS_MAX (4 * 1024 * 1024)       /* own fonts and icons of a design */
+#define ZS_ASSETS_MAX (8 * 1024 * 1024)       /* own fonts, icons and pictures of a design */
 #define ZS_ROWS      40                  /* lines in the draw buffer, as on a board */
 
 /* fmt: 0 RGB565, 2 XRGB8888 (zerolag-ui's ZL_UI_FMT_*) */

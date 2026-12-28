@@ -1,8 +1,8 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* MEASURED by tools/measure-sizes.mjs on 2026-12-28 with zerolag-ui 73196c5. Do not edit by hand. */
+/* MEASURED by tools/measure-sizes.mjs on 2026-12-28 with zerolag-ui 33873fd. Do not edit by hand. */
 export default {
  "measured": "2026-12-28",
- "zerolagUi": "73196c5",
+ "zerolagUi": "33873fd",
  "fonts": {
   "shaper": 28927,
   "thai_words": 135728,
@@ -99,7 +99,7 @@ export default {
     "alone": 5936
    },
    "led": {
-    "flash": 440,
+    "flash": 376,
     "ram": 0,
     "alone": 612
    },
@@ -119,14 +119,14 @@ export default {
     "alone": 4984
    },
    "card": {
-    "flash": 4,
+    "flash": 0,
     "ram": 0,
     "alone": 4792
    },
    "image": {
-    "flash": 512,
+    "flash": 896,
     "ram": 8204,
-    "alone": 652
+    "alone": 1040
    },
    "icon": {
     "flash": 1,
@@ -149,7 +149,7 @@ export default {
     "alone": 2456
    },
    "range": {
-    "flash": 64,
+    "flash": 0,
     "ram": 0,
     "alone": 2476
    },
@@ -359,7 +359,7 @@ export default {
     "alone": 8492
    },
    "compass": {
-    "flash": 788,
+    "flash": 724,
     "ram": 0,
     "alone": 13052
    },
@@ -389,12 +389,12 @@ export default {
     "alone": 5432
    },
    "appbar": {
-    "flash": 608,
+    "flash": 544,
     "ram": 0,
     "alone": 5844
    },
    "bottomnav": {
-    "flash": 1132,
+    "flash": 1068,
     "ram": 0,
     "alone": 10768
    },
@@ -419,7 +419,7 @@ export default {
     "alone": 5068
    },
    "swipe": {
-    "flash": 1088,
+    "flash": 1024,
     "ram": 0,
     "alone": 5936
    },
@@ -439,12 +439,12 @@ export default {
     "alone": 16103
    },
    "scope": {
-    "flash": 2504,
+    "flash": 2440,
     "ram": 0,
     "alone": 11664
    },
    "drive": {
-    "flash": 2908,
+    "flash": 2844,
     "ram": 0,
     "alone": 15768
    }
@@ -756,7 +756,7 @@ export default {
    }
   },
   "unknownType": {
-   "flash": 675
+   "flash": 674
   },
   "unknownEach": {
    "flash": 90,
@@ -774,7 +774,7 @@ export default {
    "badge": 336,
    "chip": 496,
    "card": 320,
-   "image": 160,
+   "image": 176,
    "icon": 176,
    "avatar": 320,
    "line": 184,
@@ -842,11 +842,11 @@ export default {
   },
   "poolBase": 288,
   "shared": {
-   "flash": 33476,
+   "flash": 33992,
    "ram": 6108
   },
   "all": {
-   "flash": 291965,
+   "flash": 292349,
    "ram": 105448
   },
   "poolUnknown": 425
@@ -876,7 +876,7 @@ export default {
     "alone": 2236
    },
    "frame": {
-    "flash": 204,
+    "flash": 6,
     "ram": 0,
     "alone": 1974
    },
@@ -891,9 +891,14 @@ export default {
     "alone": 540
    },
    "icon_big": {
-    "flash": 540,
+    "flash": 544,
     "ram": 0,
     "alone": 1028
+   },
+   "image": {
+    "flash": 6,
+    "ram": 0,
+    "alone": 1974
    },
    "symbol": {
     "flash": 344,
@@ -1145,6 +1150,10 @@ export default {
     "flash": 34,
     "ram": 22
    },
+   "image": {
+    "flash": 46,
+    "ram": 22
+   },
    "symbol": {
     "flash": 32,
     "ram": 22
@@ -1323,19 +1332,19 @@ export default {
    }
   },
   "unknownType": {
-   "flash": 499
+   "flash": 486
   },
   "unknownEach": {
    "flash": 47,
    "ram": 0
   },
   "shared": {
-   "flash": 5456,
+   "flash": 5650,
    "ram": 2
   },
   "all": {
-   "flash": 34656,
-   "ram": 1508
+   "flash": 34708,
+   "ram": 1530
   }
  }
 };

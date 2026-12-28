@@ -7,7 +7,7 @@ Studio is a **small core with everything else as plugins**. A new widget, board,
 ## Decision: own web app first, VS Code later
 
 - Studio is its **own standalone web app**, hosted on GitHub Pages. It opens from a link on a phone, tablet, laptop or PC, with nothing to install, and it can also run on ZeroLag OS.
-- The core and the editor are plain JavaScript modules (no framework, no library). A **VS Code extension** comes later as a thin wrapper that opens the same modules inside a VS Code webview. An Arduino IDE wrapper may follow the same way.
+- The core and the editor are plain JavaScript modules (no framework; the one library is pdf.js, loaded only to open a PDF). A **VS Code extension** comes later as a thin wrapper that opens the same modules inside a VS Code webview. An Arduino IDE wrapper may follow the same way.
 - So the work is done once, and every place where Studio runs shows the same editor.
 
 ```mermaid
@@ -66,6 +66,7 @@ The core knows nothing about any one widget, board or library. It has these part
 | Command bus | `editor/js/core/commands.js` | Every change (add, delete, move, resize, set a property, reorder, add a screen, change board or theme) is a command with `do` and `undo`. The bus keeps the undo and redo lists. A drag shows live and becomes **one** command when it ends. |
 | Event bus | `editor/js/core/events.js` | Parts talk through events (`design:changed`, `selection:changed`, `screen:changed`...), so the canvas, layers and properties panels do not depend on each other. |
 | Icons and Fonts panels | `editor/js/ui/assets.js` | The two panels. `core/react-icons.js` turns a React Icons name into Iconify names; `data/google-fonts.json` is the font list, made by `tools/make-font-list.mjs`. |
+| Image editor and Icon Maker | `editor/js/image/` | `ops.js` (changes and effects), `formats.js` (pixel formats, files, C code), `open.js` (browser readers, PDF), `store.js` and `design.js` (pictures in a design), `editor.js` and `panel.js` (the UI). All but `open.js`, `editor.js` and `panel.js` also run in Node.js. See [images.md](images.md). |
 | Icons and fonts from the internet | `editor/js/core/online.js` | Iconify and Google Fonts, for the panels and for the Command API. The pictures are drawn by the browser (`ui/fonts.js`), or in Node.js by `core/raster.js`. |
 | Icons, languages, fonts | `editor/js/core/text.js` | Turns icon names into characters, finds the scripts in the texts, and says which fonts the preview and the code must add. Holds the format of own fonts and icons. See [fonts-and-icons.md](fonts-and-icons.md). |
 | Plugin loader | `editor/js/core/plugins.js` | Reads each plugin's `manifest.json`, checks `apiVersion`, loads its JS module and registers what it gives. Keeps the license and credit of every plugin for the About page. |
@@ -76,7 +77,7 @@ Every plugin is a folder with a `manifest.json` and one JS module. The kinds:
 
 | Kind | Gives | Built-in examples |
 |---|---|---|
-| `toolkit` | which widget pack, how to draw, how to emit code | zerolag-ui (76 widgets), zerolag-ui lite (51 widgets) |
+| `toolkit` | which widget pack, how to draw, how to emit code | zerolag-ui (76 widgets), zerolag-ui lite (52 widgets) |
 | `widget-pack` | widgets: name, group, default size, properties, events, flash / RAM cost | inside each toolkit plugin |
 | `board` | chip, flash, RAM, screen size, color format, touch, which toolkit | ESP32, STM32, RP2040, Raspberry Pi, Linux, ZeroLag OS phone, Arduino Uno / Nano / Mega |
 | `exporter` | turns the IR and the emitter's files into a project for one build system: `{ id, name, editions, description, project(ir, ui) }` | plain C, Arduino (32-bit), Arduino Uno / Nano / Mega (lite), ESP-IDF, STM32 (CMake), Linux framebuffer (`editor/plugins/exporters/`) |

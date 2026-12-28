@@ -7,6 +7,7 @@
  * + each widget TYPE once (its own code) + each widget (its calls and
  * objects). Checked against real builds in tests/export.test.mjs. */
 
+import { findImage, imageBytes } from '../image/store.js';
 import SIZES from './sizes.js';
 import { ownSets } from '../core/text.js';
 
@@ -37,7 +38,9 @@ export function estimate(ir) {
 		if (ir.fonts.thai) flash += F.thai_words;
 		const sizes = new Set(Object.values(ir.metrics.font));
 		for (const s of ownSets(ir.design, ir.fonts)) if (!s.name || sizes.has(s.px)) flash += Math.floor(s.set.data.length * 3 / 4);
+		for (const id of ir.fonts.images) { const r = findImage(ir.design, id); flash += imageBytes(r) + 12 * r.frames.length; }
 	}
+	if (ir.edition !== 'full') for (const p of new Set(all.filter((w) => w.type === 'image' && w.p.src).map((w) => w.p.src))) flash += (p.length - 5) / 2;
 	/* full: the object pool holds the widgets of the screen that is shown */
 	let pool = 0;
 	if (ir.edition === 'full') {

@@ -23,7 +23,7 @@ flowchart LR
     D --> E["Export: C array<br/>UI_ICON_HOUSE"]
 ```
 
-A microcontroller has no React, so Studio does not import the `react-icons` package. It finds the same drawing in [Iconify](https://iconify.design) and makes a small picture for your C code. This finds about 99 of 100 names. Not found: Themify (`Tfi...`), and some names that a pack has changed since; then Studio shows icons with a similar name. You can also paste the SVG yourself: **Yours → Add an SVG**.
+A microcontroller has no React, so Studio does not import the `react-icons` package. It finds the same drawing in [Iconify](https://iconify.design) and makes a small picture for your C code. This finds about 99 of 100 names. Not found: Themify (`Tfi...`), and some names that a pack has changed since; then Studio shows icons with a similar name. You can also paste the SVG yourself: **Yours → Add an SVG**, or draw an icon yourself: **Yours → Draw an icon** ([Icon Maker](images.md#icon-maker)).
 
 ## Import a Google Font
 

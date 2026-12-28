@@ -16,6 +16,13 @@ ui.h, sketches and project files) belongs to you. It carries no license
 condition from zerolag-ui Studio, and you may use it in any project, open or
 closed, free or paid, without credit.
 
+This product includes pdf.js 6.5.438 (https://mozilla.github.io/pdf.js/),
+Copyright Mozilla Foundation and contributors, licensed under the Apache
+License 2.0, unchanged, in editor/vendor/. Its folder also holds the licenses
+of the parts pdf.js comes with (fonts by Foxit and Liberation, CMap files by
+Adobe, OpenJPEG, JBIG2 and qcms). It only opens PDF files (and JPG files in the
+MCP server); it is not part of exported projects.
+
 Optional plugins (for example a plugin for the LVGL library) keep their own
 licenses. Studio lists each plugin's license and credit on its About page and
 adds a THIRD_PARTY_NOTICES file to every export that uses such a plugin.

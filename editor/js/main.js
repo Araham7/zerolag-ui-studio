@@ -14,6 +14,7 @@ import { Storage, parse } from './storage.js';
 import { CanvasView } from './ui/canvas.js';
 import { Palette } from './ui/palette.js';
 import { IconsPanel, FontsPanel } from './ui/assets.js';
+import { ImagesPanel } from './image/panel.js';
 import { bringInside } from './core/shape.js';
 import { Layers } from './ui/layers.js';
 import { Props } from './ui/props.js';
@@ -42,7 +43,7 @@ class App {
 		this.storage = new Storage(this);
 		this.canvas = new CanvasView(this);
 		this.palette = new Palette(this);
-		this.panels = { icons: new IconsPanel(this), fonts: new FontsPanel(this) };
+		this.panels = { icons: new IconsPanel(this), images: (this.images = new ImagesPanel(this)), fonts: new FontsPanel(this) };
 		$('out-fix').onclick = () => this.bringInside();
 		this.layers = new Layers(this);
 		this.props = new Props(this);
@@ -174,7 +175,7 @@ class App {
 		let w = Math.min(Math.round(def.w * k), W), h = Math.min(Math.round(def.h * k), H);
 		if (def.fullWidth || def.fullScreen) w = W;
 		if (def.fullScreen) h = H;
-		if (size) w = h = size;
+		if (size) { w = size.w || size; h = size.h || size; }
 		let c = at || this.canvas.visibleCenter();
 		if (!at) {
 			/* tap-to-add: do not stack new widgets exactly on top of each other */
@@ -370,7 +371,8 @@ class App {
 			<p><b>zerolag-ui Studio ${STUDIO_VERSION}</b>: drag-and-drop UI designer for zerolag-ui. Plugin API ${API_VERSION}. Renderer: ${esc(this.renderer.name)}.</p>
 			<p class="copyright">© 2026 Araham Abeddin. Licensed under the Apache License 2.0. Anyone who passes Studio on must keep its NOTICE file and the credit to Araham Abeddin.<br>
 			<a href="https://github.com/Araham7/zerolag-ui-studio" target="_blank" rel="noopener">github.com/Araham7/zerolag-ui-studio</a></p>
-			<h3 style="margin:14px 0 4px;font-size:13px">Plugins and their licenses</h3>${list}`,
+			<h3 style="margin:14px 0 4px;font-size:13px">Plugins and their licenses</h3>${list}
+			<div class="plug"><b>pdf.js <small>6.5.438</small><span class="lic">Apache-2.0</span></b><small>opens PDF files in the image editor; not part of exports</small><br><small>© Mozilla Foundation and contributors</small></div>`,
 		[['cancel', 'Close', 'primary']]);
 	}
 
@@ -448,8 +450,8 @@ class App {
 	 * layers) and right (properties); tablet = left (widgets) and right
 	 * tabs (properties, layers); phone = bottom sheet with a tab bar. */
 	layout() {
-		const LEFT = ['palette', 'icons', 'fonts'];
-		const panels = { palette: $('panel-palette'), icons: $('panel-icons'), fonts: $('panel-fonts'), layers: $('panel-layers'), props: $('panel-props') };
+		const LEFT = ['palette', 'icons', 'images', 'fonts'];
+		const panels = { palette: $('panel-palette'), icons: $('panel-icons'), images: $('panel-images'), fonts: $('panel-fonts'), layers: $('panel-layers'), props: $('panel-props') };
 		const left = $('dock-left'), right = $('dock-right'), sheet = $('sheet'), tabbar = $('tabbar');
 		const phoneQ = matchMedia('(max-width: 767px), (max-height: 520px)');
 		const tabletQ = matchMedia('(max-width: 1180px)');

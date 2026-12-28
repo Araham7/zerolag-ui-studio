@@ -22,10 +22,11 @@ static const uint8_t wave[16] = { 40, 52, 61, 57, 45, 38, 44, 60, 72, 69, 58, 50
 static uint8_t own_px[16384];
 static unsigned own_n;
 static int hexv(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; }
-static const uint8_t *own_icon(const char *n, unsigned size)
+/* size bytes of hex at n -> own_px */
+static const uint8_t *own_icon_at(const char *n, unsigned size)
 {
 	uint8_t *o = own_px + own_n;
-	if (*n++ != '#' || own_n + size > sizeof own_px) return NULL;
+	if (own_n + size > sizeof own_px) return NULL;
 	for (unsigned i = 0; i < size; i++, n += 2) {
 		int a = hexv(n[0]), b = a < 0 ? -1 : hexv(n[1]);
 		if (b < 0) return NULL;
@@ -34,6 +35,7 @@ static const uint8_t *own_icon(const char *n, unsigned size)
 	own_n += size;
 	return o;
 }
+static const uint8_t *own_icon(const char *n, unsigned size) { return *n == '#' ? own_icon_at(n + 1, size) : NULL; }
 
 static const uint8_t *icon16(const char *n)
 {
@@ -119,6 +121,11 @@ static void make(const zs_widget *w, int i)
 	else if (IS("separator")) { zll_separator(o, y); o->x = x; o->w = ww; }
 	else if (IS("icon") && I("px", 16) == 8) zll_icon(o, x, y, icon8(S("symbol", "home")), 8, 8);
 	else if (IS("icon")) zll_icon(o, x, y, icon16(S("symbol", "home")), 16, 16);
+	else if (IS("image")) {
+		const char *p = S("src", "");
+		const uint8_t *m = own_icon(p, 2), *b = m ? own_icon_at(p + 5, (unsigned)m[0] * ((m[1] + 7u) / 8)) : NULL;
+		if (b) zll_icon(o, x, y, b, m[0], m[1]); else zll_frame(o, x, y, ww, hh, "Image", 0);
+	}
 	else if (IS("icon_big")) zll_icon_big(o, x, y, icon16(S("symbol", "home")), 16, 16, u8(I("scale", 2)));
 	else if (IS("symbol")) zll_symbol(o, x, y, sym(S("symbol", "home")));
 	else if (IS("check")) zll_check(o, x, y, S("text", ""), 0, I("checked", 1), NULL);

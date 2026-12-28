@@ -12,8 +12,8 @@ import { ICONS, LITE8, LITE16 } from './icon-names.js';
 import { FONTS_DEFAULT } from './text.js';
 import { updateDesign } from './commands.js';
 
-export const assetsOf = (d) => ({ fonts: d.assets?.fonts || [], icons: d.assets?.icons || [] });
-const cId = (s, taken) => {
+export const assetsOf = (d) => ({ fonts: d.assets?.fonts || [], icons: d.assets?.icons || [], images: d.assets?.images || [] });
+export const cId = (s, taken) => {
 	let n = String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^[_0-9]+|_+$/g, '').slice(0, 24) || 'item';
 	for (let i = 2, b = n; taken.has(n); i++) n = b + '_' + i;
 	return n;

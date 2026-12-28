@@ -22,6 +22,7 @@ const widgets = [
 	W('separator', 'Separator', 'Text and basics', 'zll_separator', 100, 1, 'divider', 164),
 	W('icon', 'Icon', 'Text and basics', 'zll_icon', 16, 16, 'icon', 246, [I('symbol', 'Icon', 'home'), S('px', 'Size', '16', ['16', '8'])]),
 	W('icon_big', 'Big icon', 'Text and basics', 'zll_icon_big', 32, 32, 'icon', 800, [I('symbol', 'Icon', 'home'), N('scale', 'Scale', 2, 2, 4)]),
+	W('image', 'Image', 'Text and basics', 'zll_icon', 32, 32, 'image', 246, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }]),
 	W('symbol', 'Symbol', 'Text and basics', 'zll_symbol', 8, 8, 'icon', 160, [S('symbol', 'Symbol', 'star', ['home', 'settings', 'wifi', 'bell', 'heart', 'star', 'power', 'play'])]),
 
 	W('check', 'Check box', 'Choices', 'zll_check', 60, 10, 'checkbox', 1200, [T('text', 'Text', 'Fan'), B('checked', 'Checked', true)]),

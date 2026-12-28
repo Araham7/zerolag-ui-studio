@@ -13,7 +13,7 @@ let n = 0;
 const edit = (f, ...rules) => { let s = readFileSync(f, 'utf8'); for (const [re, to] of rules) s = s.replace(re, (...m) => (n++, to(...m))); writeFileSync(f, s); };
 for (const f of readdirSync(ed, { recursive: true })) {
 	const p = join(ed, f);
-	if (/\.js$/.test(f)) edit(p, [/(\bfrom |\bimport )'(\.[^']+\.js)'/g, (_, a, b) => `${a}'${b}${v}'`], [/(new URL\((['`])[^'`]+\.(?:wasm|json|css))\2/g, (_, a, q) => a + v + q]);
+	if (/\.js$/.test(f)) edit(p, [/(\bfrom |\bimport |\bimport\()'(\.[^']+\.js)'/g, (_, a, b) => `${a}'${b}${v}'`], [/(new URL\((['`])[^'`]+\.(?:wasm|json|css))\2/g, (_, a, q) => a + v + q]);
 	else if (/manifest\.json$/.test(f)) edit(p, [/("entry"\s*:\s*"[^"]+\.js)"/, (_, a) => `${a}${v}"`]);
 }
 edit(join(ed, 'index.html'), [/((?:href|src)="(?:css|js)\/[^"]+)"/g, (_, a) => `${a}${v}"`]);

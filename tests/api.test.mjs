@@ -12,6 +12,7 @@ import { request } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { createHeadlessStudio } from '../editor/js/api/headless.js';
 import { StudioAPI, COMMANDS } from '../editor/js/api/commands.js';
+import { unb64 } from '../editor/js/core/text.js';
 import { ZEROLAG_UI_REF } from '../editor/plugins/exporters/plugin.js';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -26,6 +27,24 @@ const design = () => core.model.design;
 /* exporters are pinned to the zerolag-ui the tests use */
 const sub = readFileSync(join(root, '.git/modules/third_party/zerolag-ui/HEAD'), 'utf8').trim();
 assert.equal(ZEROLAG_UI_REF, sub, 'ZEROLAG_UI_REF in editor/plugins/exporters/plugin.js = the submodule commit');
+
+/* a small TrueType font: every letter is a box (cmap 4, short loca) */
+function boxFont() {
+	const G = 191, u16 = (...a) => a.flatMap((v) => [(v >> 8) & 255, v & 255]), u32 = (v) => [(v >>> 24) & 255, (v >> 16) & 255, (v >> 8) & 255, v & 255];
+	const g = [...u16(1, 100, 0, 500, 700, 3, 0), 1, 1, 1, 1, ...u16(100, 400, 0, -400), ...u16(0, 0, 700, 0)];
+	const T = {
+		head: [...u32(0x10000), ...u32(0), ...u32(0), ...u32(0x5F0F3CF5), ...u16(0, 1000), ...Array(28).fill(0), ...u16(0, 0), 0, 0],
+		hhea: [...u32(0x10000), ...u16(900, -300, 0), ...Array(24).fill(0), ...u16(1)],
+		hmtx: [...u16(600), ...Array(G * 2).fill(0)],
+		cmap: [...u16(0, 1, 3, 1), ...u32(12), ...u16(4, 40, 0, 6, 0, 0, 0, 126, 255, 0xFFFF, 0, 32, 160, 0xFFFF, 1 - 32, 96 - 160, 1, 0, 0, 0)],
+		loca: Array.from({ length: G + 1 }, (_, i) => u16(i ? ((i - 1) * g.length) / 2 : 0)).flat(),
+		glyf: Array(G).fill(g).flat(),
+	};
+	const n = Object.keys(T), out = [...u32(0x10000), ...u16(n.length, 0, 0, 0)];
+	let o = 12 + n.length * 16;
+	for (const k of n) { out.push(...[...k].map((c) => c.charCodeAt(0)), ...u32(0), ...u32(o), ...u32(T[k].length)); o += T[k].length; }
+	return new Uint8Array(out.concat(...Object.values(T)));
+}
 
 await bad('getDesign', {}, /No design is open/);
 const boards = await T('listBoards', {});
@@ -61,6 +80,65 @@ assert.match(gen, /ZL_UI_ICON_SAVE " /);
 assert.ok((await call('renderPreview', {})).image.length > 500, 'the engine with Hindi draws it');
 await call('undo', {});
 await call('deleteWidget', { ids: [hi.id] });
+
+/* own icons and Google Fonts: a stand-in internet that records what was asked */
+const asked = [], online = globalThis.fetch;
+const house = { body: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10l9-7l9 7v11H3z"/>' };
+globalThis.fetch = async (u) => {
+	asked.push(u = String(u));
+	const js = (o) => new Response(JSON.stringify(o));
+	if (u.includes('/lucide.json')) return js({ icons: /icons=.*\bhouse\b/.test(u) ? { house } : {}, width: 24, height: 24 });
+	if (u.includes('/collections')) return js({ lucide: { name: 'Lucide', author: { name: 'Lucide Contributors' }, license: { title: 'ISC' } } });
+	if (u.includes('/search')) return js({ icons: ['lucide:house', 'lucide:house-plug'], collections: { lucide: { name: 'Lucide', license: { title: 'ISC' } } } });
+	if (u.includes('fonts.googleapis.com')) return new Response('src: url(https://fonts.gstatic.com/l/x) format("truetype")');
+	if (u.includes('fonts.gstatic.com')) return new Response(boxFont());
+	return new Response('', { status: 404 });
+};
+assert.equal((await T('findIcons', { query: 'LuHouse' })).icons[0].icon, 'lucide:house');
+assert.equal((await T('findIcons', { query: 'house', limit: 1 })).icons.length, 1);
+const lu = await T('addIcon', { icon: 'LuHouse' });
+assert.equal(lu.icon, 'house');
+assert.match(lu.license, /Lucide "house" by Lucide Contributors, license ISC/);
+assert.equal((await call('addIcon', { icon: 'lucide:house' })).icon, 'house', 'the same icon is not added twice');
+assert.equal(design().assets.icons.length, 1);
+await bad('addIcon', { icon: 'LuNoSuch' }, /No icon "LuNoSuch" was found\. Similar: lucide:house/);
+await bad('addIcon', { icon: 'house' }, /not a React Icons name.*findIcons/);
+await bad('addIcon', {}, /Give icon/);
+await bad('addIcon', { svg: '<svg viewBox="0 0 9 9"><text>a</text></svg>' }, /<text>.*only a browser.*liveLink/);
+await bad('addIcon', { svg: 'hello' }, /not SVG code/);
+const box = await call('addIcon', { name: 'My box', svg: '<svg viewBox="0 0 16 16"><rect x="4" y="0" width="8" height="16"/></svg>' });
+assert.equal(box.icon, 'my_box');
+const px16 = unb64(design().assets.icons[1].px[16]);
+assert.deepEqual([...px16.slice(0, 8)], [0, 0, 255, 255, 255, 255, 0, 0], 'the middle half is ink');
+await call('addWidget', { type: 'icon', id: 'ic', x: 0, y: 0, props: { symbol: 'house' } });
+await call('addWidget', { type: 'button', id: 'bt', x: 0, y: 40, w: 160, props: { text: ':my_box: Box' } });
+assert.match((await call('exportCode', {})).files['ui_gen.c'], /UI_ICON_MY_BOX|ui_icons/i);
+const ff = await T('findFonts', { query: 'popp', kind: 'sans' });
+assert.equal(ff.fonts[0].family, 'Poppins');
+await bad('addFont', { family: 'Popins' }, /No Google Font "Popins"/);
+await bad('addFont', { family: 'Bebas Neue', weight: 700 }, /has the weights 400, not 700/);
+const plain = () => { const { meta, ...d } = design(); return JSON.stringify(d); }, undoBefore = plain();
+const pf = await T('addFont', { family: 'poppins', weight: 700 });
+assert.deepEqual([pf.font, pf.app, design().fonts.app], ['poppins_700', true, 'poppins_700']);
+assert.equal(design().assets.fonts[0].sizes[20].count, 95 + 95, 'every Latin letter of the font');
+assert.ok((await call('renderPreview', {})).image.length > 300);
+await call('undo', {});
+assert.ok(plain() === undoBefore, 'font and app font are one undo step');
+globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
+await bad('addFont', { family: 'Poppins' }, /no internet/);
+await bad('findIcons', { query: 'LuHouse' }, /Iconify: no answer/);
+assert.ok(!asked.some((u) => u.includes('Fan')), 'nothing of the design goes out');
+/* a lite board takes own icons, not fonts; bringInside cleans up */
+await call('setBoard', { board: 'uno-ssd1306-128x64' });
+assert.deepEqual((await call('listIcons', {})).own, ['house', 'my_box']);
+await bad('addFont', { family: 'Poppins' }, /one small font.*setBoard/);
+await call('addWidget', { type: 'icon', id: 'far', x: 300, y: 200, props: { symbol: 'house' } });
+const bi = await T('bringInside', {});
+assert.ok(bi.moved.includes('far') && bi.stillOutside.length === 0);
+assert.match((await call('exportCode', {})).files['ui_gen.c'], /ui_icon_1\b/);
+while (core.cmds.state().canUndo && design().board !== 'esp32-ili9341-240x320') await call('undo', {});
+await call('deleteWidget', { ids: ['ic', 'bt'] });
+globalThis.fetch = online;
 
 const a = await T('addWidget', { type: 'arc', x: 56, y: 60, props: { value: 30 } });
 assert.equal(a.id, 'arc_1');
@@ -152,7 +230,7 @@ const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabiliti
 assert.equal(init.result.serverInfo.name, 'zerolag-ui-studio');
 srv.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
 const list = (await rpc('tools/list', {})).result.tools;
-for (const n of ['listWidgetTypes', 'listBoards', 'getDesign', 'renderPreview', 'addWidget', 'exportCode', 'liveLink', 'exportToFolder', 'saveDesign']) assert.ok(list.find((t) => t.name === n), 'tool ' + n);
+for (const n of ['listWidgetTypes', 'listBoards', 'getDesign', 'renderPreview', 'addWidget', 'exportCode', 'liveLink', 'exportToFolder', 'saveDesign', 'addIcon', 'findIcons', 'addFont', 'findFonts', 'bringInside']) assert.ok(list.find((t) => t.name === n), 'tool ' + n);
 assert.ok(list.every((t) => t.description && t.inputSchema?.type === 'object'));
 assert.equal((await rpc('nope', {})).error.code, -32601);
 assert.equal((await tool('addWidget', { type: 'gauge', x: 60, y: 60 })).content[0].text.includes('gauge_1'), true);

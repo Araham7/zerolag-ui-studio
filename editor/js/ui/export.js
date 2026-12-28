@@ -7,6 +7,7 @@
 import { generate } from '../gen/generate.js';
 import { makeZip } from '../gen/zip.js';
 import { LiveLink } from '../api/live.js';
+import { DRAW } from './fonts.js';
 import { browserDeflate } from '../api/png.js';
 import { buildScene } from '../render/scene.js';
 import { engineDraw } from '../render/wasm.js';
@@ -130,6 +131,7 @@ export function studioCore(app) {
 		} : null,
 		deflate: browserDeflate,
 		scene: buildScene,
+		draw: DRAW,
 	};
 }
 

@@ -14,7 +14,7 @@ import { Storage, parse } from './storage.js';
 import { CanvasView } from './ui/canvas.js';
 import { Palette } from './ui/palette.js';
 import { IconsPanel, FontsPanel } from './ui/assets.js';
-import { fitInside } from './core/shape.js';
+import { bringInside } from './core/shape.js';
 import { Layers } from './ui/layers.js';
 import { Props } from './ui/props.js';
 import { icon } from './ui/icons.js';
@@ -230,18 +230,7 @@ class App {
 
 	/* every widget that is off the display comes back in, one undo step */
 	bringInside() {
-		const d = this.model.design, { w: W, h: H } = d.display, changes = [], all = this.screen().widgets.filter((w) => !w.hidden);
-		/* a design made for a much bigger screen is scaled as a whole, so the
-		 * widgets keep their places to each other; a stray one only moves */
-		const X = Math.max(...all.map((w) => w.x + w.w)), Y = Math.max(...all.map((w) => w.y + w.h));
-		const scale = this.canvas.outside.size > 1 && Math.max(X / W, Y / H) > 1.25, sx = scale ? Math.min(1, W / X) : 1, sy = scale ? Math.min(1, H / Y) : 1;
-		for (const w of all) {
-			if (!scale && !this.canvas.outside.has(w.id)) continue;
-			const before = { x: w.x, y: w.y, w: w.w, h: w.h };
-			const box = { x: Math.round(w.x * sx), y: Math.round(w.y * sy), w: Math.max(1, Math.round(w.w * sx)), h: Math.max(1, Math.round(w.h * sy)) };
-			const after = fitInside(d.display, this.reg.shapes, box);
-			if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ id: w.id, before, after });
-		}
+		const changes = bringInside(this.model.design.display, this.screen(), this.reg.shapes);
 		if (!changes.length) return;
 		this.run(updateWidgets(this.state.screen, changes, 'Bring inside'));
 		this.toast(changes.length === 1 ? 'The widget is inside now' : 'All widgets are inside now. Move the ones that lie on each other.');

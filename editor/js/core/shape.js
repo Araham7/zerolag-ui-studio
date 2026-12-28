@@ -178,6 +178,23 @@ export function fitInside(display, types, b) {
 	return { x: b.x, y: b.y, w: b.w, h: b.h };
 }
 
+/* "Bring inside" for a screen: [{ id, before, after }] for updateWidgets().
+ * A design made for a much bigger screen is scaled as a whole, so the widgets
+ * keep their places to each other; a stray one only moves. */
+export function bringInside(display, screen, types) {
+	const { w: W, h: H } = display, out = outsideWidgets(display, screen, types), all = screen.widgets.filter((w) => !w.hidden), changes = [];
+	if (!out.size) return changes;
+	const X = Math.max(...all.map((w) => w.x + w.w)), Y = Math.max(...all.map((w) => w.y + w.h));
+	const scale = out.size > 1 && Math.max(X / W, Y / H) > 1.25, sx = scale ? Math.min(1, W / X) : 1, sy = scale ? Math.min(1, H / Y) : 1;
+	for (const w of all) {
+		if (!scale && !out.has(w.id)) continue;
+		const before = { x: w.x, y: w.y, w: w.w, h: w.h };
+		const after = fitInside(display, types, { x: Math.round(w.x * sx), y: Math.round(w.y * sy), w: Math.max(1, Math.round(w.w * sx)), h: Math.max(1, Math.round(w.h * sy)) });
+		if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ id: w.id, before, after });
+	}
+	return changes;
+}
+
 /* SVG path for the outline (closed). */
 export function svgPath(pts, z = 1) {
 	return pts.map(([x, y], i) => (i ? 'L' : 'M') + (x * z).toFixed(2) + ' ' + (y * z).toFixed(2)).join('') + 'Z';

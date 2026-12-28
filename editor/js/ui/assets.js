@@ -10,7 +10,8 @@
 import { ICONS, LITE8, LITE16 } from '../core/icon-names.js';
 import { reactIconsIn } from '../core/react-icons.js';
 import { updateDesign, updateWidgets } from '../core/commands.js';
-import { iconPicture, GROUPS, addSvgIcon, addOnlineIcon, findOnline, addGoogleFont, fontFile } from './fonts.js';
+import { iconPicture, GROUPS, addSvgIcon, addOnlineIcon, addGoogleFont, fontFile } from './fonts.js';
+import { findOnline, googleFonts } from '../core/online.js';
 import { FONTS_DEFAULT } from '../core/text.js';
 import { icon } from './icons.js';
 
@@ -271,7 +272,7 @@ export class FontsPanel {
 		const box = $('gf');
 		if (!LIST) {
 			box.textContent = 'Loading the list…';
-			try { LIST = await (await fetch(new URL('../../data/google-fonts.json', import.meta.url))).json(); }
+			try { LIST = await googleFonts(); }
 			catch { box.textContent = 'The list did not load. Check the internet connection and open this panel again.'; return; }
 			const rank = new Map(POPULAR.map((n, i) => [n, i]));
 			LIST.sort((a, b) => (rank.get(a[0]) ?? 999) - (rank.get(b[0]) ?? 999));

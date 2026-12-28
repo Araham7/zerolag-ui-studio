@@ -17,6 +17,9 @@ import { addWidgets, removeWidgets, updateWidgets, moveInOrder, addScreen, remov
 import { generate } from '../gen/generate.js';
 import { fontPlan, ICON_CP, FONTS_DEFAULT, SCRIPTS } from '../core/text.js';
 import { ICONS, LITE8, LITE16 } from '../core/icon-names.js';
+import { reactIconsIn } from '../core/react-icons.js';
+import { findOnline, addOnlineIcon, addGoogleFont, putIcon, googleFonts, packInfo } from '../core/online.js';
+import { outsideWidgets, bringInside } from '../core/shape.js';
 import { buildScene } from '../render/scene.js';
 import { encodePNG, toBase64 } from './png.js';
 
@@ -60,14 +63,22 @@ function checkProps(def, props, design) {
 		if (p.kind === 'icon' || p.kind === 'font') {
 			if (typeof v !== 'string') fail(`${def.type}.${k} must be a name.`);
 			const a = design.assets || {};
-			const ok = !v || (p.kind === 'font' ? a.fonts?.some((x) => x.id === v) : p.set ? (v === 'settings' || (p.set === 'lite8' ? LITE8 : LITE16).includes(v)) : ICON_CP.has(v) || a.icons?.some((x) => x.id === v));
-			if (!ok) fail(p.kind === 'font' ? `No own font "${v}" in this design. Add it in Studio first (Fonts and languages).` : `No icon "${v}". Use listIcons.`);
+			const ok = !v || (p.kind === 'font' ? a.fonts?.some((x) => x.id === v) : p.set ? (v === 'settings' || (p.set === 'lite8' ? LITE8 : LITE16).includes(v) || a.icons?.some((x) => x.id === v)) : ICON_CP.has(v) || a.icons?.some((x) => x.id === v));
+			if (!ok) fail(p.kind === 'font' ? `No own font "${v}" in this design. Add it with addFont first.` : `No icon "${v}". Use listIcons, or add it with addIcon (React Icons names like LuHouse work).`);
 		}
 		if (p.kind === 'select' && !p.options.includes(v)) fail(`${def.type}.${k} must be one of: ${p.options.join(', ')}.`);
 	}
 }
 function outside(d, w) { return w.x < 0 || w.y < 0 || w.x + w.w > d.display.w || w.y + w.h > d.display.h; }
 const brief = (w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled });
+
+/* ------------------------------------------------ icons and fonts */
+const FONT_KINDS = { sans: 's', serif: 'e', display: 'd', handwriting: 'h', code: 'm' };
+const targetOf = (c) => ({ get design() { return c.model.design; }, run: (x) => c.cmds.run(x), draw: c.draw || fail('This Studio can not draw icons and fonts.') });
+const near = (list, q) => { const w = q.toLowerCase().split(/\s+/)[0], l = list.filter((f) => f[0].toLowerCase().startsWith(w.slice(0, 4))).slice(0, 6).map((f) => f[0]); return l.length ? ` Similar: ${l.join(', ')}.` : ''; };
+async function net(run, what) {
+	try { return await run(); } catch (e) { if (e instanceof ApiError) throw e; return fail(`${what}: ${e.message === 'fetch failed' || e.message === 'Failed to fetch' ? 'no internet, or the address is blocked here' : e.message}.`.replace(/\.\.$/, '.')); }
+}
 
 export const COMMANDS = {
 	/* ------------------------------------------------ look */
@@ -91,13 +102,68 @@ export const COMMANDS = {
 		},
 	},
 	listIcons: {
-		description: 'Icon names, by group. Icon settings take a name ("pump"); in any other text of zerolag-ui (full edition) write it between colons: ":save: Save". own: icons the user added to this design from SVG.',
+		description: 'Icon names, by group. Icon settings take a name ("pump"); in any other text of zerolag-ui (full edition) write it between colons: ":save: Save". own: icons added to this design (addIcon, or by the user). For an icon that is not here use findIcons and addIcon.',
 		input: obj({}),
 		run(c) {
-			if (tkOf(c).mono) return { lite: true, icons16: LITE16, icons8: LITE8 };
+			if (tkOf(c).mono) return { lite: true, icons16: LITE16, icons8: LITE8, own: (c.model.design.assets?.icons || []).map((i) => i.id) };
 			const groups = {};
 			for (const [n, g] of ICONS) (groups[g] ||= []).push(n);
 			return { groups, own: (c.model.design.assets?.icons || []).map((i) => i.id) };
+		},
+	},
+	findIcons: {
+		description: 'Look for icons on the internet (Iconify: Lucide, Font Awesome, Material, Tabler and 200 more packs). query: a word ("pump"), React Icons names ("LuHouse FaGear"), or a React import line. Returns icon ids for addIcon, and missing: React names that were not found.',
+		input: obj({ query: { type: 'string', minLength: 2 }, limit: { type: 'integer', minimum: 1, maximum: 96, description: 'default 24' } }, ['query']),
+		async run(c, a) {
+			const r = await net(() => findOnline(a.query.trim(), reactIconsIn(a.query)), 'Iconify');
+			return { icons: r.icons.slice(0, a.limit || 24).map((x) => ({ icon: x.id, ...(x.react ? { react: x.react } : {}), pack: r.info[x.id.split(':')[0]]?.name, license: r.info[x.id.split(':')[0]]?.license?.title })), missing: r.missing };
+		},
+	},
+	addIcon: {
+		description: 'Add an own icon to the design. icon: a React Icons name ("LuHouse"), or an id from findIcons ("lucide:house"). Or svg: SVG code of your own drawing (one colour, square, paths and basic shapes), with a name. Returns the icon\'s name: use it in icon settings ("house") and, except on zerolag-ui lite, in any text (":house: Home"). On an OLED (lite) filled icons look better than thin lines. Undo removes it.',
+		input: obj({ icon: { type: 'string' }, svg: { type: 'string' }, name: { type: 'string', description: 'for svg: the name, for example my_logo' } }),
+		async run(c, a) {
+			if (!a.icon === !a.svg) fail('Give icon (a name) or svg (the code), one of them.');
+			const t = targetOf(c);
+			let id;
+			if (a.svg) id = await net(() => putIcon(t, a.name || 'icon', 'own SVG', a.svg), 'The icon');
+			else {
+				let it = { id: a.icon }, info = {};
+				if (!/^[a-z0-9-]+:[a-z0-9-]+$/.test(a.icon)) {
+					const names = reactIconsIn(a.icon);
+					if (names.length !== 1) fail(`"${a.icon}" is not a React Icons name (like LuHouse) or an id (like lucide:house). Search with findIcons.`);
+					const r = await net(() => findOnline('', names), 'Iconify');
+					if (r.missing.length) fail(`No icon "${a.icon}" was found. Similar: ${r.icons.slice(0, 12).map((x) => x.id).join(', ') || 'none'}.`);
+					[it] = r.icons; info = r.info;
+				} else info = (await net(() => packInfo(a.icon.split(':')[0]), 'Iconify'));
+				id = await net(() => addOnlineIcon(t, it, info), `Icon ${it.id}`);
+			}
+			const ic = c.model.design.assets.icons.find((x) => x.id === id);
+			return { icon: id, license: ic.license, use: tkOf(c).mono ? `icon settings: "${id}"` : `icon settings: "${id}"; in a text: ":${id}: ..."` };
+		},
+	},
+	findFonts: {
+		description: 'Search the list of all Google Fonts by name and kind. Returns family, kind and weights for addFont.',
+		input: obj({ query: { type: 'string', description: 'part of the name; leave out for all' }, kind: { type: 'string', enum: Object.keys(FONT_KINDS) }, limit: { type: 'integer', minimum: 1, maximum: 200, description: 'default 30' } }),
+		async run(c, a) {
+			const q = (a.query || '').trim().toLowerCase(), k = a.kind && FONT_KINDS[a.kind];
+			const hits = (await googleFonts()).filter((f) => f[0].toLowerCase().includes(q) && (!k || f[1] === k));
+			return { found: hits.length, fonts: hits.slice(0, a.limit || 30).map(([family, kd, weights]) => ({ family, kind: Object.keys(FONT_KINDS).find((x) => FONT_KINDS[x] === kd), weights })) };
+		},
+	},
+	addFont: {
+		description: 'Add a Google Font to the design (Latin letters; Hindi, Urdu and other scripts keep zerolag-ui\'s fonts). It becomes the font of the whole app, or with app: false only an own font for the "font" setting of a label or marquee. Not on Arduino Uno / Nano / Mega (zerolag-ui lite has one small font).',
+		input: obj({ family: { type: 'string', minLength: 1, description: 'for example Poppins' }, weight: { type: 'integer', minimum: 100, maximum: 900, description: 'default 400' }, app: { type: 'boolean', description: 'use it for the whole app (default true)' } }, ['family']),
+		async run(c, a) {
+			if (tkOf(c).mono) fail(`The board "${c.model.design.board}" uses zerolag-ui lite, which has one small font. Google Fonts need a colour screen: setBoard, for example esp32-ili9341-240x320.`);
+			const list = await googleFonts(), f = list.find((x) => x[0].toLowerCase() === a.family.trim().toLowerCase());
+			if (!f) fail(`No Google Font "${a.family}". Search with findFonts.${near(list, a.family)}`);
+			const w = a.weight || (f[2].includes(400) ? 400 : f[2][0]);
+			if (!f[2].includes(w)) fail(`${f[0]} has the weights ${f[2].join(', ')}, not ${w}.`);
+			const id = await net(() => addGoogleFont(Object.assign(targetOf(c), { useFont: a.app !== false }), f[0], w), 'The font');
+			const fonts = { ...FONTS_DEFAULT, ...c.model.design.fonts };   /* it was in the design already */
+			if (a.app !== false && fonts.app !== id) c.cmds.run(updateDesign({ fonts }, { fonts: { ...fonts, app: id } }, 'App font'));
+			return { font: id, family: f[0], weight: w, app: c.model.design.fonts.app === id };
 		},
 	},
 	setFonts: {
@@ -105,7 +171,7 @@ export const COMMANDS = {
 		input: obj({ app: { type: 'string' }, urdu: { type: 'string', enum: ['naskh', 'nastaliq'] }, oneSize: { type: 'boolean' } }),
 		run(c, a) {
 			const d = c.model.design, own = (d.assets?.fonts || []).map((f) => f.id);
-			if (a.app && !own.includes(a.app)) fail(`No own font "${a.app}" in this design${own.length ? ' (it has: ' + own.join(', ') + ')' : ''}. Add it in Studio first (Fonts and languages).`);
+			if (a.app && !own.includes(a.app)) fail(`No own font "${a.app}" in this design${own.length ? ' (it has: ' + own.join(', ') + ')' : ''}. Add it with addFont first.`);
 			c.cmds.run(updateDesign({ fonts: { ...FONTS_DEFAULT, ...d.fonts } }, { fonts: { ...FONTS_DEFAULT, ...d.fonts, ...a } }, 'Fonts'));
 			const plan = fontPlan(d, tkOf(c));
 			return { fonts: d.fonts, ownFonts: own, languages: plan.scripts.map((k) => SCRIPTS[k].name) };
@@ -288,6 +354,15 @@ export const COMMANDS = {
 			if (c.model.allIds().has(a.newId)) fail(`The id "${a.newId}" is already used.`);
 			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before: { id: w.id }, after: { id: a.newId } }], 'Rename'));
 			return { id: a.newId };
+		},
+	},
+	bringInside: {
+		description: 'Bring widgets that are outside the display (or outside a round screen) back in; when the design is much bigger than the screen, the whole layout gets smaller. Use it after setBoard. Widgets can overlap after it: check with renderPreview.',
+		input: obj({ screen: SCREEN }),
+		run(c, a) {
+			const s = screenOf(c, a.screen), ch = bringInside(c.model.design.display, s, c.reg.shapes);
+			if (ch.length) c.cmds.run(updateWidgets(s.id, ch, 'Bring inside'));
+			return { screen: s.id, moved: ch.map((x) => x.id), stillOutside: [...outsideWidgets(c.model.design.display, s, c.reg.shapes).keys()] };
 		},
 	},
 	deleteWidget: {

@@ -14,7 +14,7 @@ flowchart LR
 ```
 
 - It runs **on your own computer**, started by the AI tool. Node.js 18 or newer, no packages.
-- **No API key** is read, stored or sent. The AI tool talks to the server; the server talks only to the Studio tab you link yourself.
+- **No API key** is read, stored or sent. The AI tool talks to the server; the server talks to the Studio tab you link yourself. Only `findIcons` and `addIcon` (Iconify) and `addFont` (Google Fonts) use the internet: they send the icon or font name, never your design.
 - **It writes no files** unless you start it with `--allow-write <folder>`, and then only inside that folder. `ui_user.c` (your own code) is never written over.
 - Every change the AI makes is one undo step.
 
@@ -61,6 +61,9 @@ All [Command API](api.md#commands) commands are tools, with the same names, desc
 | `listWidgetTypes` | the widgets of the design's board with every setting, its kind, default and allowed values |
 | `getDesign` | the whole design as JSON |
 | `addWidget`, `setProps`, `move`, `resize`, `deleteWidget`... | change the design |
+| `findIcons`, `addIcon` | icons from the internet: a React Icons name (`LuHouse`), a word to search, or SVG code the AI drew |
+| `findFonts`, `addFont` | any of the Google Fonts for the whole app or for one text |
+| `bringInside` | after a change of board: brings widgets back onto the screen |
 | `renderPreview` | **a PNG of a screen, drawn by zerolag-ui itself**: the AI looks at its work and fixes overlaps (returned as an MCP image) |
 | `estimate`, `exportCode` | flash / RAM, and every file of an export as text |
 
@@ -75,6 +78,20 @@ And three that only the server has:
 Errors come back as tool results with `isError: true` and a message that says how to fix the call, so the AI can correct itself. For example, a lite board and a widget lite does not have:
 
 > Widget type "arc" is not in zerolag-ui lite, the toolkit of board "uno-ssd1306-128x64". It is in zerolag-ui: switch with setBoard to a board that uses zerolag-ui (a 32-bit board, for example esp32-ili9341-240x320). Use listWidgetTypes for the full list.
+
+## Icons and fonts
+
+Ask for example: *"Use a robot icon from React Icons and the Orbitron font."* The AI calls:
+
+```
+addIcon {"icon":"TbRobot"}                      -> icon "robot"
+addFont {"family":"Orbitron","weight":700}      -> the whole app uses it
+addWidget {"type":"button","x":16,"y":40,"props":{"text":":robot: Start"}}
+```
+
+<img src="screens/mcp-react-icons-poppins.png" alt="React icons and the Poppins font added through the Command API" width="200">
+
+Without a linked tab there is no browser, so the server draws the icons and letters itself (`editor/js/core/raster.js`), the same shapes with a slightly different smoothing at the edges. An SVG with masks, text or pictures inside needs a linked Studio tab. The limits of [fonts-and-icons.md](fonts-and-icons.md) hold here too.
 
 ## Watch it live in Studio
 
@@ -132,7 +149,7 @@ Open it in Studio: https://araham7.github.io/zerolag-ui-studio/editor/?example=a
 
 ## Tests
 
-`tests/api.test.mjs` starts the server and checks `initialize`, `tools/list`, `tools/call`, image results, error results, `exportToFolder` keeping `ui_user.c`, a path outside the allowed folder being refused, and the live link: another web site and a wrong code are refused, and with the right code the commands and their errors go through the tab.
+`tests/api.test.mjs` checks every command, with a stand-in internet for icons and fonts, then starts the server and checks `initialize`, `tools/list`, `tools/call`, image results, error results, `exportToFolder` keeping `ui_user.c`, a path outside the allowed folder being refused, and the live link: another web site and a wrong code are refused, and with the right code the commands and their errors go through the tab.
 
 ---
 <sub>© 2026 Araham Abeddin. Licensed under the Apache License 2.0.</sub>

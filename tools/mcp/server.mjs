@@ -15,7 +15,9 @@
 //                  tab is linked, every command runs in that tab, so you see the
 //                  changes and can undo them there.
 // No API key is read, stored or sent: the AI client talks to this server, and
-// this server talks to nothing but the Studio tab you link yourself.
+// this server talks to the Studio tab you link yourself. Only the icon and font
+// tools use the internet: findIcons / addIcon ask Iconify, addFont asks Google
+// Fonts. They send the icon or font name, never the design.
 
 import { createInterface } from 'node:readline';
 import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
@@ -129,7 +131,16 @@ const tools = () => [...api.list(), ...Object.entries(EXTRA).map(([name, t]) => 
 const INSTRUCTIONS = 'zerolag-ui Studio designs UIs for small screens (ESP32, STM32, Raspberry Pi, Arduino Uno OLED) and writes their C code. ' +
 	'Start with getDesign or newDesign (listBoards for boards), listWidgetTypes for the widgets of that board, then addWidget / setProps / move / resize. ' +
 	'Positions are pixels on the board screen. Check the result with renderPreview (a PNG, the real pixels) and fix overlaps. exportCode gives the C files. ' +
+	'Icons: listIcons has the built-in ones; for another one use addIcon with a React Icons name (LuHouse) or findIcons. Fonts: findFonts and addFont for Google Fonts. After setBoard use bringInside when widgets are outside the screen. ' +
 	'Every change is one undo step.';
+
+/* own fonts and icons are 200 KB of base64 that says nothing to an AI (saveDesign writes them) */
+function noPictures(d) {
+	const a = d.assets;
+	if (!a?.fonts?.length && !a?.icons?.length) return d;
+	const cut = ({ sizes, px, ...x }) => x;
+	return { ...d, assets: { fonts: (a.fonts || []).map(cut), icons: (a.icons || []).map(cut), note: 'pictures left out here; saveDesign writes the whole file' } };
+}
 
 async function handle(m) {
 	switch (m.method) {
@@ -141,7 +152,8 @@ async function handle(m) {
 	case 'tools/call': {
 		const { name, arguments: args = {} } = m.params || {};
 		try {
-			const r = EXTRA[name] ? await EXTRA[name].run(args) : await run(name, args);
+			let r = EXTRA[name] ? await EXTRA[name].run(args) : await run(name, args);
+			if (name === 'getDesign') r = noPictures(r);
 			if (r && r.mimeType === 'image/png') return { content: [{ type: 'image', data: r.image, mimeType: 'image/png' }, { type: 'text', text: `screen "${r.screen}", ${r.w} x ${r.h} pixels` }] };
 			return { content: [{ type: 'text', text: JSON.stringify(r ?? null, null, 1) }] };
 		} catch (e) {

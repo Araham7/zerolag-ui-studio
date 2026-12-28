@@ -46,6 +46,10 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `listBoards` | none | Boards Studio knows, with screen size, colour format, chip, flash / RAM (KB) and which toolkit they use. Arduino Uno / Nano / Mega use zerolag-ui lite (1-bit OLED, fewer widgets). |
 | `listWidgetTypes` | `toolkit`? | Widget types of the design's toolkit (or of the toolkit given): type, name, group, default size and every setting with its kind, default and allowed values. lite: true means zerolag-ui lite (Uno / Nano / Mega). |
 | `listIcons` | none | Icon names by group, and the design's own icons. |
+| `findIcons` | `query`, `limit`? | Look for icons on the internet: a word, or React Icons names. |
+| `addIcon` | `icon`? or `svg`?, `name`? | Add an own icon: a React Icons name (`LuHouse`), an id from `findIcons` (`lucide:house`), or SVG code. |
+| `findFonts` | `query`?, `kind`?, `limit`? | Search the list of all Google Fonts. |
+| `addFont` | `family`, `weight`?, `app`? | Add a Google Font and use it for the whole app (`app: false`: only add it). |
 | `setFonts` | `app`?, `urdu`?, `oneSize`? | App font (an own font of the design), Urdu style, one size per language. |
 | `listScreens` | none | Screens of the design: id, name and how many widgets. "current" is the screen that new widgets go on. |
 | `listWidgets` | `screen`? | Widgets of one screen in drawing order (the last is on top), with position, size and settings. |
@@ -65,6 +69,7 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `resize` | `id`, `w`, `h` | Change a widget's width and height (pixels). |
 | `setState` | `id`, `hidden`?, `disabled`? | Start state of a widget: hidden and / or disabled. |
 | `renameWidget` | `id`, `newId` | Change a widget's id (its C name in the code: ui_<id>). |
+| `bringInside` | `screen`? | Bring widgets that are outside the display back in (one undo step). |
 | `deleteWidget` | `ids` | Delete widgets by id (one undo step). |
 | `reorder` | `id`, `index` | Put a widget at a place in the drawing order (0 = at the back). |
 | `undo` | none | Undo the last change (also one made by hand in Studio). |

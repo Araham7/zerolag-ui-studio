@@ -66,6 +66,7 @@ All [Command API](api.md#commands) commands are tools, with the same names, desc
 | `findIcons`, `addIcon` | icons from the internet: a React Icons name (`LuHouse`), a word to search, or SVG code the AI drew |
 | `findFonts`, `addFont` | any of the Google Fonts for the whole app or for one text |
 | `addImage`, `editImage`, `convertImage`, `drawIcon`, `listImageTools` | pictures and own icons, see [below](#pictures) |
+| `setThemeColors` | an own theme: any of its 12 colours for the whole app |
 | `convertColor` | one colour in every notation, with RGB565 for C code |
 | `bringInside` | after a change of board: brings widgets back onto the screen |
 | `renderPreview` | **a PNG of a screen, drawn by zerolag-ui itself**: the AI looks at its work and fixes overlaps (returned as an MCP image) |
@@ -115,6 +116,8 @@ convertColor {"colour":"#ff8800"}                          -> hsl, oklch, RGB565
 `steps` are `crop`, `trim`, `resize`, `rotate` (any angle), `flip`, `adjust` and `effect` (30 effects: `enhance`, `edges`, `negative`, `nobg`...). The same code as in the [image editor](images.md) does the work. The server alone reads every type the editor reads: JPG, PNG, WebP, AVIF, HEIC, GIF, SVG, PDF (`page`, `password`), BMP, ICO, TIFF, PSD, TGA, QOI, PBM / PGM / PPM, XBM and C arrays; `convertImage` writes JPG and WebP too, with a `quality`.
 
 **Colours:** every colour field (widget settings, `background`, effect values, `drawIcon`) takes any code of HTML and CSS: `#f80`, `#ff8800`, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`, the 148 names, and `0xFC40` (RGB565). The design keeps it as `#rrggbb`. Widget colours can not be see-through. `text_color` gives a text its own colour, `""` = the theme's: `setProps {"id":"title","props":{"text_color":"tomato"}}`.
+
+Each widget lists its parts under `colours` in `listWidgetTypes`: `setProps {"id":"light","props":{"c_primary":"#ff8800","c_knob":"gold"}}`. `setThemeColors {"colors":{"primary":"#f59e0b"}}` changes the whole app.
 
 `getDesign` leaves the picture data out; `saveDesign` writes the whole file.
 

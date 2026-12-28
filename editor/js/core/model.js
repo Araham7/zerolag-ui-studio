@@ -3,12 +3,13 @@
  * It has a format name and a version number. migrate() brings older files
  * up to the current version, so old designs always open. */
 
+import { THEME_COLOURS } from './theme.js';
 import { GRID_DEFAULTS, normalizeGrid } from './grid.js';
 import { SHAPE_DEFAULT, normalizeShape, shapeProblems } from './shape.js';
 import { FONTS_DEFAULT, ASSETS_DEFAULT, assetProblems } from './text.js';
 
 export const FORMAT = 'zerolag-ui-studio';
-export const VERSION = 5;
+export const VERSION = 6;
 export const STUDIO_VERSION = '0.1.0';
 
 const C_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
@@ -72,6 +73,7 @@ export function createDesign({ name = 'My UI', board, toolkit = 'zerolag-ui', sc
 		board: board || 'custom',
 		display: { dpi: null, ...screen, shape: normalizeShape(shape || screen.shape || SHAPE_DEFAULT) },
 		theme,
+		colors: {},
 		grid: { ...GRID_DEFAULTS },
 		fonts: { ...FONTS_DEFAULT },
 		assets: ASSETS_DEFAULT(),
@@ -140,6 +142,13 @@ const migrations = {
 		d.version = 5;
 		return d;
 	},
+	/* 5 -> 6: own colours in the theme (docs/editor.md). Old designs have none. */
+	5(old) {
+		const d = JSON.parse(JSON.stringify(old));
+		d.colors = {};
+		d.version = 6;
+		return d;
+	},
 };
 
 function versionOf(obj) {
@@ -166,6 +175,7 @@ export function validate(d) {
 	if (!d.display || !(d.display.w > 0) || !(d.display.h > 0)) err.push('display.w and display.h must be positive numbers.');
 	if (d.display && d.display.dpi != null && !(d.display.dpi > 0)) err.push('display.dpi must be a positive number or null.');
 	if (d.display && d.display.shape !== undefined) err.push(...shapeProblems(d.display.shape));
+	for (const [k, v] of Object.entries(d.colors || {})) if (!THEME_COLOURS.includes(k) || !/^(#[0-9a-fA-F]{6})?$/.test(v)) err.push(`colors.${k} must be one of ${THEME_COLOURS.join(', ')} with a value like "#22c55e".`);
 	err.push(...assetProblems(d));
 	if (!Array.isArray(d.screens) || !d.screens.length) err.push('screens must be a list with at least one screen.');
 	const ids = new Set();

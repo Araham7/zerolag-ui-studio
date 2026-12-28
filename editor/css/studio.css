@@ -858,3 +858,6 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 /* not the browser's own idea of a field's width */
 @media (max-width: 767px), (max-height: 520px) { .topbar .design-name { width: 0; flex: 1 1 0; } }
 .own-color { display: flex; align-items: center; gap: 8px; min-width: 0; } .own-color small { color: var(--muted); font-size: 12px; }
+.parts { margin: 12px 0 6px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; } .parts[open] { padding-bottom: 10px; }
+.parts > summary { display: flex; align-items: center; gap: 8px; margin: 0 -10px; padding: 10px; font-size: 13px; font-weight: 600; cursor: pointer; } .parts > summary::before { content: ""; width: 6px; height: 6px; margin: 0 3px 0 2px; border: solid var(--muted); border-width: 0 1.8px 1.8px 0; transform: rotate(-45deg); } .parts[open] > summary::before { transform: rotate(45deg); }
+.parts > summary small { font-weight: 400; color: var(--accent); }

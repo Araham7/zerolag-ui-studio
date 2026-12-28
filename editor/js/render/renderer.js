@@ -8,9 +8,17 @@
  *   renderer.theme(design)                            colors + sizes in use
  */
 
+import { themeOf } from '../core/theme.js';
 import { Pen, drawers, drawUnknown } from './draw.js';
 
 const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+
+/* the theme colours with the widget's own ones in their place (the quick drawing only comes close) */
+function widgetColours(c, p, def) {
+	let o = p.text_color ? { ...c, text: p.text_color } : c;
+	for (const d of def?.props || []) if (d.part && d.from && p[d.key]) o = { ...o, [d.from]: p[d.key] };
+	return o;
+}
 
 export class CanvasRenderer {
 	constructor(registry) {
@@ -25,7 +33,7 @@ export class CanvasRenderer {
 
 	theme(design) {
 		const tk = this.toolkit(design);
-		const th = tk.themes.find((t) => t.key === design.theme) || tk.themes.find((t) => t.key === tk.defaultTheme) || tk.themes[0];
+		const th = themeOf(design, tk);
 		const m = tk.metrics(design.display.w, design.display.h);
 		return { ...m, ...th, c: { ...th.c }, radius: th.radius === 255 ? 0 : th.radius || m.radius, mono: !!(tk.mono || th.mono) };
 	}
@@ -43,7 +51,7 @@ export class CanvasRenderer {
 			const props = {};
 			for (const p of def?.props || []) props[p.key] = p.default;
 			Object.assign(props, w.props);
-			P.c = props.text_color ? { ...t.c, text: props.text_color } : t.c;
+			P.c = widgetColours(t.c, props, def);
 			ctx.save();
 			ctx.translate(Math.round(w.x), Math.round(w.y));
 			ctx.beginPath(); ctx.rect(-1, -1, w.w + 2, w.h + 2); ctx.clip();

@@ -1,4 +1,4 @@
-# Design file format (version 5)
+# Design file format (version 6)
 
 A design is one JSON file (`*.design.json`). Studio saves it with **Save**, opens it with **Open**, and keeps the open design in the browser's local storage while you work. It is plain text, so it works well with git.
 
@@ -18,12 +18,13 @@ flowchart TD
 ```json
 {
   "format": "zerolag-ui-studio",
-  "version": 5,
+  "version": 6,
   "meta": { "name": "Motor panel", "created": "2026-12-27T09:00:00.000Z", "modified": "2026-12-27T09:10:00.000Z", "studio": "0.1.0" },
   "toolkit": "zerolag-ui",
   "board": "esp32-ili9341-240x320",
   "display": { "w": 240, "h": 320, "color": "rgb565", "dpi": null, "shape": { "type": "rect" } },
   "theme": "dark",
+  "colors": { "primary": "#f59e0b" },
   "grid": { "show": true, "snap": true, "unit": "px", "spacing": 8, "style": "lines",
             "majorEvery": 4, "color": "#78a0ff", "opacity": 0.16 },
   "fonts": { "app": "", "urdu": "naskh", "oneSize": false },
@@ -49,7 +50,7 @@ flowchart TD
 | Field | Type | Meaning |
 |---|---|---|
 | `format` | text | Always `"zerolag-ui-studio"`. Studio refuses other files. |
-| `version` | number | Format version. Now `3`. |
+| `version` | number | Format version. Now `6`. |
 | `meta.name` | text | Name of the design (shown in the top bar). |
 | `meta.created`, `meta.modified` | text | ISO dates. `modified` changes with every edit. |
 | `meta.studio` | text | Studio version that last saved the file. |
@@ -57,6 +58,7 @@ flowchart TD
 | `board` | text | Board plugin id, for example `esp32-ili9341-240x320`, `uno-ssd1306-128x64`, or `custom`. |
 | `display` | object | Screen size in pixels (`w`, `h`), color format (`rgb565`, `xrgb8888`, `mono`), `dpi`: pixels per inch of the panel, used only for a grid in mm or inches (`null` = the board's own value, Custom screen: 160), and `shape` (see below). |
 | `theme` | text | Theme key of the toolkit, for example `dark` (= `ZL_UI_THEME_DARK`) or `oled_white` for lite. |
+| `colors` | object | Own colours in the theme: any of `bg`, `surface`, `surface2`, `primary`, `on_primary`, `text`, `muted`, `border`, `success`, `warning`, `danger`, `shadow` as `#rrggbb`. Empty = the theme as it is. |
 | `grid` | object | Editor settings only (see below). Never drawn into the preview framebuffer or the exported code. |
 | `variables` | list | Reserved for phase 4 (variables and no-code events). Empty for now. |
 | `screens` | list | At least one screen. |
@@ -66,7 +68,7 @@ flowchart TD
 | `widgets[].id` | text | C name of the widget. Unique in the whole design, because the code generator uses it as a variable name. |
 | `widgets[].type` | text | Widget type of the toolkit, for example `button`, `slider`, `arc` (zerolag-ui) or `toggle`, `seg7` (lite). |
 | `widgets[].x`, `y`, `w`, `h` | number | Position and size in screen pixels. |
-| `widgets[].props` | object | The widget's own settings (text, min, max, value, items...). Missing keys use the widget's default. |
+| `widgets[].props` | object | The widget's own settings (text, min, max, value, items...). Missing keys use the widget's default. `text_color` and the keys that start with `c_` (`c_primary`, `c_knob`...) are colours of its parts; `""` = the theme's. |
 | `widgets[].hidden`, `disabled` | true / false | Start state of the widget. |
 
 ### Fonts, icons, own pictures
@@ -115,6 +117,7 @@ Lists of items (dropdown, list, roller, tabs, segmented...) are one text with a 
 ## Versions and old files
 
 - Every file has a `version`. When the format changes, the version goes up and Studio gets a migration step in `editor/js/core/model.js` that turns the old file into the new one. So old designs always open.
+- Version `5` → `6` (December 2026): `colors` is added, empty. Nothing else changes.
 - Version `4` → `5` (December 2026): `assets.images` is added, empty. Nothing else changes.
 - Version `3` → `4` (December 2026): `fonts` and `assets` are added, empty. Nothing else changes.
 - Version `2` → `3` (December 2026): `display` gets `shape: { "type": "rect" }`, so old designs look the same. Nothing else changes.

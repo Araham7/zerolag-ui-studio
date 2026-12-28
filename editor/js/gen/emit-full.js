@@ -7,6 +7,8 @@
  * pixel, for every widget. */
 
 import { cInt, cFixed, cColor, lines } from './ir.js';
+import { PART_C } from '../../plugins/zerolag-ui/parts.js';
+import { THEME_COLOURS } from '../core/theme.js';
 import { CP_ICON, OWN_ICON0, FONT_SIZES, ownSets, unpackGlyphs } from '../core/text.js';
 import { imageData, imageBytes } from '../image/store.js';
 import { pixelFormat, cBytes, cWords } from '../image/formats.js';
@@ -119,6 +121,12 @@ export const FULL_EVENTS = new Set(['button', 'checkbox', 'radio', 'switch', 'ch
 	'tileview', 'menu', 'window', 'msgbox', 'calendar', 'scrollbar', 'alert', 'appbar', 'bottomnav', 'settings_row', 'tile', 'shade',
 	'pin', 'swipe', 'alarms', 'scope', 'drive']);
 
+/* the theme, with the design's own colours in it */
+function themeCode(ir) {
+	const own = THEME_COLOURS.map((k) => [k, cColor(ir.design.colors?.[k], null)]).filter(([, c]) => c !== null);
+	if (!own.length) return ['\tzl_ui_use_theme(UI_THEME);'];
+	return ['\t{', '\t\tzl_ui_theme t;                       /* UI_THEME with your own colours */', '\t\tzl_ui_theme_preset(&t, UI_SCREEN_W, UI_SCREEN_H, UI_THEME);', ...own.map(([k, c]) => `\t\tt.${k} = ${hex6(c)};`), '\t\tzl_ui_set_theme(&t);', '\t}'];
+}
 const C_THEME = (key) => 'ZL_UI_THEME_' + key.toUpperCase();
 
 /* the start value of a widget's variable (same as the preview) */
@@ -470,7 +478,8 @@ export function emitFull(ir) {
 			out.push('\t{');
 			for (const l of body) out.push('\t\t' + l);
 			const tc = cColor(w.p.text_color, null);   /* '' = the theme's */
-			if (tc !== null) out.push(`\t\t${w.type === 'segment_display' ? 'zl_ui_set_accent' : 'zl_ui_set_text_color'}(o, ${hex6(tc)});`);
+			if (tc !== null) out.push(`\t\t${w.type === 'segment_display' ? 'zl_ui_set_accent(o' : 'zl_ui_set_color(o, ZL_UI_C_TEXT'}, ${hex6(tc)});`);
+			for (const [k, n] of Object.entries(PART_C)) { const c = cColor(w.p[k], null); if (c !== null) out.push(`\t\tzl_ui_set_color(o, ZL_UI_C_${n}, ${hex6(c)});`); }
 			out.push(`\t\t${w.type === 'shade' ? 'ui_flags(o' : `ui_place(o, ${w.x}, ${w.y}, ${w.w}, ${w.h}`}, ${(w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)});`);
 			if (FULL_EVENTS.has(w.type)) out.push(`\t\tzl_ui_set_cb(o, cb_${w.id}, NULL);`);
 			out.push(`\t\tui_${w.id} = o;`);
@@ -569,7 +578,7 @@ export function emitFull(ir) {
 		'static void ui_go_cb(void *user)', '{', '\t(void)user;', '\tzl_ui_timer_del(ui_go_timer);', '\tui_go_timer = -1;', '\tui_show(ui_next);', '}', '',
 		'void ui_go(int screen)', '{', '\tui_next = screen;', '\tif (ui_go_timer < 0) ui_go_timer = zl_ui_timer_add(0, ui_go_cb, NULL);', '}', '',
 		'int ui_current(void) { return ui_cur; }', '',
-		'void ui_init(void)', '{', ...samples, ...fonts.add, '\tzl_ui_use_theme(UI_THEME);', ...fonts.theme, '\tui_show(0);', '\tui_user_init();', '}', ''].join('\n');
+		'void ui_init(void)', '{', ...samples, ...fonts.add, ...themeCode(ir), ...fonts.theme, '\tui_show(0);', '\tui_user_init();', '}', ''].join('\n');
 
 	/* ---- ui_user.c (written once) ---- */
 	const u = ['/* ui_user.c: YOUR code for the UI "' + String(ir.name).replace(/\*\//g, '* /') + '".',

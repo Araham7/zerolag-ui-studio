@@ -6,6 +6,7 @@
  * so the preview is not empty. */
 #include "zs.h"
 #include "zl_ui.h"
+#include <stdlib.h>
 #include <string.h>
 
 static zl_ui_obj *made[ZS_MAX_WIDGETS];
@@ -366,6 +367,16 @@ void zs_full_build(const zs_scene *s)
 	n_made = 0;
 	zs_fonts(s);
 	zl_ui_use_theme((uint8_t)(s->theme >= 0 && s->theme < ZL_UI_THEME_COUNT ? s->theme : ZL_UI_THEME_DARK));
+	if (strchr(s->colors, '#')) {                                /* own colours in the theme */
+		zl_ui_theme t = *zl_ui_theme_get();
+		zl_color *c[12] = { &t.bg, &t.surface, &t.surface2, &t.primary, &t.on_primary, &t.text, &t.muted, &t.border, &t.success, &t.warning, &t.danger, &t.shadow };
+		const char *p = s->colors;
+		for (int i = 0; i < 12; i++) {
+			if (*p == '#') { *c[i] = (zl_color)strtoul(p + 1, NULL, 16); p += 7; }
+			if (*p == ',') p++;
+		}
+		zl_ui_set_theme(&t);
+	}
 	zs_app_font(s);
 	zl_ui_obj *scr = zl_ui_screen();
 	zl_ui_set_pad(scr, 0, 0);
@@ -375,8 +386,17 @@ void zs_full_build(const zs_scene *s)
 		zl_ui_obj *o = make(w, scr);
 		made[n_made++] = o;
 		if (!o) continue;
-		uint32_t tc = zs_c(w, "text_color", NO_COLOR);       /* the widget's own text colour, empty = the theme's */
-		if (tc != NO_COLOR) { if (!strcmp(w->type, "segment_display")) zl_ui_set_accent(o, tc); else zl_ui_set_text_color(o, tc); }
+		uint32_t tc = zs_c(w, "text_color", NO_COLOR);       /* own colours; empty = the theme's */
+		if (tc != NO_COLOR) { if (!strcmp(w->type, "segment_display")) zl_ui_set_accent(o, tc); else zl_ui_set_color(o, ZL_UI_C_TEXT, tc); }
+		static const struct { const char *key; uint8_t part; } PARTS[] = {
+			{ "c_back", ZL_UI_C_BACK }, { "c_edge", ZL_UI_C_EDGE }, { "c_primary", ZL_UI_C_PRIMARY }, { "c_on", ZL_UI_C_ON_PRIMARY },
+			{ "c_track", ZL_UI_C_TRACK }, { "c_knob", ZL_UI_C_KNOB }, { "c_surface", ZL_UI_C_SURFACE }, { "c_surface2", ZL_UI_C_SURFACE2 },
+			{ "c_border", ZL_UI_C_BORDER }, { "c_muted", ZL_UI_C_MUTED }, { "c_success", ZL_UI_C_SUCCESS }, { "c_warning", ZL_UI_C_WARNING },
+			{ "c_danger", ZL_UI_C_DANGER } };
+		for (unsigned k = 0; k < sizeof PARTS / sizeof *PARTS; k++) {
+			uint32_t c = zs_c(w, PARTS[k].key, NO_COLOR);
+			if (c != NO_COLOR) zl_ui_set_color(o, PARTS[k].part, c);
+		}
 		if (strcmp(w->type, "shade")) {          /* the shade always covers the whole screen */
 			zl_ui_set_pos(o, (zl_coord)w->x, (zl_coord)w->y);
 			zl_ui_set_size(o, (zl_coord)w->w, (zl_coord)w->h);

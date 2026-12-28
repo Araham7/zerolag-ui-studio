@@ -65,6 +65,7 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `loadDesign` | `design` | Open a design from its JSON (older versions are upgraded). Clears undo. |
 | `setBoard` | `board` | Change the board (and with it the screen size and maybe the toolkit). Widgets the new toolkit does not have stay in the design but are left out of the code until you change them. |
 | `setTheme` | `theme` | Change the theme (colours). Use listWidgetTypes for the theme keys of the toolkit. |
+| `setThemeColors` | `colors`? | Your own theme: change any of the theme's 12 colours for the whole app; `""` puts one back, no `colors` puts all back. |
 | `setScreenSize` | `w`, `h` | Screen size in pixels, only for the "custom" board. |
 | `renameDesign` | `name` | Change the design name. |
 | `addScreen` | `id`?, `name`? | Add a screen and make it the current one. |
@@ -87,7 +88,7 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `estimate` | none | Flash and RAM estimate of the design on its toolkit's reference chip (measured per widget with the real compiler). |
 | `renderPreview` | `screen`?, `scale`? | A PNG picture of a screen as zerolag-ui draws it (the same pixels as on the board). Use it to check your work. |
 
-Widget settings (`props`) are checked against the widget's own settings from `listWidgetTypes`: numbers in their range, `true` / `false`, a colour in any HTML / CSS notation (kept as `#rrggbb`), one of the listed choices, and lists as text with one item per line (`"Low\nMid\nHigh"`).
+Widget settings (`props`) are checked against the widget's own settings from `listWidgetTypes`: numbers in their range, `true` / `false`, a colour in any HTML / CSS notation (kept as `#rrggbb`; for `text_color` and the part colours in `colours`, `c_primary`, `c_knob`..., an empty text means the theme's), one of the listed choices, and lists as text with one item per line (`"Low\nMid\nHigh"`).
 
 ## Tests
 

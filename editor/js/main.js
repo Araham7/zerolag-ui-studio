@@ -62,9 +62,9 @@ class App {
 			$('design-name').value = d.meta.name;
 			/* undo / redo can change the toolkit or theme too */
 			if (d.toolkit !== this.last.toolkit) this.bus.emit('toolkit:changed');
-			else if (d.theme !== this.last.theme) this.bus.emit('theme:changed', d.theme);
+			else if (d.theme !== this.last.theme || JSON.stringify(d.colors) !== this.last.colors) this.bus.emit('theme:changed', d.theme);
 			if (d.toolkit !== this.last.toolkit || d.theme !== this.last.theme || d.board !== this.last.board) this.syncPickers();
-			this.last = { toolkit: d.toolkit, theme: d.theme, board: d.board };
+			this.last = { toolkit: d.toolkit, theme: d.theme, board: d.board, colors: JSON.stringify(d.colors) };
 		});
 		this.bus.on('history:changed', (h) => {
 			$('tb-undo').disabled = !h.canUndo;
@@ -130,7 +130,7 @@ class App {
 	load(d) {
 		if (!this.reg.toolkits.has(d.toolkit)) d.toolkit = [...this.reg.toolkits.keys()][0];
 		this.state = { screen: d.screens[0].id, sel: [] };
-		this.last = { toolkit: d.toolkit, theme: d.theme, board: d.board };
+		this.last = { toolkit: d.toolkit, theme: d.theme, board: d.board, colors: JSON.stringify(d.colors) };
 		this.model.set(d);
 		this.cmds.clear();
 		$('design-name').value = d.meta.name;

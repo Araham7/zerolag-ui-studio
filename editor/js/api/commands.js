@@ -11,6 +11,7 @@
  *
  * Errors are thrown as ApiError with a message that says how to fix the call. */
 
+import { THEME_COLOURS, COLOUR_NAMES, themeOf } from '../core/theme.js';
 import { parseColor, toHex, colorCodes, nearestName, onDisplay, COLOR_NAMES, COLOR_HELP } from '../core/color.js';
 import { check } from './schema.js';
 import { createDesign, migrate, validate, normalize, isCName, toCName } from '../core/model.js';
@@ -100,13 +101,13 @@ export const COMMANDS = {
 		run: (c) => [...c.reg.boards.values()].map((b) => ({ id: b.id, name: b.name, w: b.w, h: b.h, color: b.color, chip: b.chip, flashKB: b.flash, ramKB: b.ram, touch: b.touch, toolkit: b.toolkit, lite: c.reg.toolkits.get(b.toolkit)?.mono || false, custom: !!b.custom })),
 	},
 	listWidgetTypes: {
-		description: 'Widget types of the design\'s toolkit (or of the toolkit given): type, name, group, default size and every setting with its kind, default and allowed values. lite: true means zerolag-ui lite (Uno / Nano / Mega).',
+		description: 'Widget types of the design\'s toolkit (or of the toolkit given): type, name, group, default size and every setting with its kind, default and allowed values. colours: settings for the colour of one part (any colour code, empty text = the theme\'s). lite: true means zerolag-ui lite (Uno / Nano / Mega).',
 		input: obj({ toolkit: { type: 'string', enum: ['zerolag-ui', 'zerolag-ui-lite'], description: 'leave out for the design\'s toolkit' } }),
 		run(c, a) {
 			const tk = a.toolkit ? c.reg.toolkits.get(a.toolkit) : tkOf(c);
 			return { toolkit: tk.id, lite: !!tk.mono, themes: tk.themes.map((t) => t.key), groups: tk.groups,
 				widgets: tk.widgets.map((d) => ({ type: d.type, name: d.name, group: d.group, w: d.w, h: d.h,
-					props: (d.props || []).map((p) => ({ key: p.key, label: p.label, kind: p.kind, default: p.default, ...(p.optional ? { note: 'empty text = the colour of the theme' } : {}), ...(p.options ? { options: p.options } : {}), ...(p.min !== undefined ? { min: p.min } : {}), ...(p.max !== undefined ? { max: p.max } : {}) })) })) };
+					...(d.props?.some((p) => p.part) ? { colours: Object.fromEntries(d.props.filter((p) => p.part).map((p) => [p.key, p.label])) } : {}), props: (d.props || []).filter((p) => !p.part).map((p) => ({ key: p.key, label: p.label, kind: p.kind, default: p.default, ...(p.optional ? { note: 'empty text = the colour of the theme' } : {}), ...(p.options ? { options: p.options } : {}), ...(p.min !== undefined ? { min: p.min } : {}), ...(p.max !== undefined ? { max: p.max } : {}) })) })) };
 		},
 	},
 	listIcons: {
@@ -242,6 +243,22 @@ export const COMMANDS = {
 			if (!tk.themes.some((t) => t.key === a.theme)) fail(`No theme "${a.theme}" in ${tk.name}. Themes: ${tk.themes.map((t) => t.key).join(', ')}.`);
 			if (a.theme !== d.theme) c.cmds.run(updateDesign({ theme: d.theme }, { theme: a.theme }, 'Theme'));
 			return { theme: a.theme };
+		},
+	},
+	setThemeColors: {
+		description: 'Your own theme: change colours of the design\'s theme for the whole app. Give only the ones to change, in any colour code; an empty text puts the theme\'s own back. Nothing given = all back. For one widget use its colour settings (setProps) instead. Not on 1-bit boards.',
+		input: obj({ colors: obj(Object.fromEntries(THEME_COLOURS.map((k) => [k, { type: 'string', description: COLOUR_NAMES[k] }]))) }),
+		run(c, a) {
+			const d = c.model.design, tk = tkOf(c);
+			if (tk.mono) fail('This board has a 1-bit display: its themes have no colours.');
+			const after = a.colors ? { ...d.colors } : {};
+			for (const [k, v] of Object.entries(a.colors || {})) {
+				if (v === '') { delete after[k]; continue; }
+				const q = parseColor(v); if (!q || q.a < 1) fail(`${k}: "${v}" is not a colour without opacity. ${COLOR_HELP}`);
+				after[k] = toHex(q);
+			}
+			c.cmds.run(updateDesign({ colors: d.colors || {} }, { colors: after }, 'Theme colours'));
+			return { theme: d.theme, own: after, colors: themeOf(c.model.design, tk).c };
 		},
 	},
 	setScreenSize: {

@@ -67,10 +67,17 @@ async function work(name, page, shot, phone) {
 	await st(() => zlStudio.cmds.undo()); assert.equal(await color(), '#ff6347', 'one undo step for the whole choice');
 	/* a label's own text colour: the theme's until one is chosen, and back again */
 	await st(async () => { const a = zlStudio, { addWidgets } = await import('/editor/js/core/commands.js'); a.run(addWidgets(a.screen().id, [{ id: 'note', type: 'label', x: 20, y: 4, w: 90, h: 24, props: { text: 'Note' }, hidden: false, disabled: false }])); a.select(['note']); }); await wait(200);
-	const tc = () => st(() => zlStudio.model.design.screens.flatMap((s) => s.widgets).find((w) => w.id === 'note').props.text_color || ''), field = page.locator('.own-color .cc');
+	const tc = () => st(() => zlStudio.model.design.screens.flatMap((s) => s.widgets).find((w) => w.id === 'note').props.text_color || ''), field = page.locator('.own-color .cc[data-key="props.text_color"]');
 	await field.scrollIntoViewIfNeeded(); await field.click(); await wait(100); await page.keyboard.press('Enter'); await wait(100); assert.equal(await tc(), '', 'opened and closed: still the colour of the theme');
 	await field.click(); await wait(100); await page.locator('.cw-code input').fill('tomato'); assert.equal(await tc(), '#ff6347'); await page.keyboard.press('Enter'); await wait(150); await shot('3b-text-colour');
 	await page.locator('[data-theme-color]').click(); await wait(100); assert.equal(await tc(), ''); await st(() => { zlStudio.cmds.undo(); }); assert.equal(await tc(), '#ff6347');
+	/* the colours of the parts: the fold stays open from widget to widget, one undo step, all back at once */
+	await st(async () => { const a = zlStudio, { addWidgets } = await import('/editor/js/core/commands.js'); a.run(addWidgets(a.screen().id, [{ id: 'sli', type: 'slider', x: 20, y: 200, w: 190, h: 26, props: {}, hidden: false, disabled: false }])); a.select(['sli']); }); await wait(150);
+	await page.locator('details[data-fold=parts] > summary').click(); const part = (k) => page.locator(`details[data-fold=parts] .own-color:has([data-key="props.${k}"]) .cc`), pv = (k) => st((x) => zlStudio.model.design.screens.flatMap((s) => s.widgets).find((w) => w.id === 'sli').props[x] || '', k);
+	for (const [k, c] of [['c_primary', '#ff8800'], ['c_knob', '#ffe0b0']]) { await part(k).scrollIntoViewIfNeeded(); await part(k).click(); await wait(80); await page.locator('.cw-code input').fill(c); await page.keyboard.press('Enter'); await wait(120); assert.equal(await pv(k), c); }
+	rows.parts = await places(page); await shot('3c-parts'); await page.locator('[data-parts-back]').click(); await wait(120); assert.equal(await pv('c_primary') + await pv('c_knob'), ''); await st(() => { zlStudio.cmds.undo(); }); assert.equal(await pv('c_knob'), '#ffe0b0');
+	/* own theme colour */
+	await st(() => zlStudio.select([])); await wait(150); const th = page.locator('details[data-fold=theme]'); await th.locator('summary').click(); const tcc = th.locator('.own-color:has([data-tc=primary]) .cc'); await tcc.scrollIntoViewIfNeeded(); await tcc.click(); await wait(80); await page.locator('.cw-code input').fill('#22c55e'); await page.keyboard.press('Enter'); await wait(150); assert.deepEqual(await st(() => zlStudio.model.design.colors), { primary: '#22c55e' }); await shot('3d-theme'); await st(() => { zlStudio.cmds.undo(); }); assert.deepEqual(await st(() => zlStudio.model.design.colors), {}); await st(() => zlStudio.select(['sli']));
 	/* Icon Maker: draw in colour, close asks in Studio's own box */
 	await st(() => zlStudio.images.drawIcon()); await wait(500);
 	const ink = () => st(() => { const m = zlStudio.images.editor.frame; let n = 0; for (let i = 3; i < m.d.length; i += 4) n += m.d[i] > 0; return n; });

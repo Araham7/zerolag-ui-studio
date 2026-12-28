@@ -3,6 +3,8 @@
  * create functions and main settings taken from zerolag-ui's docs/widgets.md)
  * and its 20 ready themes (colors from zerolag-ui's theme presets). */
 
+import { PARTS } from './parts.js';
+
 const T = (key, label, def) => ({ key, label, kind: 'text', default: def });
 const L = (key, label, def) => ({ key, label, kind: 'lines', default: def });
 const N = (key, label, def, min, max) => ({ key, label, kind: 'number', default: def, min, max });
@@ -152,6 +154,9 @@ for (const d of widgets) if (TEXT_COLOR.includes(d.type)) {
 	const at = d.props.findIndex((p) => p.key === 'size');
 	d.props.splice(at < 0 ? d.props.length : at + 1, 0, { key: 'text_color', label: d.type === 'icon' ? 'Colour' : d.type === 'segment_display' ? 'Digit colour' : 'Text colour', kind: 'color', default: '', optional: true });
 }
+
+/* colours of the parts (parts.js), after the other settings */
+for (const d of widgets) for (const p of PARTS[d.type] || []) d.props.push({ ...p, kind: 'color', default: '', optional: true, part: true });
 
 /* these follow the theme's size class: on a bigger screen they start bigger */
 for (const d of widgets) if (['Readings and notices', 'App shell', 'Machine panels'].includes(d.group) && d.type !== 'scrollbar') d.scales = true;

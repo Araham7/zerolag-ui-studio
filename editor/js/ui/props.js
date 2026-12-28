@@ -4,6 +4,7 @@
  * and the design (board, screen size, theme, grid). Typing shows live on
  * the canvas; the change becomes one undo step when the field is left. */
 
+import { THEME_COLOURS, COLOUR_NAMES, themeOf } from '../core/theme.js';
 import { icon } from './icons.js';
 import { updateWidgets, updateScreen, updateDesign } from '../core/commands.js';
 import { isCName } from '../core/model.js';
@@ -15,6 +16,9 @@ import { svgToPoints } from './svg-import.js';
 /* spacing in pixels before the 1 px floor */
 const toPxRaw = (g, d, b) => (g.unit === 'px' ? g.spacing : g.spacing * dpiOf(d, b) / (g.unit === 'mm' ? 25.4 : 1));
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/* which foldable parts of the panel are open (kept while you go from widget to widget) */
+const fold = { parts: false, theme: false };
 
 export class Props {
 	constructor(app) {
@@ -73,7 +77,9 @@ export class Props {
 		html += this.shapeWarning(w);
 		if (def?.props?.length) {
 			html += '<h3>Settings</h3>';
-			for (const p of def.props) html += this.field(p, val(p));
+			for (const p of def.props) if (!p.part) html += this.field(p, val(p));
+			const parts = def.props.filter((p) => p.part), own = parts.filter((p) => val(p)).length;
+			if (parts.length) html += `<details class="parts" data-fold="parts"${fold.parts ? ' open' : ''}><summary>Colours${own ? ` <small>${own} of your own</small>` : ''}</summary>${parts.map((p) => this.field(p, val(p))).join('')}${own ? '<div class="row-btns"><button class="btn" type="button" data-parts-back>All back to the theme</button></div>' : ''}</details>`;
 		}
 		html += '<h3>State</h3>';
 		html += `<div class="f"><span>Hidden</span><input type="checkbox" data-key="hidden"${w.hidden ? ' checked' : ''}></div>`;
@@ -157,6 +163,9 @@ export class Props {
 			};
 			f.onkeydown = (e) => { if (e.key === 'Enter' && f.tagName !== 'TEXTAREA') f.blur(); };
 		}
+		this.bindFolds();
+		const back = this.el.querySelector('[data-parts-back]');
+		if (back) back.onclick = () => { const b = {}, a = {}; for (const p of def.props) if (p.part && w.props[p.key]) { b['props.' + p.key] = w.props[p.key]; a['props.' + p.key] = ''; } app.run(updateWidgets(sid, [{ id: w.id, before: b, after: a }], 'Colours of the theme')); };
 		for (const b of this.el.querySelectorAll('[data-theme-color]')) b.onclick = () => { const key = b.dataset.themeColor, old = get(key); set(key, ''); commit(key, old, '', 'Colour of the theme'); };
 		for (const b of this.el.querySelectorAll('[data-img]')) b.onclick = () => (b.dataset.img === 'open' ? app.images.pick((id) => app.images.use(id)) : app.images.edit(w.props.src));
 		this.el.querySelector('[data-act="dup"]').onclick = () => app.duplicate();
@@ -179,14 +188,34 @@ export class Props {
 			return own.length ? `<div class="f">${lab}<select data-key="${k}"><option value="">(app font)</option>${own.map((f) => `<option value="${esc(f.id)}"${f.id === v ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>` : '';
 		}
 		case 'select': return `<div class="f">${lab}<select data-key="${k}">${p.options.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
-		case 'color': if (p.optional) return `<div class="f">${lab}<div class="own-color"><input type="color" data-key="${k}" data-optional value="${esc(v || this.themeText())}" aria-label="${esc(p.label)}">${v ? `<button class="mini" type="button" data-theme-color="${k}" title="Use the theme's colour again">${icon('close')}</button>` : '<small>Theme</small>'}</div></div>`;
+		case 'color': if (p.optional) return `<div class="f">${lab}<div class="own-color"><input type="color" data-key="${k}" data-optional value="${esc(v || this.themeColour(p.from || 'text'))}" aria-label="${esc(p.label)}">${v ? `<button class="mini" type="button" data-theme-color="${k}" title="Use the theme's colour again">${icon('close')}</button>` : '<small>Theme</small>'}</div></div>`;
 			return `<div class="f">${lab}<input type="color" data-key="${k}" value="${esc(v)}"></div>`;
 		case 'lines': return `<div class="f stack">${lab}<textarea data-key="${k}" rows="${Math.min(6, String(v).split('\n').length + 1)}" spellcheck="false">${esc(v)}</textarea>${this.insertBtn(p)}</div>`;
 		default: return `<div class="f">${lab}<div class="with-ins"><input type="text" data-key="${k}" value="${esc(v)}" spellcheck="false">${this.insertBtn(p)}</div></div>`;
 		}
 	}
 
-	themeText() { const t = this.app.toolkit().themes, k = this.app.model.design.theme; return (t.find((x) => x.key === k) || t[0]).c.text; }
+	themeColour(k) { return k[0] === '#' ? k : themeOf(this.app.model.design, this.app.toolkit()).c[k]; }
+	bindFolds() { for (const d of this.el.querySelectorAll('[data-fold]')) d.ontoggle = () => { fold[d.dataset.fold] = d.open; }; }
+
+	/* the design's own theme: any of the 12 colours changed for the whole app */
+	themeForm() {
+		const d = this.app.model.design, tk = this.app.toolkit(), own = Object.values(d.colors || {}).filter(Boolean).length;
+		if (tk.mono) return '';
+		return `<details class="parts" data-fold="theme"${fold.theme ? ' open' : ''}><summary>Theme colours${own ? ` <small>${own} of your own</small>` : ''}</summary><p class="hint">Change a colour here and it changes in the whole app.</p>
+			${THEME_COLOURS.map((k) => { const v = d.colors?.[k]; return `<div class="f"><span>${COLOUR_NAMES[k]}</span><div class="own-color"><input type="color" data-tc="${k}" value="${esc(v || this.themeColour(k))}" aria-label="${COLOUR_NAMES[k]}">${v ? `<button class="mini" type="button" data-tc-back="${k}" title="Use the theme's colour again">${icon('close')}</button>` : '<small>Theme</small>'}</div></div>`; }).join('')}
+			${own ? '<div class="row-btns"><button class="btn" type="button" data-tc-back="">All back to the theme</button></div>' : ''}</details>`;
+	}
+	bindTheme() {
+		const app = this.app, d = app.model.design, put = (after) => app.run(updateDesign({ colors: d.colors || {} }, { colors: after }, 'Theme colours'));
+		this.bindFolds();
+		for (const f of this.el.querySelectorAll('[data-tc]')) {
+			const k = f.dataset.tc, was = d.colors || {}, shown = f.value;
+			f.oninput = () => { d.colors = { ...was, [k]: f.value }; app.canvas.render(); };
+			f.onchange = () => { d.colors = was; if (f.value !== shown) put({ ...was, [k]: f.value }); else app.canvas.render(); };
+		}
+		for (const b of this.el.querySelectorAll('[data-tc-back]')) b.onclick = () => { const a = { ...d.colors }; delete a[b.dataset.tcBack]; put(b.dataset.tcBack ? a : {}); };
+	}
 
 	/* small button that puts an icon into a text */
 	insertBtn(p) {
@@ -334,9 +363,11 @@ export class Props {
 			${custom ? '' : '<p class="hint">Pick "Custom screen" to type your own size.</p>'}
 			${this.shapeForm()}
 			<div class="f"><span>Theme</span><select data-d="theme">${tk.themes.map((t) => `<option value="${t.key}"${t.key === d.theme ? ' selected' : ''}>${t.id}: ${esc(t.name)}</option>`).join('')}</select></div>
+			${this.themeForm()}
 			${fontsForm(app)}
 			${this.gridForm()}
 			<p class="hint">Select a widget on the screen to edit it.</p>`;
+		this.bindTheme();
 		this.bindGrid();
 		this.bindShape();
 		bindFonts(app, this.el);

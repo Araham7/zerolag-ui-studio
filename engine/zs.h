@@ -27,6 +27,7 @@ typedef struct {
 typedef struct {
 	char edition;                      /* 'F' full, 'L' lite */
 	int w, h, fmt, theme;
+	const char *colors;                     /* the design's own theme colours: 12 of "#rrggbb" or nothing, with commas */
 	const char *fonts, *app;           /* full: see fonts.c */
 	uint32_t ink, top;                 /* lite: OLED colors; top = 0xFF000000 when none */
 	int n;

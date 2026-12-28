@@ -130,9 +130,27 @@ Every colour in Studio opens the same colour wheel.
 
 ### Text colour
 
-Every widget with text has **Text colour** in Properties: label, button, checkbox, list, menu, table, calendar, clock, app bar, machine panels... (**Colour** for an icon, **Digit colour** for a 7-segment display). It starts with *Theme*: the text follows the design's theme. Pick a colour and it stays with this widget in every theme; the × beside it goes back to the theme. The code gets one line, `zl_ui_set_text_color(o, 0xff6347);`. Small gray texts and warnings keep the theme's colours. Your program can change it at any time: `zl_ui_set_text_color(ui_title, 0x22c55e);`. If your program switches the theme while it runs, set the colour again after that. A one-colour OLED (Uno, Nano, Mega) has no text colour.
+Every widget with text has **Text colour** in Properties: label, button, checkbox, list, menu, table, calendar, clock, app bar, machine panels... (**Colour** for an icon, **Digit colour** for a 7-segment display). It starts with *Theme*: the text follows the design's theme. Pick a colour and it stays with this widget in every theme; the × beside it goes back to the theme. The code gets one line, `zl_ui_set_color(o, ZL_UI_C_TEXT, 0xff6347);`. Small gray texts and warnings keep the theme's colours. Your program can change it at any time: `zl_ui_set_color(ui_title, ZL_UI_C_TEXT, 0x22c55e);`. A one-colour OLED (Uno, Nano, Mega) has no text colour.
 
 <img src="screens/text-colour.png" width="720" alt="Texts in their own colours, and the Text colour setting">
+
+### Colours of the parts
+
+Under the settings of a widget is a fold **Colours** with its parts by name: a slider has *Filled part*, *Empty part*, *Knob*, *Background* and *Frame*; a table has *Header*, *Lines*...; a gauge its three ranges and the needle. All 76 widgets have it but the picture and the canvas, which are pictures of your own.
+
+<img src="screens/part-colours.png" width="720" alt="Sliders, switches, a gauge and buttons with colours of their own">
+
+- A part marked *Theme* follows the theme; the × puts it back, **All back to the theme** all of them.
+- Some parts show only in another state: *Box when off*, *Charge when low*.
+- In the code: `zl_ui_set_color(o, ZL_UI_C_KNOB, 0xffe0b0);`. Each colour takes 16 bytes of RAM on the board and stays when your program switches the theme.
+
+### Your own theme
+
+With nothing selected, **Theme colours** has the 12 colours of the theme: screen, cards, buttons, main colour, text... Change one and the whole app follows, also widgets you add later. This is the quick way to your brand's colours; use the colours of the parts for single widgets. When you pick another theme, your own colours stay on top of it.
+
+<img src="screens/theme-colours.png" width="720" alt="An own theme made from eight colours">
+
+The code starts with the theme and puts your colours in (`zl_ui_theme_preset`, then `zl_ui_set_theme`).
 
 ### In the wheel
 

@@ -124,6 +124,28 @@ async function work(name, page, shot, phone) {
 		await st((n) => { while (zlStudio.cmds.undoList.length > n) zlStudio.cmds.undo(); }, n1); assert.deepEqual(JSON.parse(await D()), JSON.parse(was), 'spacing, animations and displays are undone'); assert.equal(await st(() => zlStudio.model.at), 0); await wait(200);
 		for (const k of ['films', 'displays']) if (await page.locator(`[data-fm=${k}][open]`).count()) await page.locator(`[data-fm=${k}] > summary`).click();
 	}
+	/* containers: drop into a tab, a row changes the order, out again, layers, keyboard target, live data; then all undone */
+	{
+		const D = () => st(() => JSON.stringify(zlStudio.model.root, (k, v) => (k === 'modified' ? undefined : v))), was = await D(), n1 = await st(() => zlStudio.cmds.undoList.length), W = (id) => st((i) => { const w = zlStudio.widget(i); return w && { x: w.x, y: w.y, parent: w.parent, page: w.page }; }, id);
+		if (phone) await st(() => zlStudio.sheetOpen?.('props', false)); await wait(200);
+		await st(() => { const A = zlStudio.api || zlStudio; zlStudio.addScreen(); const { model } = zlStudio, s = zlStudio.screen(), mk = (id, type, x, y, w, h, props = {}) => ({ id, type, x, y, w, h, props, hidden: false, disabled: false }), H = model.design.display.h, V = model.design.display.w;
+			s.widgets.push(mk('tv9', 'tabview', 0, 0, V, 150, { tabs: 'Home\nStats' }), mk('btn9', 'button', 20, 170, 90, 36, { text: 'Push' }), mk('row9', 'container', 0, 215, V, 60, { layout: 'row' }), mk('r1', 'button', 5, 220, 60, 34, { text: 'One' }), mk('r2', 'button', 90, 220, 60, 34, { text: 'Two' }), mk('ta9', 'textarea', 5, 280, 90, 34)); zlStudio.canvas.fit = true; zlStudio.canvas.render(); }); await wait(300);
+		const box = await page.locator('#frame').boundingBox(), Z = await st(() => zlStudio.canvas.zoom), drag = async (x0, y0, x1, y1, pic) => { const p = (x, y) => [box.x + x * Z, box.y + y * Z]; await page.mouse.move(...p(x0, y0)); await page.mouse.down(); await page.mouse.move(...p((x0 + x1) / 2, (y0 + y1) / 2), { steps: 4 }); await page.mouse.move(...p(x1, y1), { steps: 4 }); if (pic) await shot(pic); await page.mouse.up(); await wait(150); };
+		const tap = async (x, y) => { await page.mouse.click(box.x + x * Z, box.y + y * Z); await wait(150); };
+		await st(() => zlStudio.select([])); await tap(180, 20); assert.equal(await st(() => zlStudio.state.pages.tv9), 1, 'a tap on a tab shows it');
+		await drag(65, 188, 100, 100, '3m-drop'); let b = await W('btn9'); assert.deepEqual([b.parent, b.page], ['tv9', 1]); await tap(60, 20); assert.equal(await st(() => zlStudio.state.pages.tv9), 0); await st(() => zlStudio.select(['btn9'])); await wait(100); assert.equal(await st(() => zlStudio.state.pages.tv9), 1, 'choosing a widget opens its tab');
+		await drag(35, 237, 40, 240); await drag(120, 237, 160, 240); assert.deepEqual([(await W('r1')).parent, (await W('r2')).parent], ['row9', 'row9']); assert.ok((await W('r2')).x < 80, 'the row gives it its place');
+		await drag((await W('r1')).x + 20, 225, 200, 240); assert.deepEqual(await st(() => zlStudio.screen().widgets.filter((w) => w.parent === 'row9').map((w) => w.id)), ['r2', 'r1'], 'another order in the row'); await drag((await W('r1')).x + 20, 225, 180, 295); assert.equal((await W('r1')).parent, undefined, 'out of the row');
+		await drag(120, 140, 120, 145); assert.equal((await W('btn9')).y, b.y + ((await W('tv9')).y), 'the button goes along with its tabs');
+		await st(() => { zlStudio.select(['tv9']); zlStudio.addWidget('chart'); }); await wait(200); assert.deepEqual(await st(() => { const w = zlStudio.selected()[0]; return [w.type, w.parent, w.page]; }), ['chart', 'tv9', 1]); await shot('3n-inside');
+		if (phone) await st(() => zlStudio.openPanel?.('props')); await wait(200); rows.nest = await places(page); const choose = async (q, v) => { await st(([a, x]) => { const f = document.querySelector(a); f.value = x; f.dispatchEvent(new Event('change', { bubbles: true })); }, [q, v]); await wait(150); };
+		await choose('[data-nest=page]', '0'); assert.equal(await st(() => zlStudio.selected()[0].page), undefined); await choose('[data-nest=parent]', ''); assert.equal(await st(() => zlStudio.selected()[0].parent), undefined);
+		await st(() => { zlStudio.model.design.variables = [{ id: 'temp9', type: 'number', value: 5 }]; zlStudio.select([]); }); await wait(150); await page.locator('[data-a-add]').click(); await wait(150); await choose('[data-act-i="0"] [data-a=when]', 'var'); await choose('[data-act-i="0"] [data-a=do]', 'push'); await choose('[data-act-i="0"] [data-a=if_op]', '>');
+		const act = await st(() => zlStudio.screen().actions[0]); assert.deepEqual([act.when, act.var, act.do, act.from, act.if], ['var', 'temp9', 'push', ['temp9'], { op: '>', value: 80 }]); await page.locator('[data-act-i="0"]').scrollIntoViewIfNeeded(); await shot('3o-live-event'); rows.live = await places(page);
+		await st(() => zlStudio.addWidget('keyboard')); await wait(150); await choose('select[data-key="props.target"]', '*'); assert.equal(await st(() => zlStudio.selected()[0].props.target), '*');
+		await st(() => { zlStudio.model.design.variables = []; }); await st((n) => { while (zlStudio.cmds.undoList.length > n) zlStudio.cmds.undo(); }, n1);
+		await st((o) => { zlStudio.setScreen(zlStudio.model.design.screens[0].id); }); assert.deepEqual(JSON.parse(await D()).screens.length, JSON.parse(was).screens.length); await wait(200);
+	}
 	/* Icon Maker: draw in colour, close asks in Studio's own box */
 	await st(() => zlStudio.images.drawIcon()); await wait(500);
 	const ink = () => st(() => { const m = zlStudio.images.editor.frame; let n = 0; for (let i = 3; i < m.d.length; i += 4) n += m.d[i] > 0; return n; });

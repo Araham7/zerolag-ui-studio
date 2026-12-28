@@ -371,6 +371,9 @@ body > .panel { display: none; } /* until the layout puts it in a dock */
 
 .sel { position: absolute; outline: 1.5px solid var(--accent); pointer-events: none; }
 .sel.multi { outline-style: dashed; }
+/* the container of the selected widget, and the one it would go into */
+.nest { position: absolute; outline: 1px dashed var(--accent); opacity: .55; pointer-events: none; }
+.nest.drop { outline: 2.5px solid var(--accent); opacity: 1; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .sel .tag {
 	position: absolute;
 	left: -1px;
@@ -467,6 +470,7 @@ body > .panel { display: none; } /* until the layout puts it in a dock */
 .tree li.on { background: var(--accent-soft); color: var(--accent); }
 .tree li .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 12.5px; }
 .tree li .type { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.tree li .type em { font-style: normal; color: var(--accent); }
 .tree li.off .name { opacity: .45; text-decoration: line-through; }
 .tree li .warn { color: var(--danger); font-weight: 700; }
 .tree-empty { color: var(--muted); font-size: 13px; padding: 10px 4px; }
@@ -879,3 +883,5 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
 .knob { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; } .knob small { margin-right: 4px; } .knob button { min-width: 30px; height: 32px; border: 0; border-radius: 8px; background: rgb(255 255 255 / .18); color: inherit; font: inherit; font-size: 15px; cursor: pointer; } .knob button:hover { background: rgb(255 255 255 / .3); } .knob button:focus-visible { outline: 2px solid #fff; }
 @media (max-width: 767px) { .play-bar { flex-wrap: wrap; } .play-bar .knobs { order: 5; flex: 1 0 100%; margin: 0; } .knob button { min-width: 38px; height: 38px; } }
 .xywh.three { grid-template-columns: repeat(3, 1fr); } .act-row > input[type="checkbox"] { flex: none; }
+.act-if { display: flex; gap: 6px; min-width: 0; }
+.act-if > * { flex: 1; min-width: 0; }

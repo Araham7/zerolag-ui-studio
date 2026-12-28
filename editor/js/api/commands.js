@@ -29,7 +29,9 @@ import { SPACE, spaceProblem } from '../core/space.js';
 import { filmsProblem, filmLength, MOVES, EASES } from '../core/films.js';
 import { cleanLook } from '../core/look.js';
 import { Player, KEYS } from '../render/player.js';
-import { WHEN, SCREEN_WHEN, DO, ANIMS, actionProblem, setKind } from '../core/actions.js';
+import { WHEN, SCREEN_WHEN, DO, ANIMS, TO_TYPES, LOG_KINDS, ALARM_LEVELS, actionProblem, setKind } from '../core/actions.js';
+import { HOLDS, holds, pagesOf, parentOf, parentProblem, family, roots, moveChanges, flows, headOf, pagesFor } from '../core/nest.js';
+import { LINKS, linkProblem } from '../core/links.js';
 import { encodePNG, toBase64 } from './png.js';
 import { imageCommands } from './images.js';
 
@@ -68,7 +70,7 @@ function checkProps(def, props, design) {
 		if (p.kind === 'number' && typeof v !== 'number') fail(`${def.type}.${k} must be a number.`);
 		if (p.kind === 'number' && ((p.min !== undefined && v < p.min) || (p.max !== undefined && v > p.max))) fail(`${def.type}.${k} must be between ${p.min ?? '-∞'} and ${p.max ?? '∞'}.`);
 		if (p.kind === 'bool' && typeof v !== 'boolean') fail(`${def.type}.${k} must be true or false.`);
-		if ((p.kind === 'text' || p.kind === 'lines' || p.kind === 'color') && typeof v !== 'string') fail(`${def.type}.${k} must be text${p.kind === 'lines' ? ' (one item per line, split with \\n)' : ''}.`);
+		if ((p.kind === 'text' || p.kind === 'lines' || p.kind === 'color' || p.kind === 'widget') && typeof v !== 'string') fail(`${def.type}.${k} must be text${p.kind === 'lines' ? ' (one item per line, split with \\n)' : ''}.`);
 		if (p.kind === 'color' && !(p.optional && v === '')) {   /* any colour code; the design keeps #rrggbb */
 			const q = parseColor(v);
 			if (!q) fail(`${def.type}.${k}: "${v}" is not a colour. ${COLOR_HELP}`);
@@ -85,8 +87,18 @@ function checkProps(def, props, design) {
 		if (p.kind === 'select' && !p.options.includes(v)) fail(`${def.type}.${k} must be one of: ${p.options.join(', ')}.`);
 	}
 }
+/* a keyboard's text area, a scroll bar's list */
+function checkLink(s, w) { const p = linkProblem(s, w); if (p) fail(p + '.'); }
+/* what is not right about its place in its container, or nothing */
+function placeNote(c, s, w) {
+	const p = parentOf(s, w); if (!p) return outside(c.model.design, w) ? { warning: `"${w.id}" is partly outside the ${c.model.design.display.w} x ${c.model.design.display.h} screen.` } : {};
+	if (flows(p)) return { note: `"${p.id}" is a ${p.props.layout}: it puts its widgets itself, in their order (reorder); x and y are not used.` };
+	const top = p.y + headOf(p, tkOf(c).metrics(c.model.design.display.w, c.model.design.display.h));
+	return w.x < p.x || w.y < top || w.x + w.w > p.x + p.w ? { warning: `"${w.id}" is not all inside "${p.id}", whose room is x ${p.x} to ${p.x + p.w}, y ${top} to ${p.y + p.h}. x and y are places on the screen, not in the container.` }
+		: w.y + w.h > p.y + p.h ? { note: `It goes below the end of "${p.id}" (y ${p.y + p.h}), so that page scrolls.` } : {};
+}
 function outside(d, w) { return w.x < 0 || w.y < 0 || w.x + w.w > d.display.w || w.y + w.h > d.display.h; }
-const brief = (w) => ({ id: w.id, type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.bind ? { bind: w.bind } : {}), ...(w.actions?.length ? { actions: w.actions } : {}), ...(w.space ? { space: w.space } : {}), ...(w.group ? { group: w.group } : {}) });
+const brief = (w) => ({ id: w.id, type: w.type, ...(w.parent ? { parent: w.parent, page: w.page || 0 } : {}), x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.bind ? { bind: w.bind } : {}), ...(w.actions?.length ? { actions: w.actions } : {}), ...(w.space ? { space: w.space } : {}), ...(w.group ? { group: w.group } : {}) });
 
 /* ------------------------------------------------ icons and fonts */
 const FONT_KINDS = { sans: 's', serif: 'e', display: 'd', handwriting: 'h', code: 'm' };
@@ -114,7 +126,7 @@ export const COMMANDS = {
 			const tk = a.toolkit ? c.reg.toolkits.get(a.toolkit) : tkOf(c);
 			return { toolkit: tk.id, lite: !!tk.mono, themes: tk.themes.map((t) => t.key), groups: tk.groups,
 				widgets: tk.widgets.map((d) => ({ type: d.type, name: d.name, group: d.group, w: d.w, h: d.h,
-					...(d.props?.some((p) => p.part) ? { colours: Object.fromEntries(d.props.filter((p) => p.part).map((p) => [p.key, p.label])) } : {}), props: (d.props || []).filter((p) => !p.part).map((p) => ({ key: p.key, label: p.label, kind: p.kind, default: p.default, ...(p.optional ? { note: 'empty text = the colour of the theme' } : {}), ...(p.options ? { options: p.options } : {}), ...(p.min !== undefined ? { min: p.min } : {}), ...(p.max !== undefined ? { max: p.max } : {}) })) })) };
+					...(d.props?.some((p) => p.part) ? { colours: Object.fromEntries(d.props.filter((p) => p.part).map((p) => [p.key, p.label])) } : {}), props: (d.props || []).filter((p) => !p.part).map((p) => ({ key: p.key, label: p.label, kind: p.kind, default: p.default, ...(p.kind === 'widget' ? { note: `id of a ${LINKS[p.from].join(', ')} on the same screen${p.from === 'keyboard' ? ', or "*" = the text area that the user taps' : ''}` } : p.optional ? { note: 'empty text = the colour of the theme' } : {}), ...(p.options ? { options: p.options } : {}), ...(p.min !== undefined ? { min: p.min } : {}), ...(p.max !== undefined ? { max: p.max } : {}) })) })) };
 		},
 	},
 	listIcons: {
@@ -322,8 +334,8 @@ export const COMMANDS = {
 	},
 	/* ------------------------------------------------ widgets */
 	addWidget: {
-		description: 'Add a widget to a screen. Leave out w / h for the default size and id for an automatic one. props: the widget\'s settings (listWidgetTypes shows them); missing ones keep their defaults.',
-		input: obj({ type: { type: 'string' }, x: NUM('left, pixels'), y: NUM('top, pixels'), w: { type: 'number', minimum: 1 }, h: { type: 'number', minimum: 1 },
+		description: 'Add a widget to a screen, or into a container (parent). Leave out w / h for the default size and id for an automatic one. props: the widget\'s settings (listWidgetTypes shows them); missing ones keep their defaults. parent: a {containers} on that screen; page: which tab, tile or menu link (0 = the first). x and y are always places on the screen, also inside a container.'.replace('{containers}', Object.keys(HOLDS).join(', ')),
+		input: obj({ type: { type: 'string' }, parent: { type: 'string', description: 'id of a container' }, page: { type: 'integer', minimum: 0 }, x: NUM('left, pixels'), y: NUM('top, pixels'), w: { type: 'number', minimum: 1 }, h: { type: 'number', minimum: 1 },
 			id: ID, screen: SCREEN, props: { type: 'object' }, hidden: { type: 'boolean' }, disabled: { type: 'boolean' } }, ['type', 'x', 'y']),
 		run(c, a) {
 			const def = defOf(c, a.type), s = screenOf(c, a.screen), d = c.model.design;
@@ -336,8 +348,14 @@ export const COMMANDS = {
 			const full = Object.fromEntries((def.props || []).map((p) => [p.key, p.default]));
 			const w = { id, type: a.type, x: Math.round(a.x), y: Math.round(a.y), w: Math.round(a.w ?? Math.min(def.w * k, d.display.w)), h: Math.round(a.h ?? Math.min(def.h * k, d.display.h)),
 				props: { ...full, ...clone(props) }, hidden: !!a.hidden, disabled: !!a.disabled };
+			if (a.parent) {
+				if (tkOf(c).mono) fail('Containers are for zerolag-ui (color screens), not for zerolag-ui lite.');
+				const p = parentProblem(s, w, a.parent, a.page || 0); if (p) fail(p + '.');
+				w.parent = a.parent; if (a.page) w.page = a.page;
+			}
+			checkLink(s, w);
 			c.cmds.run(addWidgets(s.id, [w]));
-			return { id, screen: s.id, ...(outside(d, w) ? { warning: `"${id}" is partly outside the ${d.display.w} x ${d.display.h} screen.` } : {}), ...(tkOf(c).mono ? { note: 'zerolag-ui lite widgets size themselves; x and y are used, w and h only by some.' } : {}) };
+			return { id, screen: s.id, ...(w.parent ? { parent: w.parent, page: w.page || 0 } : {}), ...placeNote(c, s, w), ...(tkOf(c).mono ? { note: 'zerolag-ui lite widgets size themselves; x and y are used, w and h only by some.' } : {}) };
 		},
 	},
 	setProps: {
@@ -346,6 +364,7 @@ export const COMMANDS = {
 		run(c, a) {
 			const { s, w } = findWidget(c, a.id), def = defOf(c, w.type);
 			checkProps(def, a.props, c.model.design);
+			checkLink(s, { ...w, props: { ...w.props, ...a.props } });
 			const before = {}, after = {};
 			for (const [k, v] of Object.entries(a.props)) { before['props.' + k] = w.props[k]; after['props.' + k] = v; }
 			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before, after }], 'Change ' + w.id));
@@ -353,12 +372,30 @@ export const COMMANDS = {
 		},
 	},
 	move: {
-		description: 'Move a widget to x, y (pixels, top left corner).',
+		description: 'Move a widget to x, y (pixels, top left corner, from the corner of the screen). What is inside a container goes along.',
 		input: obj({ id: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' } }, ['id', 'x', 'y']),
 		run(c, a) {
 			const { s, w } = findWidget(c, a.id);
-			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before: { x: w.x, y: w.y }, after: { x: Math.round(a.x), y: Math.round(a.y) } }], 'Move'));
-			return { ...brief(w), ...(outside(c.model.design, w) ? { warning: 'partly outside the screen' } : {}) };
+			const ch = moveChanges(s, new Map([[w.id, [Math.round(a.x) - w.x, Math.round(a.y) - w.y]]]));
+			if (ch.length) c.cmds.run(updateWidgets(s.id, ch, 'Move'));
+			return { ...brief(w), ...placeNote(c, s, w), ...(ch.length > 1 ? { alongWithIt: ch.map((q) => q.id).filter((id) => id !== w.id) } : {}) };
+		},
+	},
+	setParent: {
+		description: `Put widgets into a container, or take them out (parent: ""). Containers: ${Object.keys(HOLDS).join(', ')}. page: which tab of a tabview, tile of a tileview or link of a menu (0 = the first); the page of a menu opens from its link. ` +
+			'The widgets keep their place on the screen; give x, y to move the first one there (the others go along). In a container with the layout row or column they stand in their order. Containers can be in containers. The preview shows the first page: renderPreview has pages for the others.',
+		input: obj({ ids: { type: 'array', items: { type: 'string' } }, parent: { type: 'string' }, page: { type: 'integer', minimum: 0 }, x: { type: 'number' }, y: { type: 'number' } }, ['ids', 'parent']),
+		run(c, a) {
+			if (tkOf(c).mono) fail('Containers are for zerolag-ui (color screens), not for zerolag-ui lite.');
+			if (!a.ids.length) fail('Give ids.');
+			const all = a.ids.map((id) => findWidget(c, id)), s = all[0].s;
+			if (all.some((q) => q.s !== s)) fail('Widgets of one screen at a time.');
+			for (const { w } of all) { const p = parentProblem(s, w, a.parent, a.page || 0); if (p) fail(`${w.id}: ${p}.`); }
+			const w0 = all[0].w, d = [a.x === undefined ? 0 : Math.round(a.x) - w0.x, a.y === undefined ? 0 : Math.round(a.y) - w0.y], by = new Map(roots(s, a.ids).map((id) => [id, d])), ch = new Map(moveChanges(s, by).map((q) => [q.id, q]));
+			for (const { w } of all) { const q = ch.get(w.id) || { id: w.id, before: {}, after: {} }; Object.assign(q.before, { parent: w.parent, page: w.page }); Object.assign(q.after, { parent: a.parent || undefined, page: a.parent && a.page ? a.page : undefined }); ch.set(w.id, q); }
+			c.cmds.run(updateWidgets(s.id, [...ch.values()], a.parent ? 'Move into ' + a.parent : 'Move out'));
+			const p = s.widgets.find((q) => q.id === a.parent);
+			return { widgets: all.map(({ w }) => ({ id: w.id, x: w.x, y: w.y, parent: w.parent || null, page: w.page || 0, ...placeNote(c, s, w) })), ...(p && pagesOf(p).length ? { pages: pagesOf(p) } : {}) };
 		},
 	},
 	resize: {
@@ -542,15 +579,18 @@ export const COMMANDS = {
 	setActions: {
 		description: 'Events without code: what a widget (id) or a screen (screen) does when something happens. The list replaces the old one; [] removes all. The exported C code and playSteps do them. Not for zerolag-ui lite. ' +
 			`when, widget: ${Object.keys(WHEN).join(', ')}. when, screen: ${Object.keys(SCREEN_WHEN).join(', ')} (open: with after = ms later, for a splash screen). ` +
-			`do: ${Object.entries(DO).map(([k, [, to]]) => k + (to ? ` (to: ${to === 'value' || to === 'text' ? 'widget id, value' : to === 'widget' ? 'widget id on the same screen' : to === 'theme' ? 'theme key' : to === 'variable' ? 'variable id, value' : to === 'language' ? 'name of the language' : to === 'film' ? 'id of an animation of this screen, see setAnimations' : to === 'field' ? 'text area id' : to === 'group' ? 'value: the group, see setKeyGroup' : to === 'picture' ? 'widget id or nothing for the screen; value: file on the board such as /sdcard/shot{n}.bmp, nothing = only ui_on_picture() in the code' : 'screen id'})` : '')).join(', ')}. ` +
+			'every: again and again, after = ms between. var: when the variable var changes, if: { op, value } only then (temp > 80). pin_right, pin_wrong: a PIN entry with the setting code. ' +
+			`Live data: push puts a value into a chart, sparkline or scope: from: ["temp", "load"] (one number variable for each line, null = none) or value and series. log writes value (a text, {temp} shows a variable) with level ${LOG_KINDS.join(', ')}. alarm raises value (text) with id (a number) and level ${ALARM_LEVELS.join(', ')}; alarm_gone ends that id; alarm_ack: seen, no id = all. tint: value "#22c55e", "" = its own colours. ` +
+			`do: ${Object.entries(DO).map(([k, [, to]]) => k + (to ? ` (to: ${TO_TYPES[to] ? TO_TYPES[to].join(' or ') + ' id' : to === 'value' || to === 'text' ? 'widget id, value' : to === 'widget' ? 'widget id on the same screen' : to === 'theme' ? 'theme key' : to === 'variable' ? 'variable id, value' : to === 'language' ? 'name of the language' : to === 'film' ? 'id of an animation of this screen, see setAnimations' : to === 'field' ? 'text area id' : to === 'group' ? 'value: the group, see setKeyGroup' : to === 'picture' ? 'widget id or nothing for the screen; value: file on the board such as /sdcard/shot{n}.bmp, nothing = only ui_on_picture() in the code' : 'screen id'})` : '')).join(', ')}. ` +
 			'Going to a screen can move: anim and ms (default 250).',
 		input: obj({ id: { type: 'string', description: 'widget id' }, screen: { type: 'string', description: 'screen id, for what the screen itself does' },
-			actions: { type: 'array', items: obj({ when: { type: 'string' }, do: { type: 'string', enum: Object.keys(DO) }, to: { type: 'string' }, value: { type: ['number', 'string'] }, anim: { type: 'string', enum: Object.keys(ANIMS) }, ms: { type: 'number' }, after: { type: 'number' } }, ['when', 'do']) } }, ['actions']),
+			actions: { type: 'array', items: obj({ when: { type: 'string' }, do: { type: 'string', enum: Object.keys(DO) }, to: { type: 'string' }, value: { type: ['number', 'string'] }, anim: { type: 'string', enum: Object.keys(ANIMS) }, ms: { type: 'number' }, after: { type: 'number' },
+				var: { type: 'string' }, if: { type: 'object' }, from: { type: 'array', items: { type: ['string', 'null'] } }, series: { type: 'integer', minimum: 0, maximum: 3 }, id: { type: 'integer', minimum: 1 }, level: { type: 'string' } }, ['when', 'do']) } }, ['actions']),
 		run(c, a) {
 			if (tkOf(c).mono) fail('Events without code are for zerolag-ui (color screens). On zerolag-ui lite write them in ui_user.c.');
 			if (!a.id === !a.screen) fail('Give id (a widget) or screen, one of them.');
 			const d = c.model.design, { s, w } = a.id ? findWidget(c, a.id) : { s: screenOf(c, a.screen), w: null };
-			a.actions.forEach((x, i) => { const p = actionProblem(d, s, w, x, tkOf(c).themes.map((t) => t.key)); if (p) fail(`actions[${i}]: ${p}.`); });
+			a.actions.forEach((x, i) => { if (x.do === 'tint' && x.value) { const q = parseColor(String(x.value)); if (q && q.a === 1) x.value = toHex(q); } const p = actionProblem(d, s, w, x, tkOf(c).themes.map((t) => t.key)); if (p) fail(`actions[${i}]: ${p}.`); });
 			const before = { actions: (w || s).actions }, after = { actions: clone(a.actions) };
 			c.cmds.run(w ? updateWidgets(s.id, [{ id: w.id, before, after }], 'Events of ' + w.id) : updateScreen(s.id, before, after, 'Events of ' + s.id));
 			return { ...(w ? { id: w.id } : { screen: s.id }), actions: after.actions };
@@ -570,7 +610,9 @@ export const COMMANDS = {
 			const at = (v, i) => {
 				if (Array.isArray(v) && v.length === 2) return v;
 				const w = p.screen.widgets.find((x) => x.id === v) || fail(`steps[${i}]: no widget "${v}" on screen "${p.screen.id}", which is shown then.`);
-				return [w.x + w.w / 2, w.y + w.h / 2];
+				const [x0, y0, x1, y1] = p.area(p.screen.widgets.indexOf(w)), q = [(x0 + x1) / 2, (y0 + y1) / 2], up = parentOf(p.screen, w);
+				if (up && (q[0] < up.x || q[0] > up.x + up.w || q[1] < up.y || q[1] > up.y + up.h)) fail(`steps[${i}]: "${v}" can not be seen now: it is on another page of "${up.id}" or scrolled away. Open that page first (tap the tab, swipe, or an action).`);
+				return q;
 			};
 			const tap = ([x, y], ms = 60) => { p.pointer(x, y, true); wait(ms); p.pointer(x, y, false); wait(40); };
 			const drag = (x0, y0, x1, y1) => { p.pointer(x0, y0, true); for (let k = 1; k <= 8; k++) { wait(16); p.pointer(x0 + (x1 - x0) * k / 8, y0 + (y1 - y0) * k / 8, true); } wait(16); p.pointer(x1, y1, false); wait(40); };
@@ -627,13 +669,13 @@ export const COMMANDS = {
 		},
 	},
 	deleteWidget: {
-		description: 'Delete widgets by id (one undo step).',
+		description: 'Delete widgets by id, and what is inside them (one undo step).',
 		input: obj({ ids: { type: 'array', items: { type: 'string' } } }, ['ids']),
 		run(c, a) {
 			const by = new Map();
 			for (const id of a.ids) { const { s } = findWidget(c, id); by.set(s.id, [...(by.get(s.id) || []), id]); }
 			if (by.size > 1) fail('Delete widgets of one screen at a time.');
-			const [[sid, ids]] = [...by];
+			const [[sid, some]] = [...by], ids = family(c.model.screen(sid), some).map((w) => w.id);
 			c.cmds.run(removeWidgets(sid, ids));
 			return { deleted: ids };
 		},
@@ -676,12 +718,15 @@ export const COMMANDS = {
 	},
 	renderPreview: {
 		description: 'A PNG picture of a screen as zerolag-ui draws it (the same pixels as on the board). Use it to check your work.',
-		input: obj({ screen: SCREEN, scale: { type: 'integer', minimum: 1, maximum: 4, description: 'pixel size (default 1; 2 for small OLED screens)' } }),
+		input: obj({ screen: SCREEN, scale: { type: 'integer', minimum: 1, maximum: 4, description: 'pixel size (default 1; 2 for small OLED screens)' },
+			pages: { type: 'object', description: 'show other pages of tab views, tile views and menus, open an accordion: { tabview_1: 2, menu_1: 0 }' }, show: { type: 'string', description: 'or the id of a widget: the pages it is on are opened' } }),
 		async run(c, a) {
 			if (!c.render) fail('This Studio has no preview engine loaded.');
 			const s = screenOf(c, a.screen), d = c.model.design;
 			const tk = tkOf(c), th = tk.themes.find((t) => t.key === d.theme) || tk.themes[0];
-			const img = await c.render(buildScene(d, s, tk, th), d, fontPlan(d, tk, s));
+			const w = a.show && (s.widgets.find((x) => x.id === a.show) || fail(`No widget "${a.show}" on screen "${s.id}".`)), pages = { ...a.pages, ...(w ? pagesFor(s, w) : {}) };
+			for (const [k, v] of Object.entries(pages)) { const q = s.widgets.find((x) => x.id === k); if (!q || !holds(q.type)) fail(`pages: "${k}" is not a container on screen "${s.id}".`); if (!Number.isInteger(v) || v < 0 || v >= Math.max(1, pagesOf(q).length)) fail(`pages: "${k}" has the pages 0 to ${Math.max(1, pagesOf(q).length) - 1}.`); }
+			const img = await c.render(buildScene(d, s, tk, th, false, pages), d, fontPlan(d, tk, s));
 			if (!img) fail('The preview engine could not draw this screen (too big, or lite bigger than 128 x 64).');
 			const k = a.scale || (img.w <= 128 ? 2 : 1);
 			let px = img.rgba, W = img.w, H = img.h;

@@ -8,6 +8,7 @@
 import { buildScene } from './scene.js';
 import { fontPlan, assetBlob } from '../core/text.js';
 import { Pen, drawUnknown } from './draw.js';
+import { followFlow, areaOf } from '../core/nest.js';
 
 export async function loadEngine(url) {
 	const res = await fetch(url);
@@ -55,6 +56,8 @@ export class WasmRenderer {
 		this.name = 'zerolag-ui in WebAssembly (board pixels)';
 		this.enc = new TextEncoder();
 		this.last = '';
+		this.pages = null;      /* { id: page } that the editor shows of tab views, menus... */
+		this.still = false;     /* during a drag: rows do not move what is dragged */
 		this.off = null;
 		this.failed = 0;
 	}
@@ -73,7 +76,7 @@ export class WasmRenderer {
 		if (tk.mono && (W > 128 || H > 64)) return null;
 		const plan = fontPlan(design, tk, screen);
 		if (plan.level > this.level) this.grow(plan.level);
-		const scene = buildScene(design, screen, tk, th);
+		const scene = buildScene(design, screen, tk, th, false, this.pages);
 		if (scene === this.last && this.off && design.assets === this.lastAssets) return this.off;
 		sendAssets(x, design, plan);
 		const max = x.zs_scene_max();
@@ -110,7 +113,8 @@ export class WasmRenderer {
 	draw(ctx, design, screen) {
 		if (this.failed > 3) return this.js.draw(ctx, design, screen);
 		const off = this.frame(design, screen);
-		if (!off) return this.js.draw(ctx, design, screen);
+		if (!off) { this.js.pages = this.pages; return this.js.draw(ctx, design, screen); }
+		if (!this.still) followFlow(screen, areaOf(this.x), this.pages);
 		ctx.save();
 		ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(off, 0, 0);

@@ -20,6 +20,11 @@
       "id": "two-displays",
       "name": "Two displays, animations and two knobs (ESP32: ILI9341 2.8\" + GC9A01 round)",
       "file": "two-displays.design.json"
+    },
+    {
+      "id": "live-tabs",
+      "name": "Tabs, live chart, alarms, log, PIN and keyboard without code (ESP32, 2.8\" ILI9341)",
+      "file": "live-tabs.design.json"
     }
   ]
 }

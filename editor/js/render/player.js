@@ -9,7 +9,7 @@ import { rtlLangs, findVar, languages, translate, fillVars, varsIn, textKey, hol
 import { fontPlan, expandIcons } from '../core/text.js';
 import { FULL_VARS } from '../gen/emit-full.js';
 import { steps, curves } from '../core/films.js';
-import { WHEN, liveActions, animNumber, setKind } from '../core/actions.js';
+import { WHEN, DO, TO_TYPES, LOG_KINDS, ALARM_LEVELS, pushes, seriesOf, liveActions, animNumber, setKind } from '../core/actions.js';
 
 const NAME = Object.fromEntries(Object.entries(WHEN).map(([k, v]) => [v[2], k]));
 const OP = { show: 0, hide: 1, toggle: 2, set: 3, add: 4, text: 5, select: 8, copy: 9, cut: 10, paste: 11 };
@@ -50,7 +50,7 @@ export class Player {
 			return f.id;
 		});
 		for (const a of liveActions(this.design, this.screen, null)) if (a.when === 'open' && a.do === 'film') this.x.zs_play_film_do(this.films.indexOf(a.to), 0);
-		for (const a of liveActions(this.design, this.screen, null)) if (a.when === 'open') this.timers.push({ at: this.now + (a.after || 0), a });
+		for (const a of liveActions(this.design, this.screen, null)) if (a.when === 'open' || a.when === 'every') this.timers.push({ at: this.now + (a.after || 0), a });
 		this.onScreen?.(this.screen.id);
 	}
 
@@ -85,8 +85,24 @@ export class Player {
 			if (i !== (this.design.languages.show || 0)) { this.design = { ...this.design, languages: { ...this.design.languages, show: i } }; this.next = [this.screen.id, 'none', 0, false]; }
 			return;
 		}
+		if (TO_TYPES[DO[a.do][1]]) return this.data(a);
 		if (a.do === 'text') this.put(expandIcons(translate(this.design, String(a.value)), this.design));
 		this.x.zs_play_act(this.screen.widgets.findIndex((w) => w.id === a.to), OP[a.do], Math.round(a.value) || 0);
+	}
+	/* charts, logs, alarms, PIN and the colour of a picture */
+	data(a) {
+		const i = this.screen.widgets.findIndex((w) => w.id === a.to), w = this.screen.widgets[i], act = (op, v) => this.x.zs_play_act(i, op, v | 0);
+		const num = (v) => { if (typeof v !== 'string') return Math.trunc(v); const q = findVar(this.design, v); return Math.trunc(q.value / 10 ** (q.dec || 0)); };
+		if (a.do === 'push') {
+			for (const [s, v] of pushes(a)) if (s < seriesOf(w)) act(w.type === 'scope' ? 13 : 12, s << 16 | (num(v) & 0xffff));
+			return w.type === 'scope' ? act(14, 0) : 0;
+		}
+		if (a.do === 'log' || a.do === 'alarm') {
+			this.put(expandIcons(fillVars(this.design, translate(this.design, a.value)), this.design));
+			return a.do === 'log' ? act(15, LOG_KINDS.indexOf(a.level || 'normal')) : act(16, a.id << 2 | ALARM_LEVELS.indexOf(a.level || 'error'));
+		}
+		if (a.do === 'tint') return act(22, a.value ? parseInt(a.value.slice(1), 16) : -1);
+		return act({ alarm_gone: 17, alarm_ack: 18, clear: 19, pin_ok: 20, pin_bad: 20, pin_clear: 21 }[a.do], { alarm_gone: a.id, alarm_ack: a.id ?? -1, pin_ok: 1 }[a.do] ?? 0);
 	}
 	/* as ui_take_picture(): a widget or the screen, { w, h, rgba, name } */
 	snapshot(id, name) {
@@ -110,6 +126,8 @@ export class Player {
 			if (b.enable?.var === id) x.zs_play_act(i, c(b.enable) ? 6 : 7, 0);
 		});
 		this.onVar?.(id, value);
+		if ((this.deep = (this.deep || 0) + 1) <= 4) for (const a of liveActions(this.design, this.screen, null)) if (a.when === 'var' && a.var === id && (!a.if || holds(value, a.if.op, a.if.value))) this.run(a);
+		this.deep--;
 	}
 	events() {
 		for (let i; (i = this.x.zs_play_event()) > -2;) {
@@ -129,7 +147,7 @@ export class Player {
 			const to = back ? this.history.pop() : id;
 			if (to) this.go(to, anim, ms, back);
 		}
-		for (const t of this.timers.filter((q) => q.at <= now)) { this.timers.splice(this.timers.indexOf(t), 1); this.run(t.a); }
+		for (const t of this.timers.filter((q) => q.at <= now)) { if (t.a.when === 'every') t.at = now + t.a.after; else this.timers.splice(this.timers.indexOf(t), 1); this.run(t.a); }
 		const n = this.x.zs_play_tick(now | 0);
 		this.events();
 		return n > 0;
@@ -140,6 +158,8 @@ export class Player {
 	touch(f) { const [a = [0, 0], b = [0, 0]] = f; this.x.zs_play_fingers(Math.min(2, f.length), a[0] | 0, a[1] | 0, b[0] | 0, b[1] | 0); this.events(); }
 	/* group: which knob (0 = the group an event has chosen, or all widgets) */
 	key(code, group = 0) { this.x.zs_play_group_key(group, code); this.events(); }
+	/* where widget i is now: [x0, y0, x1, y1] */
+	area(i) { return [0, 1, 2, 3].map((k) => this.x.zs_area(i, k)); }
 	value(id) { return this.x.zs_play_get(this.screen.widgets.findIndex((w) => w.id === id)); }
 	moving() { return !!this.x.zs_play_moving(); }
 	pixels() { const { w, h } = this.design.display; return new Uint8ClampedArray(this.x.memory.buffer, this.x.zs_pixels(), w * h * 4); }

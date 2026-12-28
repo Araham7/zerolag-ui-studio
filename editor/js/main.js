@@ -20,6 +20,7 @@ import { Layers } from './ui/layers.js';
 import { Props } from './ui/props.js';
 import { PlayMode } from './ui/play.js';
 import { icon } from './ui/icons.js';
+import { holds, canBeInside, containerAt, childrenOf, headOf, pagesOf, shownPage, parentOf, isSeen, pagesFor, family, roots, moveChanges, pointTo } from './core/nest.js';
 import { startControls, setBoardFormat } from './ui/controls.js';
 import { exportDialog, liveDialog } from './ui/export.js';
 
@@ -70,7 +71,7 @@ class App {
 		});
 		this.bus.on('display:changed', () => {
 			const d = this.model.design;
-			this.state = { screen: d.screens[0].id, sel: [] };
+			this.state = { screen: d.screens[0].id, sel: [], pages: {} };
 			this.last = { toolkit: d.toolkit, theme: d.theme, board: d.board, colors: JSON.stringify(d.colors) };
 			$('design-name').value = d.meta.name;
 			this.syncPickers();
@@ -139,7 +140,7 @@ class App {
 
 	load(d) {
 		if (!this.reg.toolkits.has(d.toolkit)) d.toolkit = [...this.reg.toolkits.keys()][0];
-		this.state = { screen: d.screens[0].id, sel: [] };
+		this.state = { screen: d.screens[0].id, sel: [], pages: {} };
 		this.last = { toolkit: d.toolkit, theme: d.theme, board: d.board, colors: JSON.stringify(d.colors) };
 		this.model.set(d);
 		this.cmds.clear();
@@ -163,6 +164,9 @@ class App {
 		const next = ids.filter((id) => have.has(id));
 		const same = next.length === this.state.sel.length && next.every((x, i) => x === this.state.sel[i]);
 		this.state.sel = next;
+		/* the tab, tile or menu page it is on comes to the front */
+		const w = next.length === 1 && this.widget(next[0]), open = w && w.parent && !isSeen(this.screen(), { ...w, hidden: false }, this.state.pages) && pagesFor(this.screen(), w);
+		if (open) { Object.assign(this.state.pages, open); this.canvas.render(); }
 		if (!same || !quiet) this.bus.emit('selection:changed', next);
 	}
 
@@ -194,35 +198,56 @@ class App {
 			const n = this.screen().widgets.length % 6;
 			c = { x: c.x + n * g * 2 - g * 5, y: c.y + n * g * 2 - g * 5 };
 		}
-		const snap = (v) => snapTo(v, g);
-		const x = Math.max(0, Math.min(W - w, snap(c.x - w / 2)));
-		const y = Math.max(0, Math.min(H - h, snap(c.y - h / 2)));
+		const snap = (v) => snapTo(v, g), S = this.screen();
+		/* dropped on a container, or tapped while one is chosen: it goes inside */
+		let into = null;
+		if (!this.toolkit().mono && canBeInside(type) && !def.fullScreen) {
+			const s1 = this.state.sel.length === 1 ? this.widget(this.state.sel[0]) : null, box = s1 && (holds(s1.type) ? s1 : parentOf(S, s1));
+			if (at) into = containerAt(S, at.x, at.y, { pages: this.state.pages, metrics: this.toolkit().metrics(W, H) });
+			else if (box && isSeen(S, box, this.state.pages)) { const page = pagesOf(box).length ? shownPage(box, this.state.pages) : 0; if (page >= 0) into = { parent: box.id, page }; }
+		}
+		let X0 = 0, Y0 = 0, X1 = W, Y1 = H;
+		if (into) {
+			const p = this.widget(into.parent), m = this.toolkit().metrics(W, H), n = childrenOf(S, p.id, into.page).length % 4;
+			X0 = p.x + 4; Y0 = p.y + headOf(p, m) + 4; X1 = p.x + p.w - 4; Y1 = p.y + p.h - 4;
+			w = Math.max(8, Math.min(w, X1 - X0)); h = Math.max(8, Math.min(h, Y1 - Y0));
+			if (!at) c = { x: X0 + w / 2 + n * g * 2, y: Y0 + h / 2 + n * g * 3 };
+		}
+		const x = Math.max(X0, Math.min(X1 - w, snap(c.x - w / 2)));
+		const y = Math.max(Y0, Math.min(Y1 - h, snap(c.y - h / 2)));
 		const props = {};
 		for (const p of def.props || []) props[p.key] = p.default;
 		Object.assign(props, set);
-		const widget = { id: this.model.uniqueId(type), type, x, y, w, h, props, hidden: false, disabled: false };
+		const widget = { id: this.model.uniqueId(type), type, x, y, w, h, props, hidden: false, disabled: false, ...(into ? { parent: into.parent, ...(into.page ? { page: into.page } : {}) } : {}) };
 		this.run(addWidgets(this.state.screen, [widget]));
 		/* on a phone, close the sheet so the new widget is seen at full size */
 		this.sheetOpen?.(this.active.sheet, false);
-		this.toast('Added ' + def.name);
+		this.toast('Added ' + def.name + (into ? ' inside ' + this.placeName(into) : ''));
 	}
 
+	/* "tabview_1, Home" */
+	placeName({ parent, page = 0 }) { const p = this.widget(parent), n = p && pagesOf(p)[page]; return parent + (n ? ', ' + n : ''); }
+
 	deleteSelected() {
-		const ids = this.state.sel;
+		const ids = family(this.screen(), this.state.sel).map((w) => w.id);
 		if (ids.length) this.run(removeWidgets(this.state.screen, ids));
 	}
 
 	duplicate(list = this.selected(), offset = true) {
 		if (!list.length) return;
+		if (list.every((w) => this.widget(w.id))) list = family(this.screen(), list.map((w) => w.id));
 		const taken = this.model.allIds(), d = this.model.design, g = Math.max(1, Math.round(this.gridStep()));
-		const copies = list.map((w) => {
+		const ids = new Map(), copies = list.map((w) => {
 			const id = this.model.uniqueId(w.id.replace(/_\d+$/, ''), taken);
-			taken.add(id);
+			taken.add(id); ids.set(w.id, id);
 			const c = clone(w);
 			c.id = id;
 			if (offset) { c.x = Math.min(d.display.w - c.w, c.x + g); c.y = Math.min(d.display.h - c.h, c.y + g); }
 			return c;
 		});
+		pointTo(copies, ids);
+		const have = new Set([...this.screen().widgets.map((w) => w.id), ...ids.values()]);
+		for (const c of copies) if (c.parent && !have.has(c.parent)) { delete c.parent; delete c.page; }
 		this.run(addWidgets(this.state.screen, copies));
 	}
 
@@ -234,10 +259,10 @@ class App {
 	nudge(dx, dy) {
 		const d = this.model.design, list = this.selected();
 		if (!list.length) return;
-		const changes = list.map((w) => {
-			const x = Math.max(0, Math.min(d.display.w - w.w, w.x + dx)), y = Math.max(0, Math.min(d.display.h - w.h, w.y + dy));
-			return { id: w.id, before: { x: w.x, y: w.y }, after: { x, y } };
-		}).filter((c) => c.before.x !== c.after.x || c.before.y !== c.after.y);
+		const by = new Map(roots(this.screen(), list.map((w) => w.id)).map((id) => {
+			const w = this.widget(id), x = Math.max(0, Math.min(d.display.w - w.w, w.x + dx)), y = Math.max(0, w.parent ? w.y + dy : Math.min(d.display.h - w.h, w.y + dy));
+			return [id, [x - w.x, y - w.y]];
+		})), changes = moveChanges(this.screen(), by);
 		if (changes.length) this.run(updateWidgets(this.state.screen, changes, 'Move'));
 	}
 
@@ -262,9 +287,9 @@ class App {
 			if (how === 't') a.y = y0;
 			if (how === 'b') a.y = y1 - w.h;
 			if (how === 'm') a.y = Math.round((y0 + y1) / 2 - w.h / 2);
-			return { id: w.id, before: { x: w.x, y: w.y }, after: a };
+			return [w.id, [a.x - w.x, a.y - w.y]];
 		});
-		this.run(updateWidgets(this.state.screen, changes, 'Align'));
+		const ch = moveChanges(this.screen(), new Map(changes)); if (ch.length) this.run(updateWidgets(this.state.screen, ch, 'Align'));
 	}
 
 	addScreen(copyOf) {
@@ -276,7 +301,12 @@ class App {
 		if (copyOf) {
 			const taken = this.model.allIds();
 			taken.add(id);
-			for (const w of s.widgets) { w.id = this.model.uniqueId(w.id.replace(/_\d+$/, ''), taken); taken.add(w.id); }
+			const ids = new Map();
+			for (const w of s.widgets) { const old = w.id; w.id = this.model.uniqueId(w.id.replace(/_\d+$/, ''), taken); taken.add(w.id); ids.set(old, w.id); }
+			pointTo(s.widgets, ids, s);
+			const films = new Map();
+			for (const f of s.films || []) { const old = f.id; let n = 2; while (d.screens.some((q) => q.films?.some((z) => z.id === old + '_' + n))) n++; f.id = old + '_' + n; films.set(old, f.id); for (const q of f.steps) q.widget = ids.get(q.widget) ?? q.widget; }
+			for (const o of [s, ...s.widgets]) for (const a of o.actions || []) if (/^film/.test(a.do)) a.to = films.get(a.to) ?? a.to;
 		}
 		this.run(addScreen(s));
 		this.setScreen(id);
@@ -551,8 +581,8 @@ class App {
 			if (mod && k === 'y') { e.preventDefault(); return this.cmds.redo(); }
 			if (mod && k === 'd') { e.preventDefault(); return this.duplicate(); }
 			if (mod && k === 'a') { e.preventDefault(); return this.select(this.screen().widgets.map((w) => w.id)); }
-			if (mod && k === 'c') { this.clip = clone(this.selected()); return; }
-			if (mod && k === 'x') { this.clip = clone(this.selected()); return this.deleteSelected(); }
+			if (mod && k === 'c') { this.clip = clone(family(this.screen(), this.state.sel)); return; }
+			if (mod && k === 'x') { this.clip = clone(family(this.screen(), this.state.sel)); return this.deleteSelected(); }
 			if (mod && k === 'v') { if (this.clip?.length) this.duplicate(this.clip, true); return; }
 			if (mod && (k === '=' || k === '+')) { e.preventDefault(); return this.canvas.setZoom(this.canvas.zoom * 1.25); }
 			if (mod && k === '-') { e.preventDefault(); return this.canvas.setZoom(this.canvas.zoom / 1.25); }

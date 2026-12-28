@@ -6,6 +6,7 @@
  * place, so they stay right when you move the widget. The events film, film_back and
  * film_stop (core/actions.js) start and stop them. */
 import { setKind } from './actions.js';
+import { parentOf, flows } from './nest.js';
 
 export const MOVES = { x: 'Sideways (px)', y: 'Up, down (px)', opacity: 'Opacity (%)', value: 'Its value', angle: 'Turn (°)', zoom: 'Size (%)' };
 const KEYS = Object.keys(MOVES), CB = ['ui_move_x', 'ui_move_y', 'ui_move_opa', 'ui_move_value', 'ui_move_angle', 'ui_move_zoom'];
@@ -30,8 +31,10 @@ export function steps(design, screen, film) {
 	return film.steps.flatMap((q) => {
 		const i = screen.widgets.findIndex((w) => w.id === q.widget), w = screen.widgets[i];
 		if (!w || !canMove(q.what, w.type)) return [];
+		const p = parentOf(screen, w);
+		if (flows(p) && (q.what === 'x' || q.what === 'y')) return [];              /* its container puts it */
 		const v = { x: (n) => w.x + n, y: (n) => w.y + n, opacity: (n) => n * 2.55, value: (n) => n, angle: (n) => n * 10, zoom: (n) => Math.max(1, n * 2.56) }[q.what], ms = Math.round(q.ms ?? 400);
-		return [{ i, id: w.id, what: KEYS.indexOf(q.what), from: Math.round(v(q.from)), to: Math.round(v(q.to)), at: Math.round(q.at || 0), ms, ease: easeNumber(design, q) }];
+		return [{ i, id: w.id, inside: !!p && (q.what === 'x' || q.what === 'y') && q.what, dx: Math.round(q.from), dy: Math.round(q.to), what: KEYS.indexOf(q.what), from: Math.round(v(q.from)), to: Math.round(v(q.to)), at: Math.round(q.at || 0), ms, ease: easeNumber(design, q) }];
 	});
 }
 

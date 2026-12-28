@@ -144,6 +144,12 @@ export function updateWidgets(sid, changes, label = 'Change') {
 	};
 }
 
+/* several things at once (move into a container, order): before and after are the whole lists */
+export function setWidgets(sid, before, after, label, select = []) {
+	const a = clone(before), b = clone(after);
+	return { label, select, undoSelect: select, do(d) { scr(d, sid).widgets = clone(b); }, undo(d) { scr(d, sid).widgets = clone(a); } };
+}
+
 export function moveInOrder(sid, id, to) {
 	let from = -1;
 	return {

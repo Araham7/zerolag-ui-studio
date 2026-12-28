@@ -1,0 +1,502 @@
+{
+ "format": "zerolag-ui-studio",
+ "version": 9,
+ "meta": {
+  "name": "Tabs and live data",
+  "created": "2026-12-28T16:30:00.000Z",
+  "modified": "2026-12-28T16:30:00.000Z",
+  "studio": "0.1.0"
+ },
+ "toolkit": "zerolag-ui",
+ "board": "esp32-ili9341-240x320",
+ "display": {
+  "dpi": null,
+  "w": 240,
+  "h": 320,
+  "color": "rgb565",
+  "shape": {
+   "type": "rect"
+  }
+ },
+ "theme": "dark",
+ "colors": {},
+ "grid": {
+  "show": true,
+  "snap": true,
+  "unit": "px",
+  "spacing": 8,
+  "style": "lines",
+  "majorEvery": 4,
+  "color": "#78a0ff",
+  "opacity": 0.16
+ },
+ "fonts": {
+  "app": "",
+  "urdu": "naskh",
+  "oneSize": false
+ },
+ "assets": {
+  "fonts": [],
+  "icons": [],
+  "images": []
+ },
+ "variables": [
+  {
+   "id": "temp",
+   "type": "number",
+   "value": 42
+  },
+  {
+   "id": "load",
+   "type": "number",
+   "value": 30
+  }
+ ],
+ "screens": [
+  {
+   "id": "lock",
+   "name": "Lock",
+   "widgets": [
+    {
+     "id": "ask",
+     "type": "label",
+     "x": 20,
+     "y": 14,
+     "w": 200,
+     "h": 30,
+     "props": {
+      "text": "Enter 2580",
+      "align": "center",
+      "size": "large",
+      "text_color": "",
+      "mode": "wrap",
+      "letter": 0,
+      "line": 0,
+      "underline": false,
+      "strike": false,
+      "markup": false,
+      "font": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false
+    },
+    {
+     "id": "pin",
+     "type": "pin",
+     "x": 20,
+     "y": 56,
+     "w": 200,
+     "h": 236,
+     "props": {
+      "digits": 4,
+      "code": "2580",
+      "text_color": "",
+      "c_back": "",
+      "c_surface": "",
+      "c_primary": "",
+      "c_muted": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "actions": [
+      {
+       "when": "pin_right",
+       "do": "screen",
+       "to": "panel",
+       "anim": "move_up",
+       "ms": 250
+      },
+      {
+       "when": "pin_wrong",
+       "do": "text",
+       "to": "ask",
+       "value": "Wrong, try again"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "panel",
+   "name": "Panel",
+   "widgets": [
+    {
+     "id": "tabs",
+     "type": "tabview",
+     "x": 0,
+     "y": 0,
+     "w": 240,
+     "h": 320,
+     "props": {
+      "tabs": "Live\nLog\nName",
+      "selected": 0,
+      "text_color": "",
+      "c_primary": "",
+      "c_on": "",
+      "c_surface2": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false
+    },
+    {
+     "id": "chart_card",
+     "type": "card",
+     "x": 8,
+     "y": 46,
+     "w": 224,
+     "h": 122,
+     "props": {
+      "title": "",
+      "text_color": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "parent": "tabs"
+    },
+    {
+     "id": "now",
+     "type": "label",
+     "x": 16,
+     "y": 54,
+     "w": 200,
+     "h": 24,
+     "props": {
+      "text": "Heat {temp} °C, load {load} %",
+      "align": "left",
+      "size": "normal",
+      "text_color": "",
+      "mode": "wrap",
+      "letter": 0,
+      "line": 0,
+      "underline": false,
+      "strike": false,
+      "markup": false,
+      "font": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "parent": "chart_card"
+    },
+    {
+     "id": "curve",
+     "type": "chart",
+     "x": 16,
+     "y": 80,
+     "w": 208,
+     "h": 82,
+     "props": {
+      "kind": "line",
+      "points": 24,
+      "series": 2,
+      "min": 0,
+      "max": 120,
+      "data": "",
+      "sample": false,
+      "c_primary": "",
+      "c_border": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "parent": "chart_card"
+    },
+    {
+     "id": "keys",
+     "type": "container",
+     "x": 8,
+     "y": 176,
+     "w": 224,
+     "h": 44,
+     "props": {
+      "layout": "row",
+      "scroll": false,
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "parent": "tabs",
+     "space": {
+      "gap": 8
+     }
+    },
+    {
+     "id": "hotter",
+     "type": "button",
+     "x": 0,
+     "y": 0,
+     "w": 108,
+     "h": 42,
+     "props": {
+      "text": "Hotter",
+      "kind": "filled",
+      "text_color": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "parent": "keys",
+     "actions": [
+      {
+       "when": "click",
+       "do": "addvar",
+       "to": "temp",
+       "value": 15
+      }
+     ]
+    },
+    {
+     "id": "colder",
+     "type": "button",
+     "x": 0,
+     "y": 0,
+     "w": 108,
+     "h": 42,
+     "props": {
+      "text": "Colder",
+      "kind": "outline",
+      "text_color": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "parent": "keys",
+     "actions": [
+      {
+       "when": "click",
+       "do": "addvar",
+       "to": "temp",
+       "value": -15
+      }
+     ]
+    },
+    {
+     "id": "alarms",
+     "type": "alarms",
+     "x": 8,
+     "y": 228,
+     "w": 224,
+     "h": 84,
+     "props": {
+      "items": "",
+      "text_color": "",
+      "c_back": "",
+      "c_primary": "",
+      "c_warning": "",
+      "c_danger": "",
+      "c_border": "",
+      "c_muted": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "parent": "tabs"
+    },
+    {
+     "id": "log",
+     "type": "log",
+     "x": 8,
+     "y": 46,
+     "w": 224,
+     "h": 200,
+     "props": {
+      "text": "dim|started",
+      "lines": 60,
+      "cols": 60,
+      "text_color": "",
+      "c_back": "",
+      "c_muted": "",
+      "c_success": "",
+      "c_warning": "",
+      "c_danger": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "parent": "tabs",
+     "page": 1
+    },
+    {
+     "id": "more",
+     "type": "accordion",
+     "x": 8,
+     "y": 252,
+     "w": 224,
+     "h": 62,
+     "props": {
+      "title": "More",
+      "open": false,
+      "text_color": "",
+      "c_back": "",
+      "c_border": "",
+      "c_muted": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "parent": "tabs",
+     "page": 1
+    },
+    {
+     "id": "empty",
+     "type": "button",
+     "x": 16,
+     "y": 284,
+     "w": 90,
+     "h": 26,
+     "props": {
+      "text": "Empty",
+      "kind": "filled",
+      "text_color": "",
+      "c_back": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "parent": "more",
+     "actions": [
+      {
+       "when": "click",
+       "do": "clear",
+       "to": "log"
+      }
+     ]
+    },
+    {
+     "id": "name",
+     "type": "textarea",
+     "x": 8,
+     "y": 46,
+     "w": 224,
+     "h": 36,
+     "props": {
+      "placeholder": "Name",
+      "text": "",
+      "one_line": true,
+      "password": false,
+      "max_len": 64,
+      "text_color": "",
+      "c_back": "",
+      "c_muted": "",
+      "c_primary": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "parent": "tabs",
+     "page": 2
+    },
+    {
+     "id": "town",
+     "type": "textarea",
+     "x": 8,
+     "y": 88,
+     "w": 224,
+     "h": 36,
+     "props": {
+      "placeholder": "Place",
+      "text": "",
+      "one_line": true,
+      "password": false,
+      "max_len": 64,
+      "text_color": "",
+      "c_back": "",
+      "c_muted": "",
+      "c_primary": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "parent": "tabs",
+     "page": 2
+    },
+    {
+     "id": "keyboard",
+     "type": "keyboard",
+     "x": 0,
+     "y": 170,
+     "w": 240,
+     "h": 150,
+     "props": {
+      "mode": "abc",
+      "target": "*",
+      "text_color": "",
+      "c_back": "",
+      "c_surface2": "",
+      "c_surface": "",
+      "c_primary": "",
+      "c_muted": "",
+      "c_edge": ""
+     },
+     "hidden": false,
+     "disabled": false,
+     "parent": "tabs",
+     "page": 2
+    }
+   ],
+   "actions": [
+    {
+     "when": "every",
+     "after": 500,
+     "do": "push",
+     "to": "curve",
+     "from": [
+      "temp",
+      "load"
+     ]
+    },
+    {
+     "when": "every",
+     "after": 2000,
+     "do": "addvar",
+     "to": "load",
+     "value": 1
+    },
+    {
+     "when": "var",
+     "var": "temp",
+     "do": "log",
+     "to": "log",
+     "value": "heat {temp} C",
+     "level": "normal"
+    },
+    {
+     "when": "var",
+     "var": "temp",
+     "if": {
+      "op": ">",
+      "value": 80
+     },
+     "do": "alarm",
+     "to": "alarms",
+     "id": 1,
+     "level": "error",
+     "value": "Too hot"
+    },
+    {
+     "when": "var",
+     "var": "temp",
+     "if": {
+      "op": "<=",
+      "value": 80
+     },
+     "do": "alarm_gone",
+     "to": "alarms",
+     "id": 1
+    }
+   ]
+  }
+ ]
+}

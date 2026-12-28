@@ -16,6 +16,7 @@
  *     outline(shape, W, H, k) -> [[x, y], ...]     k = helpers below
  *   }
  */
+import { moveChanges } from './nest.js';
 
 export const SHAPE_DEFAULT = { type: 'rect' };
 
@@ -144,7 +145,7 @@ export function outsideWidgets(display, screen, types) {
 	const res = new Map();
 	const at = place(display, types);
 	for (const w of screen.widgets) {
-		if (w.hidden) continue;
+		if (w.hidden || w.parent) continue;        /* in a container: that one counts, it can scroll */
 		const c = at(w);
 		if (c !== 'in') res.set(w.id, c);
 	}
@@ -185,12 +186,14 @@ export function bringInside(display, screen, types) {
 	const { w: W, h: H } = display, out = outsideWidgets(display, screen, types), all = screen.widgets.filter((w) => !w.hidden), changes = [];
 	if (!out.size) return changes;
 	const X = Math.max(...all.map((w) => w.x + w.w)), Y = Math.max(...all.map((w) => w.y + w.h));
-	const scale = out.size > 1 && Math.max(X / W, Y / H) > 1.25, sx = scale ? Math.min(1, W / X) : 1, sy = scale ? Math.min(1, H / Y) : 1;
+	const scale = out.size > 1 && !all.some((w) => w.parent) && Math.max(X / W, Y / H) > 1.25, sx = scale ? Math.min(1, W / X) : 1, sy = scale ? Math.min(1, H / Y) : 1;
 	for (const w of all) {
 		if (!scale && !out.has(w.id)) continue;
 		const before = { x: w.x, y: w.y, w: w.w, h: w.h };
 		const after = fitInside(display, types, { x: Math.round(w.x * sx), y: Math.round(w.y * sy), w: Math.max(1, Math.round(w.w * sx)), h: Math.max(1, Math.round(w.h * sy)) });
-		if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ id: w.id, before, after });
+		if (JSON.stringify(before) === JSON.stringify(after)) continue;
+		changes.push({ id: w.id, before, after });
+		if (!scale) for (const c of moveChanges(screen, new Map([[w.id, [after.x - w.x, after.y - w.y]]]))) if (c.id !== w.id) changes.push(c);
 	}
 	return changes;
 }

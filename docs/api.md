@@ -72,7 +72,8 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `openScreen` | `screen` | Make a screen the current one (where new widgets go). |
 | `renameScreen` | `screen`, `name`?, `id`? | Change a screen's name (and optionally its C id). |
 | `deleteScreen` | `screen` | Delete a screen and its widgets (undo brings it back). The last screen can't be deleted. |
-| `addWidget` | `type`, `x`, `y`, `w`?, `h`?, `id`?, `screen`?, `props`?, `hidden`?, `disabled`? | Add a widget to a screen. Leave out w / h for the default size and id for an automatic one. props: the widget's settings (listWidgetTypes shows them); missing ones keep their defaults. |
+| `addWidget` | `type`, `x`, `y`, `parent`?, `page`?, `w`?, `h`?, `id`?, `screen`?, `props`?, `hidden`?, `disabled`? | Add a widget to a screen. Leave out w / h for the default size and id for an automatic one. props: the widget's settings (listWidgetTypes shows them); missing ones keep their defaults. |
+| `setParent` | `ids`, `parent`, `page`?, `x`?, `y`? | Widgets into a container (container, card, window, accordion, tabview, tileview, menu) or out of it (`parent: ""`). `page`: tab, tile or menu link. |
 | `setProps` | `id`, `props` | Change settings of a widget. Only the keys you give change. |
 | `move` | `id`, `x`, `y` | Move a widget to x, y (pixels, top left corner). |
 | `resize` | `id`, `w`, `h` | Change a widget's width and height (pixels). |
@@ -87,7 +88,7 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `setBoardFont` | `data`?, `name`?, `from`?, `path`?, `letters`?, `own`?, `remove`? | A .ttf that the board reads itself. |
 | `listDisplays`, `addDisplay`, `openDisplay`, `deleteDisplay` | `display`; `board` or `w`, `h` | Several displays on one board; the other commands work on the open one. |
 | `setLanguages` | `list`?, `texts`?, `show`? | Languages and translations; returns the texts that are missing. |
-| `setActions` | `id` or `screen`, `actions` | Events without code: a list of `{ when, do, to, value, anim, ms, after }`. The list replaces the old one. |
+| `setActions` | `id` or `screen`, `actions` | Events without code: a list of `{ when, do, to, value, anim, ms, after }`. Live data: `when` `every` (`after` = ms) and `var` (`var`, `if`), `do` `push` (`from` or `value`, `series`), `log`, `alarm` (`id`, `level`), `clear`, `tint`. The list replaces the old one. |
 | `playSteps` | `steps`, `screen`?, `picture`? | Runs the design: `{tap}`, `{double}`, `{hold, ms}`, `{swipe, on}`, `{drag}`, `{wait}`; returns the events, the screen at the end, the values and a PNG. |
 | `setState` | `id`, `hidden`?, `disabled`? | Start state of a widget: hidden and / or disabled. |
 | `renameWidget` | `id`, `newId` | Change a widget's id (its C name in the code: ui_<id>). |
@@ -99,7 +100,7 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `listExportTargets` | none | Code export targets (exporter plugins) and which toolkit edition each is for. |
 | `exportCode` | `target`?, `files`? | Generate code for the design. target: an export target id (listExportTargets), or "c" for ui_gen.c, ui_gen.h and ui_user.c only. Returns every file as text, the flash / RAM estimate and notes. Writes nothing to disk. |
 | `estimate` | none | Flash and RAM estimate of the design on its toolkit's reference chip (measured per widget with the real compiler). |
-| `renderPreview` | `screen`?, `scale`? | A PNG picture of a screen as zerolag-ui draws it (the same pixels as on the board). Use it to check your work. |
+| `renderPreview` | `screen`?, `scale`?, `pages`? or `show`? | A PNG picture of a screen as zerolag-ui draws it (the same pixels as on the board). Use it to check your work. |
 
 Widget settings (`props`) are checked against the widget's own settings from `listWidgetTypes`: numbers in their range, `true` / `false`, a colour in any HTML / CSS notation (kept as `#rrggbb`; for `text_color` and the part colours in `colours`, `c_primary`, `c_knob`..., an empty text means the theme's), one of the listed choices, and lists as text with one item per line (`"Low\nMid\nHigh"`).
 

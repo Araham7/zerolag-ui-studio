@@ -12,6 +12,8 @@ const B = (key, label, def) => ({ key, label, kind: 'bool', default: def });
 const S = (key, label, def, options) => ({ key, label, kind: 'select', default: def, options });
 const C = (key, label, def) => ({ key, label, kind: 'color', default: def });
 const I = (key, label, def) => ({ key, label, kind: 'icon', default: def });
+/* another widget on the screen (core/links.js) */
+const LINK = (label, from) => ({ key: 'target', label, kind: 'widget', from, default: '' });
 const F = () => ({ key: 'font', label: 'Own font', kind: 'font', default: '' });
 const SIZE = (def, more = []) => S('size', 'Font', def, ['small', 'normal', 'large', 'title', 'huge', ...more]);
 const RANGE = (v = 50, lo = 0, hi = 100) => [N('min', 'Min', lo), N('max', 'Max', hi), N('value', 'Value', v)];
@@ -21,7 +23,7 @@ const W = (type, name, group, c, w, h, props = [], extra = {}) => ({ type, name,
 
 const widgets = [
 	/* 1. Basic (19; zerolag-ui lists the two codes as their own group) */
-	W('container', 'Container', 'Basic', 'zl_ui_obj_create', 120, 80, [S('layout', 'Layout', 'none', ['none', 'row', 'column'])]),
+	W('container', 'Container', 'Basic', 'zl_ui_obj_create', 120, 80, [S('layout', 'Layout of what is in it', 'none', ['none', 'row', 'column']), B('scroll', 'Row, column: scrolls when it is full', false)]),
 	W('label', 'Label', 'Basic', 'zl_ui_label_create', 100, 24, [T('text', 'Text', 'Label'), S('align', 'Align', 'left', ['left', 'center', 'right']), S('size', 'Font', 'normal', ['small', 'normal', 'large', 'title', 'huge']), S('mode', 'Long text', 'wrap', ['wrap', 'clip', 'dots', 'scroll']), N('letter', 'Letter spacing (px)', 0, -10, 40), N('line', 'Line spacing (px)', 0, -20, 60), B('underline', 'Underline', false), B('strike', 'Line through', false), B('markup', 'Coloured pieces: [#ff8800]text[/]', false), F()]),
 	W('button', 'Button', 'Basic', 'zl_ui_button_create', 100, 40, [T('text', 'Text', 'Button'), S('kind', 'Kind', 'filled', ['filled', 'outline', 'text', 'danger', 'round'])]),
 	W('checkbox', 'Checkbox', 'Basic', 'zl_ui_checkbox_create', 120, 28, [T('text', 'Text', 'Wi-Fi'), B('checked', 'Checked', true)]),
@@ -32,7 +34,7 @@ const widgets = [
 	W('badge', 'Badge', 'Basic', 'zl_ui_badge_create', 24, 20, [N('value', 'Number', 3, 0, 999)]),
 	W('chip', 'Chip', 'Basic', 'zl_ui_chip_create', 72, 28, [T('text', 'Text', 'Tag'), B('closable', 'Close mark', true)]),
 	W('card', 'Card', 'Basic', 'zl_ui_card_create', 160, 100, [T('title', 'Title', 'Card')]),
-	W('image', 'Image', 'Basic', 'zl_ui_image_create', 64, 64, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }, N('angle', 'Turn (degrees)', 0, -360, 360), N('zoom', 'Zoom (%)', 100, 10, 1000), B('fit', 'As big as the widget', false), B('pinch', 'Two fingers zoom and turn it', false), T('file', 'File on the board (/sd/photo.jpg), empty = the picture above', '')]),
+	W('image', 'Image', 'Basic', 'zl_ui_image_create', 64, 64, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }, N('angle', 'Turn (degrees)', 0, -360, 360), N('zoom', 'Zoom (%)', 100, 10, 1000), B('fit', 'As big as the widget', false), B('pinch', 'Two fingers zoom and turn it', false), { key: 'tint', label: 'Colour over it', kind: 'color', default: '', optional: true, none: 'Its own' }, T('file', 'File on the board (/sd/photo.jpg; a .gif plays), empty = the picture above', '')]),
 	W('imgbutton', 'Picture button', 'Basic', 'zl_ui_imgbutton_create', 64, 64, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }, { key: 'pressed', label: 'While pressed', kind: 'image', default: '' }, { key: 'checked', label: 'While on (stays on)', kind: 'image', default: '' }]),
 	W('arctext', 'Text on a circle', 'Basic', 'zl_ui_arctext_create', 120, 120, [T('text', 'Text', 'ZEROLAG UI'), N('mid', 'Middle of the text (0 right, 90 below, 270 top)', 270, 0, 359), B('inward', 'For the bottom: letters stand upright there', false), SIZE('normal'), F()]),
 	W('icon', 'Icon', 'Basic', 'zl_ui_icon_create', 28, 28, [I('symbol', 'Icon', 'home')]),
@@ -59,7 +61,7 @@ const widgets = [
 
 	/* 3. Text input (3) */
 	W('textarea', 'Text area', 'Text input', 'zl_ui_textarea_create', 180, 40, [T('placeholder', 'Placeholder', 'Type here'), T('text', 'Text', ''), B('one_line', 'One line', true), B('password', 'Password', false), N('max_len', 'Max length', 64, 1, 4096)]),
-	W('keyboard', 'Keyboard', 'Text input', 'zl_ui_keyboard_create', 240, 120, [S('mode', 'Mode', 'abc', ['abc', 'ABC', 'symbols', 'number'])]),
+	W('keyboard', 'Keyboard', 'Text input', 'zl_ui_keyboard_create', 240, 120, [S('mode', 'Mode', 'abc', ['abc', 'ABC', 'symbols', 'number']), LINK('Types into', 'keyboard')]),
 	W('buttons', 'Button grid', 'Text input', 'zl_ui_buttons_create', 150, 110, [L('map', 'Buttons (empty line = new row)', '1\n2\n3\n\n4\n5\n6\n\n7\n8\n9')]),
 
 	/* 4. Lists and choices (5) */
@@ -82,8 +84,8 @@ const widgets = [
 	W('toast', 'Toast', 'Windows and popups', 'zl_ui_toast_show', 120, 32, [T('text', 'Text', 'Saved'), N('ms', 'Time (ms)', 2000, 100, 60000)]),
 
 	/* 7. Charts and data (6) */
-	W('chart', 'Chart', 'Charts and data', 'zl_ui_chart_create', 200, 110, [S('kind', 'Kind', 'line', ['line', 'curve', 'area', 'bar', 'stacked', 'scatter']), N('points', 'Points', 12, 2, 256), N('series', 'Series', 1, 1, 4), L('data', 'Values (one line for each series: 10, 25, 40; empty = sample)', '')]),
-	W('sparkline', 'Sparkline', 'Charts and data', 'zl_ui_sparkline_create', 100, 30, [N('points', 'Points', 16, 2, 256)]),
+	W('chart', 'Chart', 'Charts and data', 'zl_ui_chart_create', 200, 110, [S('kind', 'Kind', 'line', ['line', 'curve', 'area', 'bar', 'stacked', 'scatter']), N('points', 'Points', 12, 2, 256), N('series', 'Series', 1, 1, 4), N('min', 'Lowest value', 0, -32768, 32767), N('max', 'Highest value', 100, -32768, 32767), L('data', 'Values (one line for each series: 10, 25, 40)', ''), B('sample', 'Sample values when it has none', true)]),
+	W('sparkline', 'Sparkline', 'Charts and data', 'zl_ui_sparkline_create', 100, 30, [N('points', 'Points', 16, 2, 256), N('min', 'Lowest value', 30, -32768, 32767), N('max', 'Highest value', 90, -32768, 32767), B('sample', 'Sample values', true)]),
 	W('pie', 'Pie / donut', 'Charts and data', 'zl_ui_pie_create', 100, 100, [B('donut', 'Donut', true), L('values', 'Values', '40\n25\n20\n15')]),
 	W('heatmap', 'Heatmap', 'Charts and data', 'zl_ui_heatmap_create', 140, 90, [N('cols', 'Columns', 8, 1, 64), N('rows', 'Rows', 5, 1, 64)]),
 	W('table', 'Table', 'Charts and data', 'zl_ui_table_create', 200, 110, [N('rows', 'Rows', 4, 1, 64), N('cols', 'Columns', 3, 1, 16), L('header', 'Header', 'Name\nValue\nUnit'), L('cells', 'Rows below it (Pump|4.2|bar)', ''), L('merge', 'Cells in one (row, column, columns)', ''), L('cell_colors', 'Cell colours (row, column, #back, #text)', ''), L('widths', 'Column widths (2 = twice as wide)', ''), B('clickable', 'Cells can be tapped', false)]),
@@ -103,7 +105,7 @@ const widgets = [
 	/* 9. Readings and notices (4) */
 	W('marquee', 'Marquee', 'Readings and notices', 'zl_ui_marquee_create', 200, 26, [T('text', 'Text', 'Line 2 is running at 72 percent. Next service on Monday.'), SIZE('normal'), N('speed', 'Speed (px/s, -1 = theme)', -1, -1, 500), F()]),
 	W('bignum', 'Big number', 'Readings and notices', 'zl_ui_bignum_create', 140, 44, [N('value', 'Value', 23.5), T('unit', 'Unit', '°C'), SIZE('huge', ['64 px'])]),
-	W('scrollbar', 'Scroll bar', 'Readings and notices', 'zl_ui_scrollbar_create', 12, 120, [B('vertical', 'Vertical', true), N('total', 'Total', 100, 1), N('visible', 'Visible', 30, 1), N('value', 'Position', 20, 0)]),
+	W('scrollbar', 'Scroll bar', 'Readings and notices', 'zl_ui_scrollbar_create', 12, 120, [LINK('Follows', 'scrollbar'), B('vertical', 'Vertical', true), N('total', 'Total', 100, 1), N('visible', 'Visible', 30, 1), N('value', 'Position', 20, 0)]),
 	W('alert', 'Alert banner', 'Readings and notices', 'zl_ui_alert_create', 220, 44, [S('kind', 'Kind', 'warning', ['info', 'success', 'warning', 'error']), T('text', 'Text', 'Filter is 90% full.'), B('closable', 'Close button', true), B('blink', 'Blinks', false)]),
 
 	/* 10. App shell (5) */
@@ -114,12 +116,12 @@ const widgets = [
 	W('shade', 'Notification shade', 'App shell', 'zl_ui_shade_create', 240, 320, [B('open', 'Open at start', true), L('tiles', 'Tiles (name|on)', ':wifi: Wi-Fi|on\n:bluetooth: Bluetooth|off'), L('notes', 'Notes (title|text|time)', ':info: Update ready|Version 2.1 can be installed.|9:02\n:warning: Filter 90% full|Change it this week.|11:40')], { fullScreen: true }),
 
 	/* 11. Machine panels (7) */
-	W('pin', 'PIN entry', 'Machine panels', 'zl_ui_pin_create', 200, 220, [N('digits', 'Digits', 4, 1, 12)]),
+	W('pin', 'PIN entry', 'Machine panels', 'zl_ui_pin_create', 200, 220, [N('digits', 'Digits', 4, 1, 12), T('code', 'Right PIN (empty = your code checks it)', '')]),
 	W('swipe', 'Swipe to unlock', 'Machine panels', 'zl_ui_swipe_create', 220, 44, [T('text', 'Text', 'Swipe to unlock')]),
 	W('tank', 'Tank', 'Machine panels', 'zl_ui_tank_create', 100, 120, [...RANGE(640, 0, 1000), T('unit', 'Unit', 'L'), B('limits', 'Warning limits', true), N('low', 'Low limit', 100), N('high', 'High limit', 900)]),
 	W('alarms', 'Alarm list', 'Machine panels', 'zl_ui_alarms_create', 230, 90, [L('items', 'Alarms (info / warning / error|text|time)', 'warning|Tank 2 almost empty|10:42\nerror|Motor too hot|10:47')]),
 	W('log', 'Log view', 'Machine panels', 'zl_ui_log_create', 230, 90, [L('text', 'Lines (dim / ok / warn / error|text)', 'dim|10:41 can0 up, 500 kbit/s\nok|10:41 drive 1 ready\n10:42 speed 1450 rpm\nerror|10:47 motor 96 C, stop'), N('lines', 'Lines kept', 40, 1, 500), N('cols', 'Bytes per line', 60, 8, 200)]),
-	W('scope', 'Scope / strip chart', 'Machine panels', 'zl_ui_scope_create', 230, 120, [S('mode', 'Mode', 'sweep', ['sweep', 'roll']), N('points', 'Samples across', 100, 10, 1000), N('min', 'Min', 0), N('max', 'Max', 100), L('traces', 'Traces (up to 4)', 'Temp\nLoad'), T('note', 'Small text', '10 s/div')]),
+	W('scope', 'Scope / strip chart', 'Machine panels', 'zl_ui_scope_create', 230, 120, [S('mode', 'Mode', 'sweep', ['sweep', 'roll']), N('points', 'Samples across', 100, 10, 1000), N('min', 'Min', 0), N('max', 'Max', 100), L('traces', 'Traces (up to 4)', 'Temp\nLoad'), T('note', 'Small text', '10 s/div'), B('sample', 'Sample values', true)]),
 	W('drive', 'Motor drive (CiA 402)', 'Machine panels', 'zl_ui_drive_create', 230, 190, [T('name', 'Name', 'Conveyor'), N('min', 'Min', 0), N('max', 'Max', 3000), N('value', 'Target', 0), T('unit', 'Unit', 'rpm'), N('timeout', 'No data after (ms, 0 = never)', 1000, 0, 60000)]),
 ];
 

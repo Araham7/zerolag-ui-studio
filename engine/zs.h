@@ -8,6 +8,7 @@
  *                   own font for the whole app or ""                              (F = full edition)
  *                   L, width, height, ink #rrggbb, top ink #rrggbb or ""          (L = lite edition)
  *   each widget   : type, x, y, w, h, flags (1 hidden, 2 disabled, 4 can be tapped), key, value, key, value...
+ * A widget in a container: key "in" = "index of the container,page,dx,dy,flow"; the container has "holds" (full.c).
  * The scene is parsed in place (separators become 0), so strings stay valid
  * until the next scene. No malloc: everything lives in static memory. */
 #ifndef ZS_H

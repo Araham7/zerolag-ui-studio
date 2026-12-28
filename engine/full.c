@@ -155,6 +155,8 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		o = zl_ui_image_create(scr, &image_dsc);
 		}
 		if (IS("image")) {
+			uint32_t tint = zs_c(w, "tint", NO_COLOR);
+			if (tint != NO_COLOR) zl_ui_image_set_tint(o, tint ? tint : 0x010101);        /* 0 = no colour */
 			if (I("pinch", 0)) zl_ui_image_set_pinch(o, true);
 			if (I("angle", 0)) zl_ui_image_set_angle(o, I("angle", 0) * 10);
 			if (I("fit", 0) || I("zoom", 100) != 100) zl_ui_image_set_zoom(o, I("fit", 0) ? 0 : I("zoom", 100) * 256 / 100);
@@ -214,7 +216,7 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		for (int i = 0; zs_line(it, i, line, sizeof line) >= 0; i++) { icon = lead_icon(line, ic, &rest); zl_ui_list_add(o, icon, rest, NULL); }
 	} else if (IS("dropdown")) o = zl_ui_dropdown_create(scr, S("items", "A"), I("selected", 0));
 	else if (IS("roller")) o = zl_ui_roller_create(scr, S("items", "A"), I("selected", 0), I("rows", 3));
-	else if (IS("accordion")) o = zl_ui_accordion_create(scr, S("title", "Details"), I("open", 1));
+	else if (IS("accordion")) o = zl_ui_accordion_create(scr, S("title", "Details"), I("open", 1) || I("edit", -1) >= 0);
 	else if (IS("tooltip")) o = zl_ui_tooltip_create(NULL, S("text", "Help"));
 	/* 5. Pages and navigation */
 	else if (IS("tabview")) {
@@ -233,7 +235,12 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		o = zl_ui_menu_create(scr, S("title", "Menu"));
 		zl_ui_obj *root = zl_ui_menu_root(o);
 		const char *it = S("items", "");
-		for (int i = 0; root && zs_line(it, i, line, sizeof line) >= 0; i++) { icon = lead_icon(line, ic, &rest); zl_ui_menu_link(root, icon, rest, NULL); }
+		for (int i = 0; root && zs_line(it, i, line, sizeof line) >= 0; i++) {
+			icon = lead_icon(line, ic, &rest);
+			bool has = false;                                   /* widgets behind this link: a page for them */
+			for (const char *h = S("holds", ""); *h; ) { if (num(&h) == i) has = true; num(&h); }
+			zl_ui_menu_link(root, icon, rest, has ? zl_ui_menu_page(o, rest) : NULL);
+		}
 	}
 	/* 6. Windows and popups: on the board they open over the screen; in Studio
 	 * they are drawn in their box, so you can place and size them. */
@@ -256,6 +263,7 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		int pts = I("points", 12), ns = I("series", 1);
 		o = zl_ui_chart_create(scr, (uint8_t)pick(S("kind", "line"), K, 6, 0), pts);
 		const char *data = S("data", "");
+		if (I("min", 0) || I("max", 100) != 100) zl_ui_chart_range(o, (int16_t)I("min", 0), (int16_t)I("max", 100));
 		const zl_color col[4] = { ZL_UI_COLOR_PRIMARY, th->success, th->warning, th->danger };
 		for (int s = 0; s < ns && s < 4; s++) {
 			int id = zl_ui_chart_series(o, col[s]);
@@ -270,13 +278,13 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 				}
 				continue;
 			}
-			for (int i = 0; i < pts; i++) zl_ui_chart_set(o, id, i, (int16_t)(wave[(i + s * 5) % 16] - s * 12));
+			if (I("sample", 1)) for (int i = 0; i < pts; i++) zl_ui_chart_set(o, id, i, (int16_t)(wave[(i + s * 5) % 16] - s * 12));
 		}
 	} else if (IS("sparkline")) {
 		int pts = I("points", 16);
 		o = zl_ui_sparkline_create(scr, pts);
-		zl_ui_chart_range(o, 30, 90);
-		for (int i = 0; i < pts; i++) zl_ui_chart_set(o, 0, i, wave[i % 16]);
+		zl_ui_chart_range(o, (int16_t)I("min", 30), (int16_t)I("max", 90));
+		if (I("sample", 1)) for (int i = 0; i < pts; i++) zl_ui_chart_set(o, 0, i, wave[i % 16]);
 	} else if (IS("pie")) {
 		o = zl_ui_pie_create(scr, I("donut", 1));
 		const zl_color col[8] = { th->primary, th->success, th->warning, th->danger, th->muted, 0x7c3aed, 0x0ea5e9, 0xf472b6 };
@@ -382,7 +390,7 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		if (I("open", 1)) zl_ui_shade_open(o, true);
 	}
 	/* 11. Machine panels */
-	else if (IS("pin")) o = zl_ui_pin_create(scr, I("digits", 4));
+	else if (IS("pin")) o = zl_ui_pin_create(scr, *S("code", "") ? (int)strlen(S("code", "")) : I("digits", 4));
 	else if (IS("swipe")) o = zl_ui_swipe_create(scr, S("text", ""));
 	else if (IS("tank")) {
 		o = zl_ui_tank_create(scr, I("min", 0), I("max", 1000), I("value", 640), S("unit", ""));
@@ -414,7 +422,7 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		const char *it = S("traces", "");
 		for (int i = 0; i < 4 && zs_line(it, i, line, sizeof line) >= 0; i++) if (*line) { zl_ui_scope_add_trace(o, line); nt++; }
 		if (*S("note", "")) zl_ui_scope_note(o, S("note", ""));
-		for (int i = 0; i < pts; i++) {
+		for (int i = 0; i < pts && I("sample", 1); i++) {
 			int16_t v[4];
 			for (int t = 0; t < 4; t++) v[t] = (int16_t)(lo + (hi - lo) * (wave[(i / 3 + t * 5) % 16] - t * 8) / 100);
 			if (nt) zl_ui_scope_add(o, v);
@@ -524,54 +532,158 @@ static void looks(zl_ui_obj *o, const char *p)
 	}
 }
 
-void zs_full_widgets(const zs_scene *s, zl_ui_obj *scr)
+/* ---- widgets inside widgets (editor/js/core/nest.js). A container has
+ *   holds = "page,scrolls,page,scrolls..."   its pages that have widgets
+ *   edit  = the page the editor shows
+ * a widget in it: in = "container,page,dx,dy,flow"; dx, dy: from the container's corner.
+ * The exported code has the same helpers: ui_page, ui_in_x, ui_in_y (gen/emit-full.js). */
+static int pad_v(const zl_ui_obj *o) { return o->st.pad_v == 255 ? o->st.pad : o->st.pad_v; }
+static int head_h(zl_ui_obj *o) { const zl_ui_obj *h = zl_ui_child(o, 0); return !h ? 0 : h->h > 0 ? h->h : h->st.font->line_h + 2 * pad_v(h); }
+static bool with_head(const char *t) { return one_of(t, " tabview window menu accordion "); }
+static zl_ui_obj *page_of(int i, int page)
 {
-	n_made = 0; shown = s;
-	zl_ui_set_pad(scr, 0, 0);
-	zl_ui_set_flag(scr, ZL_UI_SCROLLABLE, false);
-	for (int i = 0; i < s->n; i++) {
-		const zs_widget *w = &s->wd[i];
-		zl_ui_obj *o = make(w, scr);
-		made[n_made++] = o;
-		if (!o) continue;
-		uint32_t tc = zs_c(w, "text_color", NO_COLOR);       /* own colours; empty = the theme's */
-		if (tc != NO_COLOR) { if (!strcmp(w->type, "segment_display")) zl_ui_set_accent(o, tc); else zl_ui_set_color(o, ZL_UI_C_TEXT, tc); }
-		static const struct { const char *key; uint8_t part; } PARTS[] = {
-			{ "c_back", ZL_UI_C_BACK }, { "c_edge", ZL_UI_C_EDGE }, { "c_primary", ZL_UI_C_PRIMARY }, { "c_on", ZL_UI_C_ON_PRIMARY },
-			{ "c_track", ZL_UI_C_TRACK }, { "c_knob", ZL_UI_C_KNOB }, { "c_surface", ZL_UI_C_SURFACE }, { "c_surface2", ZL_UI_C_SURFACE2 },
-			{ "c_border", ZL_UI_C_BORDER }, { "c_muted", ZL_UI_C_MUTED }, { "c_success", ZL_UI_C_SUCCESS }, { "c_warning", ZL_UI_C_WARNING },
-			{ "c_danger", ZL_UI_C_DANGER } };
-		for (unsigned k = 0; k < sizeof PARTS / sizeof *PARTS; k++) {
-			uint32_t c = zs_c(w, PARTS[k].key, NO_COLOR);
-			if (c != NO_COLOR) zl_ui_set_color(o, PARTS[k].part, c);
-		}
-		if (*zs_s(w, "look", "")) looks(o, zs_s(w, "look", ""));
-		/* spacing (core/space.js): pad, pad_v, gap, left, top, right, bottom, min_w, min_h, max_w, max_h; the margins are inside the design's x, y, w, h */
-		int sp[11], ns = 0;
-		for (const char *p = zs_s(w, "space", ""); *p && ns < 11; ns++) if (*p == ',') { sp[ns] = -1; p++; } else sp[ns] = num(&p);
-		for (; ns < 11; ns++) sp[ns] = -1;
-#define SP(k) (sp[k] < 0 ? 0 : sp[k])
-		uint8_t pv = o->st.pad_v == 255 ? o->st.pad : o->st.pad_v;       /* pad is left and right only: top and bottom stay */
-		if (sp[0] >= 0 || sp[2] >= 0) zl_ui_set_pad(o, sp[0] >= 0 ? (uint8_t)sp[0] : o->st.pad, sp[2] >= 0 ? (uint8_t)sp[2] : o->st.gap);
-		if (sp[1] >= 0) zl_ui_set_pad_v(o, (uint8_t)sp[1]); else if (sp[0] >= 0) zl_ui_set_pad_v(o, pv);
-		if (strcmp(w->type, "shade")) {          /* the shade always covers the whole screen */
-			zl_ui_set_pos(o, (zl_coord)w->x, (zl_coord)w->y);
-			zl_ui_set_size(o, (zl_coord)(w->w - SP(3) - SP(5)), (zl_coord)(w->h - SP(4) - SP(6)));
-			if (SP(3) || SP(4) || SP(5) || SP(6)) zl_ui_set_margin(o, SP(3), SP(4), SP(5), SP(6));
-			if (SP(7) || SP(8)) zl_ui_set_min_size(o, (zl_coord)SP(7), (zl_coord)SP(8));
-			if (SP(9) || SP(10)) zl_ui_set_max_size(o, (zl_coord)SP(9), (zl_coord)SP(10));
-		}
-		if (w->flags & 2) zl_ui_set_flag(o, ZL_UI_DISABLED, true);
-		if (w->flags & 1) zl_ui_set_hidden(o, true);
+	zl_ui_obj *o = made[i];
+	const zs_widget *w = &shown->wd[i];
+	const char *type = w->type;
+	if (!o) return NULL;
+	if (IS("tabview")) return zl_ui_child(zl_ui_child(o, 1), page);
+	if (IS("tileview")) return zl_ui_child(o, page);
+	if (IS("menu")) {
+		int k = 1;
+		for (const char *h = S("holds", ""); *h; k++) { if (num(&h) == page) return zl_ui_child(zl_ui_child(o, 1), k); num(&h); }
+		return NULL;
+	}
+	return IS("window") ? zl_ui_window_content(o) : IS("accordion") ? zl_ui_accordion_content(o) : o;
+}
+static void page_ready(zl_ui_obj *p, bool keep, bool scroll)
+{
+	if (!p) return;
+	zl_ui_set_layout(p, ZL_UI_LAYOUT_NONE, ZL_UI_PLACE_START, ZL_UI_PLACE_START, false);
+	if (!keep) zl_ui_set_pad(p, 0, 0);
+	zl_ui_set_flag(p, ZL_UI_SCROLLABLE, scroll);
+}
+static void holder(int i, int sw, int sh)              /* sw, sh: its size without the margins */
+{
+	const zs_widget *w = &shown->wd[i];
+	const char *type = w->type, *h = S("holds", "");
+	zl_ui_obj *o = made[i];
+	int edit = I("edit", -1);
+	if (!*h && edit < 0) return;
+	bool flow = IS("container") && strcmp(S("layout", "none"), "none");
+	while (*h) {
+		int page = num(&h);
+		bool scroll = num(&h);
+		if (flow) zl_ui_set_flag(o, ZL_UI_SCROLLABLE, scroll);
+		else page_ready(page_of(i, page), IS("container") || IS("card"), scroll);
+	}
+	if (IS("accordion")) {                                  /* closed: only its title is there */
+		zl_ui_accordion_content(o)->h = (zl_coord)(sh - head_h(o) - 2 * pad_v(o));
+		o->h = ZL_UI_CONTENT;
+	}
+	if (IS("tabview")) {
+		int sel = edit >= 0 ? edit : I("selected", 0);
+		if (edit >= 0) zl_ui_set_selected(o, sel, false);
+		zl_ui_child(o, 1)->scroll_x = (zl_coord)(sel * (sw - 2 * o->st.pad));
+	}
+	if (IS("tileview") && edit > 0) o->scroll_x = (zl_coord)(edit * (sw - 2 * o->st.pad));
+	if (IS("menu") && edit >= 0) { zl_ui_obj *row = zl_ui_child(zl_ui_menu_root(o), edit); if (row && page_of(i, edit)) zl_ui_send(row, ZL_UI_EV_CLICKED, 0); }
+}
+
+/* a keyboard types into a text area, a scroll bar follows a list: when all of them are there */
+zl_ui_obj *zs_full_scrolls(int i)
+{
+	const char *t = shown->wd[i].type;
+	return !made[i] ? NULL : !strcmp(t, "window") ? zl_ui_window_content(made[i]) : !strcmp(t, "menu") ? zl_ui_child(made[i], 1) : made[i];
+}
+static void links(void)
+{
+	for (int i = 0; i < shown->n; i++) {
+		const zs_widget *w = &shown->wd[i];
+		const char *type = w->type;
+		int to = I("to", -1);
+		if (!made[i] || to < 0 || to >= shown->n || !made[to]) continue;
+		if (IS("keyboard")) zl_ui_keyboard_set_target(made[i], made[to]);
+		if (IS("scrollbar")) zl_ui_scrollbar_attach(made[i], zs_full_scrolls(to));
 	}
 }
 
+static int order[ZS_MAX_WIDGETS], n_order;
+static bool done[ZS_MAX_WIDGETS];
+static void build(int i, zl_ui_obj *scr);
+
+void zs_full_widgets(const zs_scene *s, zl_ui_obj *scr)
+{
+	n_made = s->n; n_order = 0; shown = s;
+	memset(made, 0, sizeof made); memset(done, 0, sizeof done);
+	zl_ui_set_pad(scr, 0, 0);
+	zl_ui_set_flag(scr, ZL_UI_SCROLLABLE, false);
+	for (int i = 0; i < s->n; i++) build(i, scr);
+	links();
+}
+
+static void build(int i, zl_ui_obj *scr)                /* a container before what is in it */
+{
+	if (done[i]) return;
+	done[i] = true;
+	const zs_widget *w = &shown->wd[i];
+	int px = w->x, py = w->y;
+	const char *in = zs_s(w, "in", "");
+	if (*in) {
+		int p = num(&in), page = num(&in), dx = num(&in), dy = num(&in), flow = num(&in);
+		if (p >= 0 && p < shown->n) build(p, scr);
+		if (p >= 0 && p < shown->n && made[p]) {
+			zl_ui_obj *at = page_of(p, page);
+			if (at) {
+				scr = at;
+				px = flow ? 0 : dx - made[p]->st.pad;
+				py = flow ? 0 : dy - pad_v(made[p]) - (with_head(shown->wd[p].type) ? head_h(made[p]) : 0);
+			}
+		}
+	}
+	zl_ui_obj *o = make(w, scr);
+	made[i] = o;
+	order[n_order++] = i;
+	if (!o) return;
+	uint32_t tc = zs_c(w, "text_color", NO_COLOR);       /* own colours; empty = the theme's */
+	if (tc != NO_COLOR) { if (!strcmp(w->type, "segment_display")) zl_ui_set_accent(o, tc); else zl_ui_set_color(o, ZL_UI_C_TEXT, tc); }
+	static const struct { const char *key; uint8_t part; } PARTS[] = {
+		{ "c_back", ZL_UI_C_BACK }, { "c_edge", ZL_UI_C_EDGE }, { "c_primary", ZL_UI_C_PRIMARY }, { "c_on", ZL_UI_C_ON_PRIMARY },
+		{ "c_track", ZL_UI_C_TRACK }, { "c_knob", ZL_UI_C_KNOB }, { "c_surface", ZL_UI_C_SURFACE }, { "c_surface2", ZL_UI_C_SURFACE2 },
+		{ "c_border", ZL_UI_C_BORDER }, { "c_muted", ZL_UI_C_MUTED }, { "c_success", ZL_UI_C_SUCCESS }, { "c_warning", ZL_UI_C_WARNING },
+		{ "c_danger", ZL_UI_C_DANGER } };
+	for (unsigned k = 0; k < sizeof PARTS / sizeof *PARTS; k++) {
+		uint32_t c = zs_c(w, PARTS[k].key, NO_COLOR);
+		if (c != NO_COLOR) zl_ui_set_color(o, PARTS[k].part, c);
+	}
+	if (*zs_s(w, "look", "")) looks(o, zs_s(w, "look", ""));
+	/* spacing (core/space.js): pad, pad_v, gap, left, top, right, bottom, min_w, min_h, max_w, max_h; the margins are inside the design's x, y, w, h */
+	int sp[11], ns = 0;
+	for (const char *p = zs_s(w, "space", ""); *p && ns < 11; ns++) if (*p == ',') { sp[ns] = -1; p++; } else sp[ns] = num(&p);
+	for (; ns < 11; ns++) sp[ns] = -1;
+#define SP(k) (sp[k] < 0 ? 0 : sp[k])
+	uint8_t pv = o->st.pad_v == 255 ? o->st.pad : o->st.pad_v;       /* pad is left and right only: top and bottom stay */
+	if (sp[0] >= 0 || sp[2] >= 0) zl_ui_set_pad(o, sp[0] >= 0 ? (uint8_t)sp[0] : o->st.pad, sp[2] >= 0 ? (uint8_t)sp[2] : o->st.gap);
+	if (sp[1] >= 0) zl_ui_set_pad_v(o, (uint8_t)sp[1]); else if (sp[0] >= 0) zl_ui_set_pad_v(o, pv);
+	if (strcmp(w->type, "shade")) {          /* the shade always covers the whole screen */
+		zl_ui_set_pos(o, (zl_coord)px, (zl_coord)py);
+		zl_ui_set_size(o, (zl_coord)(w->w - SP(3) - SP(5)), (zl_coord)(w->h - SP(4) - SP(6)));
+		if (SP(3) || SP(4) || SP(5) || SP(6)) zl_ui_set_margin(o, SP(3), SP(4), SP(5), SP(6));
+		if (SP(7) || SP(8)) zl_ui_set_min_size(o, (zl_coord)SP(7), (zl_coord)SP(8));
+		if (SP(9) || SP(10)) zl_ui_set_max_size(o, (zl_coord)SP(9), (zl_coord)SP(10));
+	}
+	holder(i, w->w - SP(3) - SP(5), w->h - SP(4) - SP(6));
+	if (w->flags & 2) zl_ui_set_flag(o, ZL_UI_DISABLED, true);
+	if (w->flags & 1) zl_ui_set_hidden(o, true);
+}
+
+/* on the screen now: it and what it is in are shown, and the point is not in a part that is cut off */
+static bool seen(const zl_ui_obj *o, int x, int y)
+{
+	for (; o; o = o->parent) if ((o->flags & ZL_UI_HIDDEN) || x < o->a.x0 || x >= o->a.x1 || y < o->a.y0 || y >= o->a.y1) return false;
+	return true;
+}
 int zs_full_hit(int x, int y)
 {
-	for (int i = n_made - 1; i >= 0; i--) {
-		zl_ui_obj *o = made[i];
-		if (!o || (o->flags & ZL_UI_HIDDEN)) continue;
-		if (x >= o->a.x0 && x < o->a.x1 && y >= o->a.y0 && y < o->a.y1) return i;
-	}
+	for (int k = n_order - 1; k >= 0; k--) if (made[order[k]] && seen(made[order[k]], x, y)) return order[k];
 	return -1;
 }

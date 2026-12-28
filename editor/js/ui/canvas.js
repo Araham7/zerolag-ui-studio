@@ -7,7 +7,8 @@
  * points of a custom shape. */
 
 import { icon } from './icons.js';
-import { updateWidgets, updateDesign } from '../core/commands.js';
+import { updateWidgets, updateDesign, setWidgets } from '../core/commands.js';
+import { buildOrder, isSeen, parentOf, family, roots, containerAt, canBeInside, flows, headOf, pagesOf, childrenOf, moveChanges } from '../core/nest.js';
 import { gridBackground, snapTo } from '../core/grid.js';
 import { outlineOf, outsideWidgets, isRect, svgPath, toFraction, fromFraction } from '../core/shape.js';
 
@@ -144,12 +145,20 @@ export class CanvasView {
 		if (this.cv.width !== cw || this.cv.height !== ch) { this.cv.width = cw; this.cv.height = ch; }
 		this.ctx.setTransform(k, 0, 0, k, 0, 0);
 		if (this.app.play?.on) return this.app.play.draw();
-		this.app.renderer.draw(this.ctx, d, this.s);
+		this.drawScreen();
 		this.drawGrid();
 		this.drawMask();
 		this.drawSel();
 		this.updateBar();
 	}
+
+	drawScreen(still = false) {
+		const r = this.app.renderer;
+		r.pages = this.app.state.pages; r.still = still;
+		r.draw(this.ctx, this.d, this.s);
+		r.pages = null; r.still = false;
+	}
+	get metrics() { const d = this.d.display; return this.app.toolkit().metrics(d.w, d.h); }
 
 	/* The display shape on top of the preview (both renderers): the part
 	 * the panel does not show is dimmed, the edge is a dashed line, and
@@ -212,6 +221,10 @@ export class CanvasView {
 		const dragging = this.drag && (this.drag.mode === 'move' || this.drag.mode === 'resize');
 		const lastSel = this.s.widgets.filter((w) => sel.includes(w.id)).pop()?.id;
 		let html = '';
+		const box = (w, cls) => `<div class="${cls}" style="left:${w.x * z}px;top:${w.y * z}px;width:${w.w * z}px;height:${w.h * z}px"></div>`;
+		/* what it is in, and where it would go when you let go now */
+		const into = this.drag?.moved && this.drag.mode === 'move' ? this.drag.into : undefined, me = one && !this.shapeEdit && this.app.widget(sel[0]), home = me ? parentOf(this.s, me) : null;
+		if (into) { const p = this.app.widget(into.parent); if (p) html += box(p, 'nest drop'); } else if (home && into === undefined) html += box(home, 'nest');
 		for (const w of this.s.widgets) {
 			if (this.shapeEdit || !sel.includes(w.id)) continue;
 			const tagBelow = w.y * z < 22;
@@ -262,10 +275,13 @@ export class CanvasView {
 	}
 
 	hit(p) {
-		const list = this.s.widgets;
+		const list = buildOrder(this.s), pages = this.app.state.pages;
 		for (let i = list.length - 1; i >= 0; i--) {
 			const w = list[i];
-			if (w.hidden) continue;
+			if (!isSeen(this.s, w, pages)) continue;
+			let cut = false;                     /* a part that its container cuts off */
+			for (let q = parentOf(this.s, w); q && !cut; q = parentOf(this.s, q)) cut = p.x < q.x || p.x > q.x + q.w || p.y < q.y || p.y > q.y + q.h;
+			if (cut) continue;
 			const pad = Math.max(0, 6 / this.zoom - Math.min(w.w, w.h) / 2);
 			if (p.x >= w.x - pad && p.x <= w.x + w.w + pad && p.y >= w.y - pad && p.y <= w.y + w.h + pad) return w.id;
 		}
@@ -364,8 +380,8 @@ export class CanvasView {
 				app.select([id]);
 				sel = [id];
 			}
-			const orig = new Map(this.s.widgets.filter((w) => sel.includes(w.id)).map((w) => [w.id, { x: w.x, y: w.y, w: w.w, h: w.h }]));
-			this.drag = { mode: 'move', p0: p, lead: id, orig, moved: false };
+			const orig = new Map(family(this.s, sel).map((w) => [w.id, { x: w.x, y: w.y, w: w.w, h: w.h }]));
+			this.drag = { mode: 'move', p0: p, lead: id, orig, moved: false, before: JSON.parse(JSON.stringify(this.s.widgets)), roots: roots(this.s, sel), flow: this.s.widgets.some((w) => w.parent && sel.includes(w.id)), tab: this.tabAt(this.app.widget(id), p) };
 			e.preventDefault();
 			return;
 		}
@@ -413,7 +429,7 @@ export class CanvasView {
 		if (dr.mode === 'marquee') {
 			const x = Math.min(dr.p0.x, p.x), y = Math.min(dr.p0.y, p.y);
 			dr.box = { x, y, w: Math.abs(p.x - dr.p0.x), h: Math.abs(p.y - dr.p0.y) };
-			const hits = this.s.widgets.filter((w) => !w.hidden && w.x < x + dr.box.w && w.x + w.w > x && w.y < y + dr.box.h && w.y + w.h > y).map((w) => w.id);
+			const hits = this.s.widgets.filter((w) => isSeen(this.s, w, this.app.state.pages) && w.x < x + dr.box.w && w.x + w.w > x && w.y < y + dr.box.h && w.y + w.h > y).map((w) => w.id);
 			this.app.select([...new Set([...dr.base, ...hits])], true);
 			this.drawSel();
 			return;
@@ -428,7 +444,7 @@ export class CanvasView {
 			let mx = this.snap(lead.x + dx, e) - lead.x, my = this.snap(lead.y + dy, e) - lead.y;
 			/* keep the whole group on the screen */
 			let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-			for (const o of dr.orig.values()) { x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x + o.w); y1 = Math.max(y1, o.y + o.h); }
+			for (const [k, o] of dr.orig) if (dr.roots.includes(k)) { x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x + o.w); y1 = Math.max(y1, o.y + o.h); }
 			mx = Math.max(-x0, Math.min(W - x1, mx)); if (x1 - x0 > W) mx = -x0;
 			my = Math.max(-y0, Math.min(H - y1, my)); if (y1 - y0 > H) my = -y0;
 			for (const w of this.s.widgets) {
@@ -436,7 +452,8 @@ export class CanvasView {
 				if (o) { w.x = o.x + mx; w.y = o.y + my; }
 			}
 			const lw = this.app.widget(dr.lead);
-			this.tip(e, 'x ' + lw.x + '  y ' + lw.y);
+			dr.into = this.dropPlace(dr);
+			this.tip(e, 'x ' + lw.x + '  y ' + lw.y + (dr.into ? '  in ' + this.app.placeName(dr.into) : ''));
 		} else if (dr.mode === 'resize') {
 			const w = this.app.widget(dr.id), o = dr.o, min = this.app.toolkit().mono ? 1 : 4;
 			let x = o.x, y = o.y, r = o.x + o.w, b = o.y + o.h;
@@ -447,7 +464,7 @@ export class CanvasView {
 			Object.assign(w, { x, y, w: r - x, h: b - y });
 			this.tip(e, w.w + ' × ' + w.h);
 		}
-		this.app.renderer.draw(this.ctx, this.d, this.s);
+		this.drawScreen(dr.flow);
 		this.drawMask();
 		this.drawSel();
 		this.app.bus.emit('widget:live', dr.mode);
@@ -469,7 +486,12 @@ export class CanvasView {
 		}
 		if (dr.mode === 'pan') { if (!dr.moved) this.app.select([]); return; }
 		if (dr.mode === 'marquee') { this.drawSel(); this.app.select(this.app.state.sel); return; }
-		if (!dr.moved) return;
+		if (!dr.moved) {
+			/* a tap on a tab shows that tab */
+			if (dr.mode === 'move' && dr.tab >= 0 && !cancel) { this.app.state.pages[dr.lead] = dr.tab; this.render(); this.app.bus.emit('selection:changed', this.app.state.sel); }
+			return;
+		}
+		if (dr.mode === 'move' && !cancel && this.drop(dr)) return;
 
 		const sid = this.app.state.screen;
 		const changes = [];
@@ -499,6 +521,43 @@ export class CanvasView {
 		if (dr.mode === 'resize') Object.assign(this.app.widget(dr.id), dr.o);
 		this.drag = null;
 		this.render();
+	}
+
+	/* ------------------------------------------- into and out of containers */
+	/* number of the tab under p, or -1 */
+	tabAt(w, p) {
+		if (w?.type !== 'tabview' || p.y > w.y + headOf(w, this.metrics)) return -1;
+		const n = pagesOf(w).length; return Math.max(0, Math.min(n - 1, Math.floor((p.x - w.x) / w.w * n)));
+	}
+	/* the container that has the middle of what is dragged: { parent, page } or null */
+	dropPlace(dr) {
+		if (this.app.toolkit().mono) return null;
+		const w = this.app.widget(dr.lead), top = dr.roots.includes(dr.lead) ? w : this.app.widget(dr.roots[0]);
+		if (dr.roots.some((id) => !canBeInside(this.app.widget(id).type))) return null;
+		return containerAt(this.s, top.x + top.w / 2, top.y + top.h / 2, { pages: this.app.state.pages, metrics: this.metrics, not: new Set(dr.orig.keys()) });
+	}
+	/* true: it went into another container, out of one, or to another place in a row */
+	drop(dr) {
+		const s = this.s, to = dr.into || null, first = this.app.widget(dr.roots[0]), box = to && this.app.widget(to.parent);
+		const changed = dr.roots.some((id) => { const w = this.app.widget(id); return (w.parent || null) !== (to?.parent || null) || (to && (w.page || 0) !== to.page); });
+		if (!changed && !flows(box)) return false;
+		let list = JSON.parse(JSON.stringify(s.widgets));
+		const moved = dr.roots.map((id) => list.find((w) => w.id === id));
+		for (const w of moved) { delete w.page; delete w.parent; if (to) { w.parent = to.parent; if (to.page) w.page = to.page; } }
+		if (flows(box)) {
+			/* before the first one whose middle is behind it */
+			const k = box.props.layout === 'row' ? ['x', 'w'] : ['y', 'h'], mid = (w) => w[k[0]] + w[k[1]] / 2;
+			const next = childrenOf(s, box.id).find((w) => !dr.roots.includes(w.id) && mid(w) > mid(first));
+			list = list.filter((w) => !dr.roots.includes(w.id));
+			const at = next ? list.findIndex((w) => w.id === next.id) : list.length;
+			list.splice(at, 0, ...moved);
+		}
+		this.app.cmds.push(Object.assign(setWidgets(s.id, dr.before, list, to ? 'Move into ' + to.parent : 'Move out'), { select: this.app.state.sel, undoSelect: this.app.state.sel }));
+		s.widgets = list;
+		this.render();
+		this.app.bus.emit('selection:changed', this.app.state.sel);
+		if (changed) this.app.toast(to ? 'Now inside ' + this.app.placeName(to) : 'Now on the screen itself');
+		return true;
 	}
 
 	/* ------------------------------------------- custom display shape

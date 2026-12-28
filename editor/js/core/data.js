@@ -71,6 +71,7 @@ export function dataProps(d, w, def, props) {
 		if (q.key === tk) t = fillVars(d, t);
 		if (t !== p[q.key]) put(q.key, t);
 	}
+	if (w.type === 'pin' && p.code) put('code', String(p.code).replace(/\D/g, '').slice(0, 12));
 	const b = w.bind;
 	if (b?.value) { const v = findVar(d, b.value), k = valueKey(w.type); if (v && k) put(k, setKind(w.type) === 'checked' ? !!v.value : v.value); }
 	const c = (x) => { const v = x && findVar(d, x.var); return v ? holds(v.value, x.op, x.value) : null; };
@@ -87,7 +88,7 @@ export function designTexts(d, tk) {
 	for (const s of d.screens) for (const o of [s, ...s.widgets]) {
 		const def = o !== s && tk.widgets.find((x) => x.type === o.type);
 		for (const q of (def && def.props) || []) if ((q.kind === 'text' || q.kind === 'lines') && !['qrcode', 'barcode'].includes(o.type) && !['data', 'merge', 'cell_colors', 'widths', 'marks', 'map', 'file'].includes(q.key)) add(o.props[q.key] ?? q.default, o.id);
-		for (const a of o.actions || []) if (a.do === 'text') add(a.value, o.id);
+		for (const a of o.actions || []) if (['text', 'log', 'alarm'].includes(a.do)) add(a.value, o.id);
 	}
 	return [...out].map(([text, where]) => ({ text, where }));
 }

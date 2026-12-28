@@ -33,7 +33,9 @@ export function nameProblems(design) {
 	const all = design.screens.flatMap((s) => [s, ...s.widgets]), acts = all.flatMap((o) => o.actions || []), films = design.screens.flatMap((s) => (s.films || []).map((f) => f.id));
 	const more = new Set([...(films.length ? ['films_stop', 'move_x', 'move_y', 'move_opa', 'move_value', 'move_angle', 'move_zoom', ...films.flatMap((f) => ['film_' + f, 'steps_' + f])] : []),
 		...(all.some((w) => w.group) || acts.some((a) => a.do === 'keys') ? ['key', 'group_now', 'group_at', 'group_of', 'group_no', 'group_list'] : []), ...(design.monitor || acts.some((a) => a.do === 'monitor') ? ['monitor_on'] : []),
-		...(acts.some((a) => a.do === 'snapshot') ? ['take_picture', 'save_bmp'] : []), ...(acts.some((a) => a.do === 'copy' || a.do === 'cut') ? ['copy_text'] : []), ...(design.fonts?.ttf ? ['ttf', 'ttf_theme', 'ttf_data'] : [])]);
+		...(acts.some((a) => a.do === 'snapshot') ? ['take_picture', 'save_bmp'] : []), ...(acts.some((a) => a.do === 'copy' || a.do === 'cut') ? ['copy_text'] : []), ...(design.fonts?.ttf ? ['ttf', 'ttf_theme', 'ttf_data'] : []),
+		...(all.some((w) => w.parent) ? ['make_page', 'pad_height', 'head_height', 'inner_x', 'inner_y'] : []), ...(acts.some((a) => a.when === 'every') ? ['every_timer'] : []), ...(acts.some((a) => a.do === 'log' || a.do === 'alarm') ? ['fill_text'] : []),
+		...(all.some((w) => w.type === 'pin' && w.props?.code) ? ['pin_is_right'] : []), ...(all.some((w) => w.type === 'image' && w.props?.file) ? ['file_memory'] : []), ...acts.filter((a) => a.do === 'push').map((a) => 'scope_values_' + a.to)]);
 	for (const s of design.screens) for (const w of s.widgets) if (more.has(w.id)) err.push(`Widget id "${w.id}" gives the C name ui_${w.id}, which the generated code uses in this design. Rename it.`);
 	const ids = new Set(design.screens.flatMap((s) => s.widgets.map((w) => w.id)));
 	for (const v of design.variables || []) if (ids.has('var_' + v.id)) err.push(`Widget id "var_${v.id}" gives the same C name as the variable "${v.id}". Rename one.`);

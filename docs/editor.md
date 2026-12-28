@@ -174,7 +174,7 @@ Select several widgets: **Arrange in a grid** puts them into equal cells, row by
 
 ![Turned pictures, text on a circle, dashed lines, charts, table, calendar](screens/more-widgets.png)
 
-- **Image**: turn, zoom, or as big as the widget; two fingers can zoom and turn it in the app. **File on the board** reads a PNG, JPG, BMP or GIF from the SD card when the app runs; the picture you chose is shown in Studio, and when there is no such file. **Picture button**: other pictures while it is pressed or on.
+- **Image**: turn, zoom, or as big as the widget; two fingers can zoom and turn it in the app. **File on the board** reads a PNG, JPG, BMP or GIF from the SD card when the app runs, and plays an animated `.gif`; the picture you chose is shown in Studio, and when there is no such file. These pictures need heap: 4 bytes a pixel for a GIF, so a board with PSRAM for big ones (`UI_MALLOC`). An animated `.gif` from a file is shown in its own size: turn, zoom and colour are for the other pictures. **Picture button**: other pictures while it is pressed or on.
 - **Text on a circle**: at any place, also Hindi and other scripts.
 - **Line**: five shapes, and dashes.
 - **Chart**: line, curve, area, bars, stacked bars, dots; write your own values, one line for each series.
@@ -203,6 +203,54 @@ The exported code has the same events, so the app works before you write a line.
 More things an event can do: play an animation (also backwards) or stop it; select, copy, cut or paste the text of a text area; choose the group that a knob moves in; take a picture of the screen; show or hide the speed monitor.
 
 **Take a picture** writes a `.bmp` on the board's SD card (`/sdcard/shot{n}.bmp`, `{n}` counts 1, 2, 3...) and calls `ui_on_picture(px, w, h)` in your code. It needs 2 bytes of heap for each pixel, 150 KB for 240 x 320. In Play you get a PNG download.
+
+## Widgets inside widgets
+
+![A chart in a card, the card in a tab](screens/containers.png)
+
+Seven widgets hold other widgets: **container, card, window, accordion, tab view, tile view, menu**. They can be in each other: a button in a row, the row in a tab.
+
+| To do this | Do that |
+|---|---|
+| put a widget inside | drag it onto the container (its frame lights up), or choose the container and tap a widget in the list |
+| take it out | drag it out of the container |
+| choose the tab, tile or menu page | tap the tab in the editor, or **Show here** in Properties. Then drop the widget |
+| see where it is | **Container** in Properties (Inside, On page), and **Layers**, where it stands under its container |
+
+- Moving, copying or deleting a container does the same with everything in it.
+- X and Y are always places on the screen, also inside a container.
+- What is lower than the end of a page can be scrolled to on the board.
+- A **container** with the layout **row** or **column** gives its widgets their places; drag one to change the order. Padding and gap are in **Spacing**.
+- **Menu**: a link with widgets on its page opens that page, with a back arrow.
+- **Accordion**: closed it is only its title; the widgets under it on the screen do not move up, except in a column.
+- Message box, toast, tooltip and the notification shade are always over the whole screen, so they can not be inside.
+
+**Keyboard**, *Types into*: a text area, or *The text area you tap*, so one keyboard is enough for a whole form. **Scroll bar**, *Follows*: a list, menu, window, alarm list, roller, card or container.
+
+<img src="screens/containers-phone.png" alt="A keyboard in a tab, on a phone" height="480">
+
+## Live data without code
+
+![A chart, an alarm and a log that follow a variable](screens/live-play.png)
+
+Your code (or a button) changes a variable; the screen does the rest. Click beside all widgets, open **Events** of the screen:
+
+| When | What it is for |
+|---|---|
+| **Variable changes** | `temp` got a new value; *Only if* `> 80` makes it an alarm limit |
+| **Every few ms** | again and again while the screen is shown, for example each second |
+
+| Do | |
+|---|---|
+| **Add a value to a chart** | chart, sparkline or scope; a variable for each line, or a number |
+| **Write a line in a log** | `heat {temp} C`, in five kinds |
+| **Raise an alarm**, **An alarm is over**, **Alarms are seen** | each alarm has a number: the same one raises and ends it |
+| **Empty a chart or log** | |
+| **Colour a picture** | also as the setting *Colour over it*: 1-bit and alpha pictures get this colour, others are mixed half with it |
+
+**PIN entry**: write the right PIN in its settings; it then shakes on a wrong one, and the events *The PIN is right* and *The PIN is wrong* go on. Leave it empty when your code checks it (*Say: the PIN is right / wrong*). The PIN is readable in the program file, so it keeps children out, not a thief.
+
+A chart starts with sample values; switch **Sample values** off for one that starts empty. In your code you only write `zl_ui_var_set(&ui_var_temp, 87);`. Try it: `editor/?example=live-tabs` (PIN 2580).
 
 ## Spacing
 
@@ -285,6 +333,7 @@ For Urdu, Arabic, Hebrew and Persian the running app is **mirrored**: everything
 | `editor/examples/` | example designs, listed in `index.json`, opened with `?example=<id>` |
 | `tests/core.test.mjs` | tests for the model and undo / redo (`node tests/core.test.mjs`) |
 | `tests/wasm.test.mjs` | WebAssembly engine vs zerolag-ui's own simulator, pixel for pixel |
+| `tests/nest.test.mjs` | widgets inside widgets: every one is where the design says |
 | `tools/devices.html` | shows the editor at phone, tablet, laptop and PC size in one window |
 
 ## Add a grid style

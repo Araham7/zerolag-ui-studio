@@ -10,6 +10,7 @@
 
 import { themeOf } from '../core/theme.js';
 import { Pen, drawers, drawUnknown } from './draw.js';
+import { buildOrder, isSeen } from '../core/nest.js';
 
 const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
 
@@ -45,8 +46,8 @@ export class CanvasRenderer {
 		ctx.globalAlpha = 1;
 		ctx.fillStyle = t.c.bg;
 		ctx.fillRect(0, 0, W, H);
-		for (const w of screen.widgets) {
-			if (w.hidden) continue;
+		for (const w of buildOrder(screen)) {
+			if (!isSeen(screen, w, this.pages)) continue;
 			const def = this.widgetDef(design, w.type);
 			const props = {};
 			for (const p of def?.props || []) props[p.key] = p.default;

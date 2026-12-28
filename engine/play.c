@@ -16,11 +16,15 @@ static zs_scene sc[2];                                 /* the old screen still d
 static char text[2][ZS_SCENE_MAX + 1];
 static int cur;
 static bool rtl;
+static int16_t samples[ZS_MAX_WIDGETS][4];              /* the last values of a scope */
 void zs_play_mirror(int on) { rtl = on != 0; }
 
+static void put(int i, uint8_t what, int32_t v) { if (q_in - q_out < 64) q[q_in++ % 64] = (ev_t){ (int16_t)i, what, v }; }
 static void on(zl_ui_obj *o, zl_ui_event *e)
 {
 	uint8_t w = 0;
+	int i = (int)(intptr_t)o->user;
+	const zs_scene *s = &sc[cur];
 	switch (e->code) {
 	case ZL_UI_EV_CLICKED: w = 1; break;
 	case ZL_UI_EV_DOUBLE_CLICKED: w = 2; break;
@@ -29,9 +33,18 @@ static void on(zl_ui_obj *o, zl_ui_event *e)
 	case ZL_UI_EV_VALUE_CHANGED: w = 5; break;
 	case ZL_UI_EV_SWIPE: w = (uint8_t)(5 + e->param); break;
 	case ZL_UI_EV_READY: w = 10; break;
+	case ZL_UI_EV_FOCUSED:                                 /* a keyboard that types into the text area you tap */
+		if (i >= 0 && i < s->n && !strcmp(s->wd[i].type, "textarea"))
+			for (int k = 0; k < s->n; k++) if (zs_i(&s->wd[k], "any", 0) && zs_full_obj(k)) zl_ui_keyboard_set_target(zs_full_obj(k), o);
+		return;
 	default: return;
 	}
-	if (q_in - q_out < 64) q[q_in++ % 64] = (ev_t){ (int16_t)(intptr_t)o->user, w, zs_full_get((int)(intptr_t)o->user) };
+	put(i, w, zs_full_get(i));
+	if (w == 10 && i >= 0 && i < s->n && !strcmp(s->wd[i].type, "pin") && *zs_s(&s->wd[i], "code", "")) {   /* the right PIN is known */
+		bool ok = !strcmp(zl_ui_pin_get(o), zs_s(&s->wd[i], "code", ""));
+		put(i, ok ? 11 : 12, 0);
+		zl_ui_pin_result(o, ok);
+	}
 }
 
 static void hooks(const zs_scene *s, zl_ui_obj *scr)
@@ -63,6 +76,10 @@ void zs_film_step(int i, int what, int from, int to, int at, int ms, int ease)
 {
 	static const zl_ui_anim_cb CB[] = { f_x, f_y, f_opa, f_value, f_angle, f_zoom };
 	if (!n_films || n_steps >= FILM_STEPS || what < 0 || what > 5) return;
+	if (what < 2 && zs_full_obj(i)) {                          /* in a container: from its place there */
+		int d = what ? zs_full_obj(i)->y - sc[cur].wd[i].y : zs_full_obj(i)->x - sc[cur].wd[i].x;
+		from += d; to += d;
+	}
 	steps[n_steps++] = (zl_ui_step){ zs_full_obj(i), CB[what], from, to, at, ms, (uint8_t)ease };
 	films[n_films - 1].n++;
 }
@@ -133,6 +150,7 @@ int zs_play_first(const char *scene, int len)
 	if (r) return r;
 	zs_full_look(&sc[0]);
 	zl_ui_set_rtl(zl_ui_screen(), rtl);
+	memset(samples, 0, sizeof samples);
 	zs_full_widgets(&sc[0], zl_ui_screen());
 	hooks(&sc[0], zl_ui_screen());
 	return 0;
@@ -151,6 +169,7 @@ int zs_play_next(const char *scene, int len, int anim, uint32_t ms)
 	zl_ui_obj_clean(zl_ui_top_layer());
 	if (monitor) zl_ui_monitor(true);
 	zl_ui_set_rtl(s, rtl);
+	memset(samples, 0, sizeof samples);
 	zs_full_widgets(&sc[cur], s);
 	hooks(&sc[cur], s);
 	zl_ui_screen_load_anim(s, (uint8_t)anim, ms, true);
@@ -166,12 +185,35 @@ int zs_play_pop(int *what, int *value)
 }
 
 /* 0 show, 1 hide, 2 show or hide, 3 set the value, 4 add to it, 5 text (txt), 6 enable, 7 disable,
- * 8 select all of a text area, 9 copy, 10 cut (all when nothing is selected), 11 paste */
+ * 8 select all of a text area, 9 copy, 10 cut (all when nothing is selected), 11 paste,
+ * 12 a value into a chart (series << 16 | value), 13 the next value of a scope trace (trace << 16 | value),
+ * 14 a sample with these, 15 a line in a log (v: its kind), 16 raise an alarm (id << 2 | level), 17 it is gone,
+ * 18 seen (-1 all), 19 empty a chart, scope or log, 20 PIN right (1) or wrong (0), 21 empty the PIN,
+ * 22 the colour of a picture (-1 = its own) */
 int zs_play_do(int i, int op, int v, const char *txt)
 {
 	zl_ui_obj *o = zs_full_obj(i);
 	if (!o || i >= sc[cur].n) return -1;
 	const char *t = sc[cur].wd[i].type;
+	if (op >= 12 && op <= 22) {
+		const zs_widget *w = &sc[cur].wd[i];
+		bool chart = !strcmp(t, "chart") || !strcmp(t, "sparkline"), scope = !strcmp(t, "scope");
+		if (op == 12 && chart) zl_ui_chart_push(o, v >> 16 & 3, (int16_t)(v & 0xffff));
+		else if (op == 13 && scope) samples[i][v >> 16 & 3] = (int16_t)(v & 0xffff);
+		else if (op == 14 && scope) zl_ui_scope_add(o, samples[i]);
+		else if (op == 15 && !strcmp(t, "log")) zl_ui_log_add(o, (uint8_t)v, txt);
+		else if (op == 16 && !strcmp(t, "alarms")) zl_ui_alarms_raise(o, v >> 2, (uint8_t)(v & 3), txt, "");
+		else if (op == 17 && !strcmp(t, "alarms")) zl_ui_alarms_gone(o, v);
+		else if (op == 18 && !strcmp(t, "alarms")) zl_ui_alarms_ack(o, v);
+		else if (op == 19 && chart) { for (int k = 0; k < (*t == 'c' ? zs_i(w, "series", 1) : 1); k++) for (int n = 0; n < zs_i(w, "points", 12); n++) zl_ui_chart_set(o, k, n, (int16_t)zs_i(w, "min", 0)); }
+		else if (op == 19 && scope) zl_ui_scope_clear(o);
+		else if (op == 19 && !strcmp(t, "log")) zl_ui_log_clear(o);
+		else if (op == 20 && !strcmp(t, "pin")) zl_ui_pin_result(o, v != 0);
+		else if (op == 21 && !strcmp(t, "pin")) zl_ui_pin_clear(o);
+		else if (op == 22 && !strcmp(t, "image")) zl_ui_image_set_tint(o, v < 0 ? 0 : v ? (zl_color)v : 0x010101);
+		else return -2;
+		return 0;
+	}
 	if (op == 0) zl_ui_set_hidden(o, false);
 	else if (op == 1) zl_ui_set_hidden(o, true);
 	else if (op == 2) zl_ui_set_hidden(o, !(o->flags & ZL_UI_HIDDEN));

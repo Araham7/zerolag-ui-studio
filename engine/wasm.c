@@ -81,6 +81,12 @@ EXPORT int zs_render(int len)
 	return 0;
 }
 
+/* where the container has put widget i: k 0 left, 1 top, 2 right, 3 bottom, 4 is it there */
+EXPORT int zs_area(int i, int k)
+{
+	const zl_ui_obj *o = scene.edition == 'F' ? zs_full_obj(i) : NULL;
+	return !o ? 0 : k == 0 ? o->a.x0 : k == 1 ? o->a.y0 : k == 2 ? o->a.x1 : k == 3 ? o->a.y1 : 1;
+}
 EXPORT int zs_hit(int x, int y) { return scene.edition == 'F' ? zs_full_hit(x, y) : zs_lite_hit(x, y); }
 
 /* ---- the running app (play.c): start with the first screen, then tick with the time in ms */

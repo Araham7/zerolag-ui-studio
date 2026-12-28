@@ -24,6 +24,7 @@ const jobs = [
 	['stm32', 'motor', onBoard(ex['full-motor'], 'stm32f429-disco-240x320')], ['stm32', 'all', onBoard(ex['full-dark'], 'stm32f429-disco-240x320')],
 	['arduino', 'hindi', ex['full-hindi']], ['esp-idf', 'own', onBoard(ex['full-own'], 'esp32-ili9341-240x320')], ['stm32', 'languages', onBoard(ex['full-languages2'], 'stm32f429-disco-240x320')],
 	['linux-fb', 'motor', ex['full-motor']],
+	...['arduino', 'esp-idf', 'linux-fb'].map((t) => [t, 'live', ex['full-live-tabs']]), ['stm32', 'live', onBoard(ex['full-live-tabs'], 'stm32f429-disco-240x320')], ['esp-idf', 'nested', ex.nested],
 	...['plain-c', 'arduino', 'esp-idf', 'linux-fb'].map((t) => [t, 'two', ex['full-two-displays']]), ['stm32', 'two', onBoard(ex['full-two-displays'], 'stm32f429-disco-240x320')], ['linux-fb', 'xrgb', ex['full-xrgb']],
 ];
 const list = [];

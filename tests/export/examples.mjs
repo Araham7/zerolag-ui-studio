@@ -27,6 +27,7 @@ function pack(tk, W, H, pad, tag) {
 	return screens.map((widgets, i) => ({ id: `${tag}_${i}`, name: `${tag} ${i}`, widgets }));
 }
 
+import { nested } from './nested.mjs';
 import { readFileSync } from 'node:fs';
 import { imageWidgets, ownAssets, TEXTS } from './assets.mjs';
 import { packImage } from '../../editor/js/image/store.js';
@@ -73,6 +74,8 @@ export function examples(reg) {
 	out.push({ name: 'full-hex-watch', design: hex });
 	/* two displays: the loop checks display 1, events_displays.c both */
 	out.push({ name: 'full-two-displays', design: normalize(migrate(JSON.parse(readFileSync(new URL('../../editor/examples/two-displays.design.json', import.meta.url), 'utf8')))) });
+	/* containers, live data, PIN, keyboard; its clock is slow here, because the picture is compared with the still preview */
+	{ const d = normalize(migrate(JSON.parse(readFileSync(new URL('../../editor/examples/live-tabs.design.json', import.meta.url), 'utf8')))); for (const s of d.screens) for (const a of s.actions || []) if (a.when === 'every') a.after *= 1000; out.push({ name: 'full-live-tabs', design: d }); }
 	/* the design an AI made through the MCP server (tools/mcp/examples/ai-fan.mjs) */
 	out.push({ name: 'full-ai-fan', design: normalize(migrate(JSON.parse(readFileSync(new URL('../../editor/examples/ai-fan.design.json', import.meta.url), 'utf8')))) });
 	/* languages, icons in texts, own font for the app and own icons */
@@ -133,5 +136,6 @@ export function examples(reg) {
 	{ const d = base('zerolag-ui', 'custom', 480, 320, 'rgb565', 'ocean', pack(full, 480, 320, 6, 'lang'), 'All widgets in another language'); d.languages = { list: ['English', 'Hindi'], show: 1, texts: {} }; d.variables = [{ id: 'n', type: 'number', value: -235, dec: 1 }];
 		for (const { text } of designTexts(d, full)) d.languages.texts[text] = [null, text.split('\n').map((l) => l && l.split('|').map((x) => (/^(:|\d|on$|off$|info|warning|error|dim|ok|warn)/.test(x) ? x : 'क ' + x)).join('|')).join('\n')];
 		d.screens[0].widgets.find((w) => w.type === 'label').props.text = 'n = {n} {x}'; out.push({ name: 'language', design: d }); }
+	out.push({ name: 'nested', design: nested() });
 	return out;
 }

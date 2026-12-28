@@ -10,6 +10,8 @@ import { dataProps } from '../core/data.js';
 import { liveActions } from '../core/actions.js';
 import { visibleRows } from '../core/shape.js';
 import { resolveProp, fontPlan } from '../core/text.js';
+import { inside, usedPages, holds, buildOrder } from '../core/nest.js';
+import { linkIndex } from '../core/links.js';
 
 /* The same value text as the preview scene (scene.js val()). */
 export const valText = (v) => (v === true ? '1' : v === false ? '0' : typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v ?? '').replace(/[\x1c-\x1f]/g, ' '));
@@ -57,7 +59,8 @@ export function buildIR(design, reg) {
 		id: s.id,
 		name: s.name || s.id,
 		actions: tk.mono ? [] : liveActions(design, s, null),
-		widgets: s.widgets.map((w) => {
+		/* a container before what is in it, as the engine makes them */
+		widgets: (tk.mono ? s.widgets : buildOrder(s)).map((w) => {
 			const def = tk.widgets.find((d) => d.type === w.type);
 			const p = {};
 			for (const q of def?.props || []) p[q.key] = q.default;
@@ -65,6 +68,7 @@ export function buildIR(design, reg) {
 			const S = {}, base = tk.mono ? design : { ...design, languages: undefined }, D = tk.mono ? { props: p, hidden: w.hidden, disabled: w.disabled } : dataProps(base, w, def, p);
 			for (const [k, v] of Object.entries(D.props)) S[k] = valText(resolveProp(def?.props?.find((q) => q.key === k), v, design, tk.mono, D.props));
 			return {
+				inside: tk.mono ? null : inside(s, w), holds: tk.mono || !holds(w.type) ? [] : usedPages(s, w), link: tk.mono ? null : linkIndex(s, w), screen: s,
 				id: w.id, type: w.type, known: known.has(w.type), name: def?.name || w.type,
 				x: Math.round(w.x), y: Math.round(w.y), w: Math.round(w.w), h: Math.round(w.h),
 				hidden: !!D.hidden, disabled: !!D.disabled, p: S, raw: p, vars: design.variables, bind: tk.mono ? null : w.bind, look: tk.mono ? null : w.look, space: tk.mono ? null : w.space, group: tk.mono ? 0 : w.group || 0, actions: tk.mono ? [] : liveActions(design, s, w),

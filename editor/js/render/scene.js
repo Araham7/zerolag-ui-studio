@@ -8,13 +8,16 @@ import { resolveProp, fontPlan } from '../core/text.js';
 import { lookScene } from '../core/look.js';
 import { spaceScene } from '../core/space.js';
 import { THEME_COLOURS } from '../core/theme.js';
+import { inside, usedPages, holds, pagesOf } from '../core/nest.js';
+import { linkIndex } from '../core/links.js';
 
 const RS = '\x1e', FS = '\x1f';
 const clean = (v) => String(v).replace(/[\x1c-\x1f]/g, ' ');
 const val = (v) => (v === true ? '1' : v === false ? '0' : typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : clean(v ?? ''));
 
-/* tk: toolkit plugin, theme: theme object of that toolkit */
-export function buildScene(design, screen, tk, theme, allFonts = false) {
+/* tk: toolkit plugin, theme: theme object of that toolkit, pages: { id: page } that the
+ * editor shows of tab views, menus... instead of the first one */
+export function buildScene(design, screen, tk, theme, allFonts = false, pages = null) {
 	const { w: W, h: H, color } = design.display;
 	const head = tk.mono
 		? ['L', W, H, theme.ink || '#ffffff', theme.top || '']
@@ -36,6 +39,16 @@ export function buildScene(design, screen, tk, theme, allFonts = false) {
 		if (!tk.mono && w.look) f.push('look', lookScene(w.look, design));
 		if (!tk.mono && w.space) f.push('space', spaceScene(w.space));
 		if (!tk.mono && w.group) f.push('group', w.group);
+		if (!tk.mono) {
+			const q = inside(screen, w), to = linkIndex(screen, w);
+			if (q) f.push('in', [screen.widgets.indexOf(q.p), q.page, ...(q.flow ? [0, 0, 1] : [q.dx, q.dy, 0])].join());
+			if (holds(w.type)) {
+				const u = usedPages(screen, w), e = pages?.[w.id];
+				if (u.length) f.push('holds', u.map(([k, s]) => k + ',' + (s ? 1 : 0)).join());
+				if (e !== undefined && e < Math.max(1, pagesOf(w).length)) f.push('edit', e);
+			}
+			if (to) { f.push('to', to.i); if (to.any) f.push('any', 1); }
+		}
 		recs.push(f.join(FS));
 	}
 	return recs.join(RS);

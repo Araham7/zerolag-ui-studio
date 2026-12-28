@@ -18,6 +18,7 @@ import { createHeadless, loadRenderer } from '../editor/js/api/headless.js';
 import { generate } from '../editor/js/gen/generate.js';
 import { boxFont } from './export/box-font.mjs';
 import { examples } from './export/examples.mjs';
+import { nestedApp } from './export/nested.mjs';
 import { fontPlan } from '../editor/js/core/text.js';
 import { Player } from '../editor/js/render/player.js';
 import { visibleRows } from '../editor/js/core/shape.js';
@@ -225,6 +226,21 @@ for (const ex of examples(studio.reg)) {
 		assert.equal(n, 0, `display ${i + 1}: ${n} pixels differ from the preview`);
 	}
 	console.log('ok two displays in one program: each the same as its preview, touch on both, one shared variable, a language of its own');
+	/* widgets in tabs, links, live data, PIN: the same in Play, screen by screen */
+	{
+		const q = nestedApp(), f = generate(q, studio.reg).files; f['ui_user.c'] = readFileSync(join(root, 'tests/export/events_nest.c'), 'utf8');
+		r = buildExport('events-nest', f, 'full', false);
+		const l = execFileSync(join(r.d, 'harness_ev'), [join(r.d, 'end')]).toString().trim(); assert.equal(l, 'events ok', 'nested: ' + l);
+		const x = await render.fresh(0), p = new Player(x, q, studio.reg.toolkits.get('zerolag-ui')); let t = 0;
+		const tick = (ms) => { for (let i = 0; i < ms; i += 10) p.tick(t += 10); }, tap = (x, y) => { p.pointer(x, y, true); tick(60); p.pointer(x, y, false); tick(40); };
+		const same = (i) => { const A = p.pixels(), B = new Uint32Array(new Uint8Array(readFileSync(join(r.d, 'end.' + i))).buffer); let n = 0; for (let k = 0; k < B.length; k++) n += B[k] !== (A[4 * k] << 16 | A[4 * k + 1] << 8 | A[4 * k + 2]);
+			if (process.env.DBG && n) { writeFileSync('/tmp/a.raw', A); writeFileSync('/tmp/b.raw', new Uint8Array(B.buffer)); } assert.equal(n, 0, `nested, screen ${i}: play and board differ at ${n} pixels`); };
+		const v = (id) => p.design.variables.find((z) => z.id === id).value;
+		p.start(); p.tick(0); tick(500); tap(50, 68); assert.equal(v('temp'), 55); tap(50, 68); tick(1500); assert.ok(v('load') > 126); same(0);
+		tap(180, 298); tick(300); assert.equal(p.screen.id, 'lock'); tap(120, 65); tap(120, 65); tick(700); tap(47, 65); tap(120, 65); tick(700); same(1);
+		p.go('keys', 'none', 0); tick(300); tap(170, 22); tap(20, 180); tap(60, 22); tap(20, 180); tap(20, 180); tick(3000); same(2);
+		console.log('ok widgets in tabs, chart, log, alarm and scope from variables, PIN, one keyboard for two text areas, scroll bar: the same pixels in Play');
+	}
 	/* names the generated code needs itself are refused with a clear message */
 	full.screens[0].widgets[0].id = 'go';
 	assert.throws(() => generate(full, studio.reg), /Widget id "go" gives the C name ui_go/);

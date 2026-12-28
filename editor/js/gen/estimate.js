@@ -19,6 +19,7 @@ function extraPool(w) {
 	if (w.type === 'table') { const c = String(w.p.cells || '').split(/[|\n]/).filter(Boolean); n += c.reduce((a, x) => a + 24 + new TextEncoder().encode(x).length, 0); if (w.p.merge || w.p.cell_colors) n += 16 + 12 * w.p.rows * w.p.cols; if (w.p.widths) n += 40; }
 	if (w.type === 'calendar' && w.p.marks) n += 16 + 8 * (8 + String(w.p.marks).split('\n').length);
 	if (w.space) n += 80;
+	if (w.type === 'menu') n += 150 * (w.holds?.length || 0);
 	if (w.bind) n += 120 * Object.keys(w.bind).length;
 	if (varsIn({ variables: w.vars || [] }, w.raw?.[textKey(w.type)]).length) n += 160;
 	return n;
@@ -68,6 +69,8 @@ export function estimate(ir) {
 			if (p > most) { second = most; most = p; } else second = Math.max(second, p);
 		}
 		if (two) most += second;
+		/* alarms that events raise: one row each */
+		for (const id of new Set(acts.filter((a) => a.do === 'alarm').map((a) => a.to + a.id))) if (id) most += 220;
 		if (ir.design.monitor || acts.some((a) => a.do === 'monitor')) most += 400;
 		pool = Math.ceil(most * 1.25 / 1024) * 1024;   /* 25% room for text you set later */
 		pool = Math.max(pool, 8192);

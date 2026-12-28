@@ -290,6 +290,42 @@ await bad('loadDesign', { design: { format: 'x' } }, /not a zerolag-ui Studio de
 	await bad('loadDesign', { design: { ...all, displays: [{ ...all.displays[0], displays: [] }] } }, /only in the design itself/);
 }
 
+/* widgets inside widgets, links, live data */
+{
+	await T('newDesign', { name: 'Nest', board: 'esp32-ili9341-240x320' });
+	await T('addWidget', { type: 'tabview', x: 0, y: 0, w: 240, h: 160, id: 'tv', props: { tabs: 'Home\nStats' } });
+	const r = await T('addWidget', { type: 'button', x: 20, y: 60, id: 'b', parent: 'tv', page: 1 }); assert.deepEqual([r.parent, r.page, r.warning], ['tv', 1, undefined]);
+	assert.match((await T('addWidget', { type: 'led', x: 20, y: 5, id: 'l', parent: 'tv' })).warning, /not all inside "tv"/);
+	await bad('addWidget', { type: 'led', x: 0, y: 0, parent: 'b' }, /can not hold widgets/); await bad('addWidget', { type: 'led', x: 0, y: 0, parent: 'tv', page: 2 }, /page must be 0 to 1/); await bad('addWidget', { type: 'toast', x: 0, y: 0, parent: 'tv' }, /always over/);
+	await T('addWidget', { type: 'container', x: 10, y: 200, w: 200, h: 60, id: 'row', props: { layout: 'row' } });
+	const m = await T('setParent', { ids: ['l', 'b'], parent: 'row' }); assert.match(m.widgets[0].note, /is a row/); assert.equal((await T('listWidgets', {})).find((w) => w.id === 'b').parent, 'row');
+	await T('undo', {}); assert.equal((await T('listWidgets', {})).find((w) => w.id === 'b').page, 1);
+	await T('setParent', { ids: ['row'], parent: 'tv', page: 0, x: 10, y: 60 }); await bad('setParent', { ids: ['tv'], parent: 'row' }, /inside itself/); await bad('setParent', { ids: ['l'], parent: 'nope' }, /no widget "nope"/);
+	const mv = await T('move', { id: 'tv', x: 0, y: 10 }); assert.deepEqual(mv.alongWithIt, ['b', 'l', 'row']); assert.equal((await T('listWidgets', {})).find((w) => w.id === 'row').y, 70);
+	await T('renameWidget', { id: 'tv', newId: 'tabs' }); assert.equal((await T('listWidgets', {})).find((w) => w.id === 'b').parent, 'tabs');
+	const A = await T('renderPreview', {}), B = await T('renderPreview', { pages: { tabs: 1 } }), C = await T('renderPreview', { show: 'b' }); assert.notEqual(A.image, B.image); assert.equal(B.image, C.image);
+	await bad('renderPreview', { pages: { tabs: 7 } }, /pages 0 to 1/); await bad('renderPreview', { show: 'x' }, /No widget "x"/);
+	/* the row gives its widgets their place: a tap by id finds it, a widget on another tab is not there */
+	await T('setParent', { ids: ['l'], parent: 'row' }); await T('addWidget', { type: 'switch', x: 0, y: 0, id: 's', parent: 'row', props: { checked: false } });
+	assert.equal((await T('playSteps', { steps: [{ tap: 's' }], picture: false })).values.s, 1); await bad('playSteps', { steps: [{ tap: 'b' }] }, /another page of "tabs"/);
+	assert.equal((await T('playSteps', { steps: [{ tap: [180, 28] }, { wait: 500 }, { tap: 'b' }], picture: false })).values.tabs, 1);
+	assert.deepEqual((await T('deleteWidget', { ids: ['tabs'] })).deleted.sort(), ['b', 'l', 'row', 's', 'tabs']); await T('undo', {}); assert.equal((await T('listWidgets', {})).length, 5);
+	await T('addScreen', { id: 'live' });
+	await T('setVariables', { variables: [{ id: 'temp', value: 20 }, { id: 'who', value: 'Fan' }] });
+	for (const [type, id, y, props] of [['chart', 'ch', 0, { sample: false, series: 2 }], ['log', 'lg', 60, { text: '' }], ['alarms', 'al', 120, { items: '' }], ['pin', 'pn', 180, { code: '12' }], ['image', 'im', 250, { tint: 'tomato' }], ['textarea', 'ta', 270, {}]]) await T('addWidget', { type, id, x: 0, y, w: 120, h: 50, props });
+	assert.equal((await T('listWidgets', {})).find((w) => w.id === 'im').props.tint, '#ff6347');
+	await T('addWidget', { type: 'keyboard', x: 120, y: 200, w: 120, h: 100, id: 'kb', props: { target: 'ta' } }); await bad('setProps', { id: 'kb', props: { target: 'ch' } }, /keyboard works with textarea/); await bad('addWidget', { type: 'scrollbar', x: 0, y: 0, props: { target: 'ta' } }, /scrollbar works with list/);
+	await T('setActions', { screen: 'live', actions: [{ when: 'every', after: 100, do: 'addvar', to: 'temp', value: 10 }, { when: 'var', var: 'temp', do: 'push', to: 'ch', from: ['temp', null] }, { when: 'var', var: 'temp', do: 'log', to: 'lg', value: '{who} {temp}', level: 'ok' },
+		{ when: 'var', var: 'temp', if: { op: '>', value: 40 }, do: 'alarm', to: 'al', id: 3, level: 'error', value: 'Hot' }, { when: 'open', do: 'tint', to: 'im', value: 'rgb(0 255 0)' }, { when: 'open', do: 'alarm_ack', to: 'al' }, { when: 'open', do: 'clear', to: 'ch' }] });
+	await T('setActions', { id: 'pn', actions: [{ when: 'pin_right', do: 'setvar', to: 'who', value: 'In' }, { when: 'pin_wrong', do: 'pin_clear', to: 'pn' }] });
+	const p = await T('playSteps', { screen: 'live', steps: [{ wait: 400 }] }); assert.ok(p.variables.temp >= 60, 'every 100 ms'); const q = await T('playSteps', { screen: 'live', steps: [] }); assert.notEqual(p.image, q.image);
+	for (const [a, re] of [[{ when: 'every', after: 5, do: 'back' }, /20 to/], [{ when: 'var', var: 'x', do: 'back' }, /no variable "x"/], [{ when: 'var', var: 'temp', do: 'addvar', to: 'temp', value: 1 }, /itself/], [{ when: 'open', do: 'push', to: 'ch', from: ['who'] }, /not a number/], [{ when: 'open', do: 'push', to: 'ch', value: 1, series: 2 }, /series must be 0 to 1/],
+		[{ when: 'open', do: 'log', to: 'ch', value: 'x' }, /to must be a log/], [{ when: 'open', do: 'alarm', to: 'al', value: 'x' }, /id must be/], [{ when: 'open', do: 'alarm', to: 'al', value: 'x', id: 1, level: 'warn' }, /info, warning, error/]]) await bad('setActions', { screen: 'live', actions: [a] }, re);
+	await bad('setActions', { id: 'im', actions: [{ when: 'pin_right', do: 'back' }] }, /needs a PIN entry/);
+	const code = (await T('exportCode', { files: ['ui_gen.c'] })).files['ui_gen.c']; assert.match(code, /zl_ui_chart_push\(ui_ch, 0, \(int16_t\)\(ui_var_temp\.value\)\)/); assert.match(code, /zl_ui_keyboard_set_target\(ui_kb, ui_ta\)/); assert.match(code, /strcmp\(zl_ui_pin_get\(o\), "12"\)/);
+	const D = await T('getDesign', {}); await T('loadDesign', { design: JSON.parse(JSON.stringify(D)) }); D.screens[0].widgets.find((w) => w.id === 'tabs').parent = 'row'; await bad('loadDesign', { design: D }, /inside itself/);
+	console.log('ok widgets inside widgets, keyboard and scroll bar targets, live data, PIN');
+}
 for (const n of Object.keys(COMMANDS)) assert.ok(tried.has(n), 'no test for command ' + n);
 console.log(`ok Command API: all ${Object.keys(COMMANDS).length} commands, undo / redo, error messages`);
 

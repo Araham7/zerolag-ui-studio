@@ -70,6 +70,7 @@ All [Command API](api.md#commands) commands are tools, with the same names, desc
 | `convertColor` | one colour in every notation, with RGB565 for C code |
 | `bringInside` | after a change of board: brings widgets back onto the screen |
 | `setLook` | gradients, shadows, outlines, borders and corners of one widget, also for pressed, checked, focused and disabled |
+| `setParent` | widgets into tabs, windows, cards, menus and rows; `renderPreview` with `pages: { "tabs": 1 }` shows the second tab |
 | `arrangeGrid` | widgets into equal cells |
 | `setVariables`, `bindWidget` | one value for a slider, a gauge and a text; show or enable a widget by a value |
 | `setAnimations` | several widgets on one time line; `playSteps` shows the result |
@@ -78,7 +79,7 @@ All [Command API](api.md#commands) commands are tools, with the same names, desc
 | `setBoardFont` | a .ttf that the board reads itself |
 | `listDisplays`, `addDisplay`, `openDisplay`, `deleteDisplay` | two or three displays on one board |
 | `setLanguages` | **the AI translates the app**: it gets the missing texts and gives them in every language |
-| `setActions` | events without code: a tap goes to a screen, a swipe goes back, a switch hides a widget |
+| `setActions` | events without code: a tap goes to a screen, a swipe goes back, a switch hides a widget; a variable goes into a chart, a log line, an alarm above 80 |
 | `playSteps` | **the AI uses its own app**: taps, swipes and drags, and gets the events, the values and a picture back |
 | `renderPreview` | **a PNG of a screen, drawn by zerolag-ui itself**: the AI looks at its work and fixes overlaps (returned as an MCP image) |
 | `estimate`, `exportCode` | flash / RAM, and every file of an export as text |
@@ -132,6 +133,20 @@ convertColor {"colour":"#ff8800"}                          -> hsl, oklch, RGB565
 Each widget lists its parts under `colours` in `listWidgetTypes`: `setProps {"id":"light","props":{"c_primary":"#ff8800","c_knob":"gold"}}`. `setThemeColors {"colors":{"primary":"#f59e0b"}}` changes the whole app.
 
 `getDesign` leaves the picture data out; `saveDesign` writes the whole file.
+
+## Tabs and live data, an example
+
+```json
+{ "name": "addWidget", "arguments": { "type": "tabview", "id": "tabs", "x": 0, "y": 0, "w": 240, "h": 320, "props": { "tabs": "Live\nLog" } } }
+{ "name": "addWidget", "arguments": { "type": "chart", "id": "curve", "parent": "tabs", "page": 0, "x": 8, "y": 56, "w": 224, "h": 120, "props": { "sample": false } } }
+{ "name": "addWidget", "arguments": { "type": "alarms", "id": "alarms", "parent": "tabs", "page": 0, "x": 8, "y": 184, "w": 224, "h": 120, "props": { "items": "" } } }
+{ "name": "setVariables", "arguments": { "variables": [{ "id": "temp", "value": 42 }] } }
+{ "name": "setActions", "arguments": { "screen": "main", "actions": [
+  { "when": "every", "after": 1000, "do": "push", "to": "curve", "from": ["temp"] },
+  { "when": "var", "var": "temp", "if": { "op": ">", "value": 80 }, "do": "alarm", "to": "alarms", "id": 1, "level": "error", "value": "Too hot: {temp}" }] } }
+```
+
+x and y are places on the screen, also inside a container.
 
 ## Watch it live in Studio
 

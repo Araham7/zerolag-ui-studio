@@ -15,6 +15,9 @@ import { lookForm, bindLook } from './look.js';
 import { dataForm, bindData, followForm, bindFollow } from './data.js';
 import { spaceForm, bindSpace, filmsForm, bindFilms, runForm, bindRun, ttfForm, bindTtf } from './more.js';
 import { actionsForm, bindActions } from './actions.js';
+import { nestForm, bindNest } from './nest.js';
+import { canLink, linkProblem } from '../core/links.js';
+import { moveChanges, family } from '../core/nest.js';
 import { svgToPoints } from './svg-import.js';
 
 /* spacing in pixels before the 1 px floor */
@@ -79,6 +82,7 @@ export class Props {
 		html += `<div class="f"><span>C name</span><input type="text" data-key="id" value="${esc(w.id)}" spellcheck="false" autocomplete="off"></div><div class="err" id="id-err" hidden></div>`;
 		html += '<div class="xywh">' + ['x', 'y', 'w', 'h'].map((k) => `<label>${k.toUpperCase()}<input type="number" inputmode="numeric" data-key="${k}" value="${w[k]}"></label>`).join('') + '</div>';
 		html += this.shapeWarning(w);
+		if (def) html += nestForm(app, w);
 		if (def?.props?.length) {
 			html += '<h3>Settings</h3>';
 			for (const p of def.props) if (!p.part) html += this.field(p, val(p));
@@ -98,9 +102,11 @@ export class Props {
 
 		const commit = (key, before, after, label) => {
 			if (JSON.stringify(before) === JSON.stringify(after)) return;
-			app.cmds.push(updateWidgets(sid, [{ id: w.id, before: { [key]: before }, after: { [key]: after } }], label));
+			/* what is in a container goes along (set() has moved it already) */
+			const along = key === 'x' || key === 'y' ? family(app.screen(), [w.id]).filter((c) => c.id !== w.id).map((c) => ({ id: c.id, before: { [key]: c[key] - (after - before) }, after: { [key]: c[key] } })) : [];
+			app.cmds.push(Object.assign(updateWidgets(sid, [{ id: w.id, before: { [key]: before }, after: { [key]: after } }, ...along], label), { select: [w.id], undoSelect: [w.id] }));
 		};
-		const set = (key, v) => { if (key.startsWith('props.')) w.props[key.slice(6)] = v; else w[key] = v; };
+		const set = (key, v) => { if (key.startsWith('props.')) w.props[key.slice(6)] = v; else { if (key === 'x' || key === 'y') { const d = v - w[key]; for (const c of moveChanges(app.screen(), new Map([[w.id, key === 'x' ? [d, 0] : [0, d]]]))) if (c.id !== w.id) Object.assign(app.widget(c.id), c.after); } w[key] = v; } };
 		const get = (key) => (key.startsWith('props.') ? w.props[key.slice(6)] : w[key]);
 
 		if (def) this.bindIcons(w, def, (key, before, after) => {
@@ -169,6 +175,7 @@ export class Props {
 			f.onkeydown = (e) => { if (e.key === 'Enter' && f.tagName !== 'TEXTAREA') f.blur(); };
 		}
 		bindLook(app, this.el, w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Look')));
+		if (def) bindNest(app, this.el, w);
 		if (def) bindSpace(app, this.el, w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Spacing')));
 		bindFollow(app, this.el, w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Data')));
 		bindActions(app, this.el, app.screen(), w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Events')));
@@ -192,12 +199,16 @@ export class Props {
 			const pics = this.app.model.design.assets?.images || [];
 			return `<div class="f">${lab}<select data-key="${k}"><option value="">${pics.length ? '(choose)' : '(none yet)'}</option>${pics.map((x) => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.id)} (${x.w} × ${x.h})</option>`).join('')}</select></div><div class="row-btns"><button class="btn" type="button" data-img="open">${icon('image')} Open a picture</button>${pics.some((x) => x.id === v) ? `<button class="btn" type="button" data-img="edit">${icon('edit')} Edit</button>` : ''}</div>`;
 		}
+		case 'widget': {
+			const s = this.app.screen(), list = s.widgets.filter((x) => canLink(p.from, x.type)), bad = linkProblem(s, this.app.selected()[0] || {});
+			return `<div class="f">${lab}<select data-key="${k}"><option value="">(nothing)</option>${p.from === 'keyboard' ? `<option value="*"${v === '*' ? ' selected' : ''}>The text area you tap</option>` : ''}${list.map((x) => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.id)}</option>`).join('')}</select></div>${list.length ? '' : `<p class="hint">Put a ${p.from === 'keyboard' ? 'text area' : 'list, menu, window or container'} on this screen first.</p>`}${bad ? `<p class="hint bad">${esc(bad)}.</p>` : ''}`;
+		}
 		case 'font': {
 			const own = this.app.model.design.assets?.fonts || [];
 			return own.length ? `<div class="f">${lab}<select data-key="${k}"><option value="">(app font)</option>${own.map((f) => `<option value="${esc(f.id)}"${f.id === v ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>` : '';
 		}
 		case 'select': return `<div class="f">${lab}<select data-key="${k}">${p.options.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
-		case 'color': if (p.optional) return `<div class="f">${lab}<div class="own-color"><input type="color" data-key="${k}" data-optional value="${esc(v || this.themeColour(p.from || 'text'))}" aria-label="${esc(p.label)}">${v ? `<button class="mini" type="button" data-theme-color="${k}" title="Use the theme's colour again">${icon('close')}</button>` : '<small>Theme</small>'}</div></div>`;
+		case 'color': if (p.optional) return `<div class="f">${lab}<div class="own-color"><input type="color" data-key="${k}" data-optional value="${esc(v || this.themeColour(p.from || 'text'))}" aria-label="${esc(p.label)}">${v ? `<button class="mini" type="button" data-theme-color="${k}" title="Use the theme's colour again">${icon('close')}</button>` : `<small>${esc(p.none || 'Theme')}</small>`}</div></div>`;
 			return `<div class="f">${lab}<input type="color" data-key="${k}" value="${esc(v)}"></div>`;
 		case 'lines': return `<div class="f stack">${lab}<textarea data-key="${k}" rows="${Math.min(6, String(v).split('\n').length + 1)}" spellcheck="false">${esc(v)}</textarea>${this.insertBtn(p)}</div>`;
 		default: return `<div class="f">${lab}<div class="with-ins"><input type="text" data-key="${k}" value="${esc(v)}" spellcheck="false">${this.insertBtn(p)}</div></div>`;

@@ -42,7 +42,9 @@ What your code gets:
 - Every `ui_on_...` has an empty default (a weak function) in `ui_gen.c`. So a widget that you add later works without touching `ui_user.c`; copy its line from `ui_gen.h` when you want to use it.
 - **Full edition: one screen at a time.** `ui_show()` deletes the shown screen's widgets and builds the new screen, so the object pool only holds one screen. Values are kept in `ui_val_...` and the new screen starts from them. A screen change asked for in a callback (`ui_show_<screen>()` or `ui_go()`) happens on the next `zl_ui_tick()`.
 - **Lite: every screen is built once** (22 bytes of RAM per widget) and `zll_show()` switches. Texts are in flash on AVR (`PSTR` + `ZLL_PGM`), so they cost no RAM.
-- Charts, sparklines, heatmaps and canvas (and an Image widget without a picture) get the preview's sample data, so the board shows what Studio shows. Give them your data with `zl_ui_chart_set()` / `zll_chart_push()` in `ui_user.c`.
+- **Containers:** a widget in a tab, window, card, menu... is made in that container, at the same place. `ui_<name>` works as for every widget.
+- **Live data:** the events *Variable changes* and *Every few ms* are written in `ui_gen.c`. Set the variable with `zl_ui_var_set()`, from the task that calls `zl_ui_tick()`.
+- Charts, sparklines, scopes (setting *Sample values*), heatmaps and canvas (and an Image widget without a picture) get the preview's sample data, so the board shows what Studio shows. Give them your data with `zl_ui_chart_set()` / `zll_chart_push()` in `ui_user.c`.
 - Widget and screen ids are C names. A few names are used by the generated code itself (`init`, `show`, `go`, `current`, and names starting with `show_`, `on_`, `val_`, `lo_`, `hi_`, `scr_`...): Studio refuses them with a message that says what to rename.
 - The display shape (round, polygon...) is not part of the code: the code draws the whole W x H framebuffer, and the panel shows its shape.
 
@@ -128,7 +130,9 @@ On a phone the dialog shows the files under each other:
 | Own pictures in the zerolag-ui formats, one of them an animation | 1 | 1 | same pixels |
 | Texts with their own colour (label, button, list, clock, 7-segment, tile) | 1 | 1 | same pixels |
 | Colours of the parts (slider, switch, button, list, window, gauge) in an own theme | 1 | 1 | same pixels |
-| **Total** | **42** | **379 screens, 45.8 million pixels** | **0 pixels differ** |
+| Widgets in every container, up to three deep; tabs with live data | 2 | 6 | same pixels |
+| Looks, spacing, turned pictures, chart kinds, languages, several displays | 5 | 40 | same pixels |
+| **Total** | **49** | **425 screens, 52.3 million pixels** | **0 pixels differ** |
 
 - The exported files are built with `-Wall -Wextra -Werror`.
 - The pool the native build uses is exactly `UI_POOL_SIZE` from `ui_gen.h`, so the test also shows that Studio's pool size is enough.

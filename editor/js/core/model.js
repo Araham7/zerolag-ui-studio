@@ -6,13 +6,14 @@
 import { dataProblem } from './data.js';
 import { cleanLook } from './look.js';
 import { spaceProblem } from './space.js';
+import { parentProblem } from './nest.js';
 import { THEME_COLOURS } from './theme.js';
 import { GRID_DEFAULTS, normalizeGrid } from './grid.js';
 import { SHAPE_DEFAULT, normalizeShape, shapeProblems } from './shape.js';
 import { FONTS_DEFAULT, ASSETS_DEFAULT, assetProblems } from './text.js';
 
 export const FORMAT = 'zerolag-ui-studio';
-export const VERSION = 8;
+export const VERSION = 9;
 export const STUDIO_VERSION = '0.1.0';
 
 const C_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
@@ -170,6 +171,9 @@ const migrations = {
 	/* 7 -> 8: widget.space and widget.group, screen.films, design.monitor, fonts.ttf and
 	 * more displays (design.displays). Old designs have none. */
 	7(old) { return { ...JSON.parse(JSON.stringify(old)), version: 8 }; },
+	/* 8 -> 9: widget.parent and widget.page (widgets inside widgets, core/nest.js), keyboard and
+	 * scroll bar targets, live data events. Old designs have none. */
+	8(old) { return { ...JSON.parse(JSON.stringify(old)), version: 9 }; },
 };
 
 function versionOf(obj) {
@@ -226,6 +230,8 @@ export function validate(d, sub = false) {
 			if (w.bind !== undefined && (!w.bind || typeof w.bind !== 'object')) err.push(`Widget "${w.id}": bind must be an object.`);
 			if (w.look !== undefined) { try { cleanLook(w.look, null, (m) => { throw new Error(m); }); } catch (e) { err.push(`Widget "${w.id}": ${e.message}`); } }
 			if (w.space !== undefined) { const p = spaceProblem(w.space); if (p) err.push(`Widget "${w.id}": ${p}.`); }
+			if (w.page !== undefined && !(Number.isInteger(w.page) && w.page >= 0)) err.push(`Widget "${w.id}": page must be 0 or more.`);
+			if (w.parent !== undefined) { const p = parentProblem(s, w, w.parent, 0); if (p && !/pages/.test(p)) err.push(`Widget "${w.id}", parent: ${p}.`); }
 			if (w.group !== undefined && !(Number.isInteger(w.group) && w.group >= 1 && w.group <= 9)) err.push(`Widget "${w.id}": group must be 1 to 9.`);
 			if (w.props && typeof w.props !== 'object') err.push('Widget "' + w.id + '" props must be an object.');
 		}

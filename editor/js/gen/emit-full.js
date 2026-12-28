@@ -11,7 +11,9 @@ import { toCName } from '../core/model.js';
 import { spaceCode, innerSize } from '../core/space.js';
 import { filmTables, MOVE_C, curves } from '../core/films.js';
 import { lookCode } from '../core/look.js';
-import { WHEN, TEXT, setKind, actionCode } from '../core/actions.js';
+import { WHEN, TEXT, setKind, actionCode, tintC } from '../core/actions.js';
+import { pageC } from '../core/nest.js';
+import { scrollC } from '../core/links.js';
 import { valText, cInt, cFixed, cColor, lines } from './ir.js';
 import { PART_C } from '../../plugins/zerolag-ui/parts.js';
 import { THEME_COLOURS } from '../core/theme.js';
@@ -224,8 +226,12 @@ function widget(w, use, ir) {
 		break;
 	}
 	case 'image': {
+		/* the board plays a .gif from its card; the picture is there when it can not be read */
+		const gifCode = () => { if (gif) L.gif = `zl_ui_picture_create(scr, ${rawc(S('file', ''))})`; };
+		const gif = /\.gif$/i.test(S('file', ''));
 		const turn = () => {
-			if (S('file', '')) {
+			if (cColor(p.tint, null) !== null) add(`zl_ui_image_set_tint(o, ${tintC(valText(p.tint))});`);
+			if (S('file', '') && !gif) {
 				add(`{ static zl_ui_image_dsc f;   ${ccom('PNG, JPG, BMP or GIF from the SD card; the picture above stays when it can not be read')}`);
 				add(`  if (f.data || zl_ui_pic_load(${rawc(S('file', ''))}, ZL_UI_PIC_AUTO, &f)) zl_ui_image_set_src(o, &f); }`);
 			}
@@ -234,6 +240,7 @@ function widget(w, use, ir) {
 			if (I('fit', 0) || I('zoom', 100) !== 100) add(`zl_ui_image_set_zoom(o, ${I('fit', 0) ? 0 : Math.trunc(I('zoom', 100) * 256 / 100)});   ${ccom(I('fit', 0) ? 'as big as the widget' : '256 = 100 %')}`);
 		};
 		if (ir.fonts.images.includes(S('src', ''))) {
+			gifCode();
 			const n = S('src', ''), many = ir.design.assets.images.find((x) => x.id === n).frames.length;
 			add(`o = zl_ui_image_create(scr, ${many > 1 ? '' : '&'}ui_img_${n});`);
 			if (many > 1) add(`zl_ui_image_set_frames(o, ui_img_${n}, ui_img_${n}_ms, ${many}, true);`);
@@ -241,6 +248,7 @@ function widget(w, use, ir) {
 			break;
 		}
 		use.image = true;
+		gifCode();
 		add('o = zl_ui_image_create(scr, &ui_sample_image);   ' + ccom('64x64 sample picture; put yours in with zl_ui_image_create / your own zl_ui_image_dsc'));
 		turn();
 		break;
@@ -289,7 +297,7 @@ function widget(w, use, ir) {
 		if (I('password', 0)) add('zl_ui_textarea_set_password(o, true);');
 		break;
 	case 'keyboard': {
-		add('o = zl_ui_keyboard_create(scr, NULL);   ' + ccom('give it your text area: zl_ui_keyboard_create(scr, ui_<text area>)'));
+		add('o = zl_ui_keyboard_create(scr, NULL);' + (w.link ? '' : '   ' + ccom('give it your text area: zl_ui_keyboard_set_target(ui_' + w.id + ', ui_<text area>)')));
 		const m = pick(S('mode', 'abc'), ['abc', 'ABC', 'symbols', 'number'], 0);
 		if (m) add(`zl_ui_keyboard_set_mode(o, ${KB[m]});`);
 		break;
@@ -324,7 +332,7 @@ function widget(w, use, ir) {
 		const it = lines(S('items', ''));
 		if (it.length) {
 			add('{ zl_ui_obj *root = zl_ui_menu_root(o);');
-			for (const s of it) { const [ic, t] = lead(s); add(`  if (root) zl_ui_menu_link(root, ${ic}, ${cstr(t)}, NULL);`); }
+			it.forEach((s, i) => { const [ic, t] = lead(s); add(`  if (root) zl_ui_menu_link(root, ${ic}, ${cstr(t)}, ${w.holds.some(([k]) => k === i) ? `zl_ui_menu_page(o, ${cstr(t)})` : 'NULL'});`); });
 			add('}');
 		}
 		break;
@@ -347,8 +355,11 @@ function widget(w, use, ir) {
 	case 'chart': {
 		const pts = I('points', 12), ns = I('series', 1);
 		add(`o = zl_ui_chart_create(scr, ${CHART[pick(S('kind', 'line'), ['line', 'bar', 'area', 'curve', 'stacked', 'scatter'], 0)]}, ${pts});`);
+		if (I('min', 0) || I('max', 100) !== 100) add(`zl_ui_chart_range(o, ${I('min', 0)}, ${I('max', 100)});`);
 		const own = lines(S('data', '')).map((l) => l.split(',').map((x) => ((cInt(x.trim(), 0) << 16) >> 16)).slice(0, pts));
-		if (!S('data', '')) use.wave = true;
+		const sample = !S('data', '') && I('sample', 1);
+		if (sample) use.wave = true;
+		if (S('data', '') || sample) {
 		add('{ const zl_color col[4] = { ZL_UI_COLOR_PRIMARY, th->success, th->warning, th->danger };');
 		add(`  for (int s = 0; s < ${ns} && s < 4; s++) {`);
 		add('    int id = zl_ui_chart_series(o, col[s]);');
@@ -360,14 +371,15 @@ function widget(w, use, ir) {
 		add(`    for (int i = 0; i < ${pts}; i++) zl_ui_chart_set(o, id, i, (int16_t)(ui_sample_wave[(i + s * 5) % 16] - s * 12));   ${ccom('sample data')}`);
 		add('  }');
 		add('}');
+		} else ['ZL_UI_COLOR_PRIMARY', 'th->success', 'th->warning', 'th->danger'].slice(0, ns).forEach((c) => add(`zl_ui_chart_series(o, ${c});`));
 		break;
 	}
 	case 'sparkline': {
-		use.wave = true;
+		if (I('sample', 1)) use.wave = true;
 		const pts = I('points', 16);
 		add(`o = zl_ui_sparkline_create(scr, ${pts});`);
-		add('zl_ui_chart_range(o, 30, 90);');
-		add(`for (int i = 0; i < ${pts}; i++) zl_ui_chart_set(o, 0, i, ui_sample_wave[i % 16]);   ${ccom('sample data')}`);
+		add(`zl_ui_chart_range(o, ${I('min', 30)}, ${I('max', 90)});`);
+		if (I('sample', 1)) add(`for (int i = 0; i < ${pts}; i++) zl_ui_chart_set(o, 0, i, ui_sample_wave[i % 16]);   ${ccom('sample data')}`);
 		break;
 	}
 	case 'pie': {
@@ -425,7 +437,7 @@ function widget(w, use, ir) {
 		break;
 	}
 	case 'scrollbar':
-		add(`o = zl_ui_scrollbar_create(scr, ${bool(I('vertical', 1))});   ${ccom('to follow a list: zl_ui_scrollbar_attach(ui_' + w.id + ', ui_<list>)')}`);
+		add(`o = zl_ui_scrollbar_create(scr, ${bool(I('vertical', 1))});   ${w.link ? '' : ccom('to follow a list: zl_ui_scrollbar_attach(ui_' + w.id + ', ui_<list>)')}`);
 		add(`zl_ui_scrollbar_set(o, ${I('total', 100)}, ${I('visible', 30)}, ${v});`);
 		break;
 	case 'alert':
@@ -477,7 +489,7 @@ function widget(w, use, ir) {
 		break;
 	}
 	/* 11. Machine panels */
-	case 'pin': add(`o = zl_ui_pin_create(scr, ${I('digits', 4)});`); break;
+	case 'pin': add(`o = zl_ui_pin_create(scr, ${S('code', '') ? S('code', '').length : I('digits', 4)});`); break;
 	case 'swipe': add(`o = zl_ui_swipe_create(scr, ${cstr(S('text', ''))});`); break;
 	case 'tank':
 		add(`o = zl_ui_tank_create(scr, ${I('min', 0)}, ${I('max', 1000)}, ${I('value', 640)}, ${cstr(S('unit', ''))});`);
@@ -503,7 +515,7 @@ function widget(w, use, ir) {
 		add(`o = zl_ui_scope_create(scr, ${S('mode', 'sweep') === 'sweep' ? 'ZL_UI_SCOPE_SWEEP' : 'ZL_UI_SCOPE_ROLL'}, ${pts}, ${lo}, ${hi});`);
 		for (const t of tr) add(`zl_ui_scope_add_trace(o, ${cstr(t)});`);
 		if (S('note', '')) add(`zl_ui_scope_note(o, ${cstr(S('note', ''))});`);
-		if (tr.length) {
+		if (tr.length && I('sample', 1)) {
 			use.wave = true;
 			add(`for (int i = 0; i < ${pts}; i++) {   ${ccom('sample data: add yours with zl_ui_scope_add(ui_' + w.id + ', v)')}`);
 			add('  int16_t v[4];');
@@ -532,6 +544,23 @@ function widget(w, use, ir) {
 		break;
 	default: return null;
 	}
+	if (L.gif) {
+		const rest = L.splice(0);
+		L.push(`o = ${L.gif};   ${ccom('an animation from the SD card')}`, 'if (!o || !zl_ui_picture_ok(o)) {   ' + ccom('not there: the picture of the design'), '\tif (o) zl_ui_obj_del(o);', ...rest.map((l) => '\t' + l), '}');
+	}
+	return L;
+}
+
+/* a container with widgets in it: its pages (engine/full.c holder) */
+function holdCode(w, use) {
+	if (!w.holds.length) return [];
+	use.inside = true;
+	const flow = w.type === 'container' && ['row', 'column'].includes(w.p.layout), [iw, ih] = innerSize(w);
+	if (flow) return [`zl_ui_set_flag(o, ZL_UI_SCROLLABLE, ${!!w.holds[0][1]});`];
+	const keep = w.type === 'container' || w.type === 'card';
+	const L = w.holds.map(([k, scroll]) => `ui_make_page(${pageC(w.screen, w, k, 'o')}, ${keep}, ${scroll});`);
+	if (w.type === 'accordion') L.push(`zl_ui_accordion_content(o)->h = (zl_coord)(${ih} - ui_head_height(o) - 2 * ui_pad_height(o));   ${ccom('closed: only its title is there')}`, 'o->h = ZL_UI_CONTENT;');
+	if (w.type === 'tabview') L.push(`zl_ui_child(o, 1)->scroll_x = (zl_coord)(ui_val_${w.id} * (${iw} - 2 * o->st.pad));`);
 	return L;
 }
 
@@ -550,15 +579,20 @@ export function emitFull(ir) {
 	const events = known.filter((w) => FULL_EVENTS.has(w.type));
 	const SID = (s) => 'UI_SCREEN_' + s.id.toUpperCase();
 	/* events without code: one if () for each "when" */
-	const doIt = (list) => list.map((a) => actionCode(ir.design, a, cstr)).join(' ');
+	const say = (t) => cstr(valText(expandIcons(t, D)));
+	const doIt = (list) => list.map((a) => actionCode(ir.design, a, say)).join(' ');
 	const whens = (o) => Object.entries(WHEN).map(([k, [, test]]) => [test, o.actions.filter((a) => a.when === k)]).filter(([, l]) => l.length).map(([test, l]) => `if (${test}) { ${doIt(l)} }`).join('\n\t');
 	const extra = known.filter((w) => w.actions.length && !FULL_EVENTS.has(w.type));          /* a label or picture that is tapped */
-	const touched = ir.screens.filter((s) => s.actions.some((a) => a.when !== 'open')), later = ir.screens.flatMap((s) => s.actions.filter((a) => a.when === 'open').map((a) => ({ s, a })));
+	const touched = ir.screens.filter((s) => s.actions.some((a) => !['open', 'every', 'var'].includes(a.when))), later = ir.screens.flatMap((s) => s.actions.filter((a) => a.when === 'open').map((a) => ({ s, a })));
+	/* again and again: one timer for each time of a screen */
+	const every = ir.screens.flatMap((s) => [...new Set(s.actions.filter((a) => a.when === 'every').map((a) => Math.round(a.after)))].map((ms) => ({ s, ms, l: s.actions.filter((a) => a.when === 'every' && Math.round(a.after) === ms) })));
+	const onVar = ir.screens.flatMap((s) => s.actions.filter((a) => a.when === 'var').map((a) => ({ s, a }))), varCb = (id) => onVar.some(({ a }) => a.var === id);
 	const acts = [...known, ...ir.screens].flatMap((o) => o.actions), does = (...k) => acts.some((a) => k.includes(a.do));
 	const films = filmTables(D), autos = new Set(ir.screens.flatMap((s) => s.actions.filter((a) => a.when === 'open' && a.do === 'film').map((a) => a.to)));
 	const groups = known.filter((w) => w.group), knobs = groups.length > 0 || does('keys'), mon = D.monitor || does('monitor');
 
 	/* ---- screens ---- */
+	const extras = [];   /* before the callbacks */
 	const builds = ir.screens.map((s) => {
 		const out = [`/* screen "${s.name.replace(/\*\//g, '* /')}" */`, `static void build_${s.id}(zl_ui_obj *scr)`, '{', '\tconst zl_ui_theme *th = zl_ui_theme_get();', '\tzl_ui_obj *o;', '\t(void)th; (void)o; (void)scr;'];
 		if (touched.includes(s)) out.push(`\tzl_ui_set_cb(scr, scr_cb_${s.id}, NULL);`);
@@ -567,15 +601,19 @@ export function emitFull(ir) {
 			if (!body) { out.push(`\t${ccom(`"${w.id}": widget type "${w.type}" is not in zerolag-ui, skipped (it shows as "?" in Studio)`)}`); continue; }
 			out.push(`\t/* ${w.id}: ${w.name} */`);
 			out.push('\t{');
-			for (const l of body) out.push('\t\t' + l);
+			const N = w.inside, n = N && !N.flow, box = N && `ui_${N.p.id}`;
+			if (N) out.push(`\t\tzl_ui_obj *in = ${box} ? ${pageC(w.screen, N.p, N.page, box)} : NULL;   ${ccom(`in ${N.p.id}${N.p.type === 'tabview' || N.p.type === 'tileview' || N.p.type === 'menu' ? ', page ' + N.page : ''}`)}`);
+			for (const l of body) out.push('\t\t' + (N ? l.replace(/^(\t?o = zl_ui_\w+_create\()scr\b/, '$1in') : l));
 			const tc = cColor(w.p.text_color, null);   /* '' = the theme's */
 			if (tc !== null) out.push(`\t\t${w.type === 'segment_display' ? 'zl_ui_set_accent(o' : 'zl_ui_set_color(o, ZL_UI_C_TEXT'}, ${hex6(tc)});`);
 			for (const [k, n] of Object.entries(PART_C)) { const c = cColor(w.p[k], null); if (c !== null) out.push(`\t\tzl_ui_set_color(o, ZL_UI_C_${n}, ${hex6(c)});`); }
 			if (w.look) for (const l of lookCode(w.look, ir.design)) out.push('\t\t' + l);
 			const [pads, outside] = w.space ? spaceCode(w.space, w.type !== 'shade') : [[], []];
 			for (const l of pads) out.push('\t\t' + l);
-			out.push(`\t\t${w.type === 'shade' ? 'ui_flags(o' : `ui_place(o, ${w.x}, ${w.y}, ${innerSize(w).join(', ')}`}, ${(w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)});`);
+			out.push(`\t\t${w.type === 'shade' ? 'ui_flags(o' : `ui_place(o, ${n ? `ui_inner_x(${box}, ${N.dx}), ui_inner_y(${box}, ${N.dy}, ${N.head})` : N ? '0, 0' : `${w.x}, ${w.y}`}, ${innerSize(w).join(', ')}`}, ${(w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)});`);
 			for (const l of outside) out.push('\t\t' + l);
+			for (const l of holdCode(w, use)) out.push('\t\t' + l);
+			if (w.type === 'scope' && acts.some((a) => a.do === 'push' && a.to === w.id)) out.push(`\t\tmemset(ui_scope_values_${w.id}, 0, sizeof ui_scope_values_${w.id});`);
 			if (extra.includes(w)) out.push('\t\tzl_ui_set_flag(o, ZL_UI_CLICKABLE, true);');
 			if (FULL_EVENTS.has(w.type) || extra.includes(w)) out.push(`\t\tzl_ui_set_cb(o, cb_${w.id}, NULL);`);
 			const B = w.bind || {}, tkey = textKey(w.type), ids = tkey ? varsIn(D, w.raw[tkey]) : [];
@@ -589,14 +627,17 @@ export function emitFull(ir) {
 			out.push(`\t\tui_${w.id} = o;`);
 			out.push('\t}');
 		}
+		for (const w of s.widgets) if (w.known && w.link) out.push(w.type === 'keyboard' ? `\tif (ui_${w.id}) zl_ui_keyboard_set_target(ui_${w.id}, ui_${w.link.w.id});` : `\tif (ui_${w.id} && ui_${w.link.w.id}) zl_ui_scrollbar_attach(ui_${w.id}, ${scrollC(w.link.w)});`);
 		for (const f of films.filter((q) => q.screen.id === s.id)) {
-			f.L.forEach((q, i) => out.push(`\tui_steps_${f.film.id}[${i}].o = ui_${q.id};`));
+			f.L.forEach((q, i) => out.push(`\tui_steps_${f.film.id}[${i}].o = ui_${q.id};${q.inside ? ` if (ui_${q.id}) { ui_steps_${f.film.id}[${i}].from = ui_${q.id}->${q.inside} + (${q.dx}); ui_steps_${f.film.id}[${i}].to = ui_${q.id}->${q.inside} + (${q.dy}); }` : ''}`));
 			out.push(autos.has(f.film.id) ? `\tzl_ui_timeline_seek(&ui_film_${f.film.id}, 0);   ${ccom('it plays when the screen opens: from its start')}` : `\tui_film_${f.film.id}.pos = 0;`);
 		}
 		out.push('}');
 		return out.join('\n');
 	});
 
+	const big = known.some((w) => w.type === 'image' && w.p.file);
+	if (big) extras.push('/* pictures from files are too big for the widgets\' pool. Other memory, such as PSRAM: define UI_MALLOC(n) for the build */', '#ifndef UI_MALLOC', '#define UI_MALLOC malloc', '#endif', 'static void *ui_file_memory(size_t n) { return UI_MALLOC(n); }', '');
 	const curveLines = curves(D).map((c, i) => `\tzl_ui_ease_curve(${i}, ${c.map((v) => (v / 1000).toFixed(3) + 'f').join(', ')});`);
 	const fonts = fontCode(ir);
 	const rows = ir.display.rows;   /* display shape: visible span per row, or null */
@@ -653,7 +694,14 @@ export function emitFull(ir) {
 	if (use.heat) helpers.push('static uint8_t ui_sample_heat[64 * 64];   /* sample heatmap values; fill with yours */', '');
 	if (use.canvas) helpers.push('static uint32_t ui_sample_canvas[160 * 120];   /* canvas pixels (XRGB8888) */', '');
 	if (use.image) helpers.push('static uint16_t ui_sample_image_px[64 * 64];', 'static zl_ui_image_dsc ui_sample_image;', '');
-	const extras = [];   /* before the callbacks */
+	
+	const talks = acts.some((a) => ['log', 'alarm'].includes(a.do) && varsIn(D, a.value).length);
+	if (talks) extras.push('/* "Speed {0}" with the variables in it */', 'static const char *ui_fill_text(char *t, size_t n, const char *f, zl_ui_var *const *v, int nv)', '{', '\tsize_t k = 0;', '\tfor (; *f && k < n - 1; f++) {',
+		"\t\tif (f[0] == '{' && f[1] >= '0' && f[1] < '0' + nv && f[2] == '}') { int q = zl_ui_var_print(v[f[1] - '0'], t + k, n - k); if (q > 0) k += (size_t)q; if (k > n - 1) k = n - 1; f += 2; }", '\t\telse t[k++] = *f;', '\t}', '\twhile (k == n - 1 && k && ((unsigned char)t[k - 1] & 0xC0) == 0x80) k--;', '\tt[k] = 0;', '\treturn t;', '}', '');
+	const pins = known.filter((w) => w.type === 'pin' && w.p.code), scopes = known.filter((w) => w.type === 'scope' && acts.some((a) => a.do === 'push' && a.to === w.id));
+	if (pins.length) extras.push('static bool ui_pin_is_right;                         /* was the last PIN right? */', '');
+	if (scopes.length) extras.push(`static int16_t ${scopes.map((w) => `ui_scope_values_${w.id}[4]`).join(', ')};   /* the last sample */`, '');
+	const kbAny = known.filter((w) => w.type === 'keyboard' && w.link?.any);
 	if (mon) extras.push(`static bool ui_monitor_on${D.monitor ? ' = true' : ''};`, '');
 	if (knobs) extras.push('static int ui_group_now;                       /* 0 = all widgets */', 'static zl_ui_obj *ui_group_at[10];             /* where each group is */',
 		'static zl_ui_obj **const ui_group_of[] = {', ...groups.map((w) => `\t&ui_${w.id},`), '\tNULL };', `static const uint8_t ui_group_no[] = { ${groups.map((w) => w.group + ', ').join('')}0 };`,
@@ -693,23 +741,29 @@ export function emitFull(ir) {
 		const keep = k === 'value' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) ui_val_${w.id} = zl_ui_get_value(o);`
 			: k === 'checked' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) ui_val_${w.id} = zl_ui_is_checked(o);`
 				: k === 'selected' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) ui_val_${w.id} = zl_ui_get_selected(o);`
-					: k === 'range' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) zl_ui_range_get(o, &ui_lo_${w.id}, &ui_hi_${w.id});` : '';
+					: k === 'range' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) zl_ui_range_get(o, &ui_lo_${w.id}, &ui_hi_${w.id});`
+						: w.type === 'textarea' && kbAny.some((q) => q.screen === w.screen) ? `if (e->code == ZL_UI_EV_FOCUSED) { ${kbAny.filter((q) => q.screen === w.screen).map((q) => `if (ui_${q.id}) zl_ui_keyboard_set_target(ui_${q.id}, o);`).join(' ')} }`
+							: pins.includes(w) ? `if (e->code == ZL_UI_EV_READY) ui_pin_is_right = !strcmp(zl_ui_pin_get(o), "${w.p.code}");` : '', end = pins.includes(w) ? ' if (e->code == ZL_UI_EV_READY && o == ui_' + w.id + ') zl_ui_pin_result(o, ui_pin_is_right);' : '';
 		const act = !(use.actions || []).includes(w.id) ? '' : `\nUI_WEAK void ui_on_${w.id}_action(int button) { (void)button; }\n` +
 			`static void act_${w.id}(zl_ui_obj *o, zl_ui_event *e) { if (e->code == ZL_UI_EV_CLICKED) ui_on_${w.id}_action((int)(intptr_t)o->user); }`;
 		return `UI_WEAK void ui_on_${w.id}(zl_ui_obj *o, zl_ui_event *e) { (void)o; (void)e; }\n` +
-			(w.actions.length ? `static void cb_${w.id}(zl_ui_obj *o, zl_ui_event *e)\n{\n${keep ? '\t' + keep + '\n' : ''}\t${whens(w)}\n\tui_on_${w.id}(o, e);\n}` : `static void cb_${w.id}(zl_ui_obj *o, zl_ui_event *e) { ${keep ? keep + ' ' : ''}ui_on_${w.id}(o, e); }`) + act;
+			(w.actions.length ? `static void cb_${w.id}(zl_ui_obj *o, zl_ui_event *e)\n{\n${keep ? '\t' + keep + '\n' : ''}\t${whens(w)}\n\tui_on_${w.id}(o, e);${end}\n}` : `static void cb_${w.id}(zl_ui_obj *o, zl_ui_event *e) { ${keep ? keep + ' ' : ''}ui_on_${w.id}(o, e);${end} }`) + act;
 	});
 	for (const w of extra) cbs.push(`static void cb_${w.id}(zl_ui_obj *o, zl_ui_event *e)\n{\n\t(void)o;\n\t${whens(w)}\n}`);
 	for (const s of touched) cbs.push(`static void scr_cb_${s.id}(zl_ui_obj *o, zl_ui_event *e)\n{\n\t(void)o;\n\t${whens(s)}\n}`);
 	if (later.length) cbs.push(`/* what happens by itself after a screen opened */\nstatic int ui_after_open[${later.length}];`, ...later.map(({ a }, i) => `static void later_${i}(void *user) { (void)user; zl_ui_timer_del(ui_after_open[${i}]); ui_after_open[${i}] = -1; ${doIt([a])} }`));
+	every.forEach(({ s, ms, l }, i) => cbs.push(`${i ? '' : `/* again and again while their screen is shown */\nstatic int ui_every_timer[${every.length}];\n`}static void again_${i}(void *user) { (void)user; ${doIt(l)} }   /* ${s.id}, every ${ms} ms */`));
+	const varCbs = VARS.filter((v) => varCb(v.id)).map((v) => [`/* the variable changed: what the screens do then */`, `static void var_${v.id}(zl_ui_var *v)`, '{', '\tstatic int deep;', '\tif (++deep <= 4) {',
+		...onVar.filter(({ a }) => a.var === v.id).map(({ s, a }) => `\t\tif (ui_cur == ${SID(s)}${a.if ? ` && v->value ${a.if.op === '=' ? '==' : a.if.op} ${Math.round(a.if.value)}` : ''}) { ${doIt([a])} }`), '\t}', '\tdeep--;', `\tui_on_var_${v.id}(v);`, '}'].join('\n'));
 	if (acts.some((a) => a.do === 'theme')) cbs.unshift(['static int ui_theme_now = UI_THEME;', '/* the shown screen is made again in the new theme; values stay */', 'static void ui_change_theme(int id)', '{', '\tif (id == ui_theme_now) return;', '\tui_theme_now = id;',
 		'\tif (id != UI_THEME) zl_ui_use_theme((uint8_t)id);', ...(themeCode(ir).length === 1 ? ['\telse zl_ui_use_theme(UI_THEME);'] : ['\telse', ...themeCode(ir)]), ...fonts.theme, '\tui_go(ui_cur);', '}'].join('\n'));
 	const opened = later.length ? [`\tfor (int i = 0; i < ${later.length}; i++) if (ui_after_open[i] >= 0) { zl_ui_timer_del(ui_after_open[i]); ui_after_open[i] = -1; }`,
 		...later.map(({ s, a }, i) => `\tif (screen == ${SID(s)}) ui_after_open[${i}] = zl_ui_timer_add(${Math.round(a.after || 0)}, later_${i}, NULL);`)] : [];
+	if (every.length) opened.push(`\tfor (int i = 0; i < ${every.length}; i++) if (ui_every_timer[i] >= 0) { zl_ui_timer_del(ui_every_timer[i]); ui_every_timer[i] = -1; }`, ...every.map(({ s, ms }, i) => `\tif (screen == ${SID(s)}) ui_every_timer[${i}] = zl_ui_timer_add(${ms}, again_${i}, NULL);`));
 	const fill = ['\tzl_ui_set_pad(scr, 0, 0);', '\tzl_ui_set_flag(scr, ZL_UI_SCROLLABLE, false);', ...(rtlLangs(D).length ? [`\tzl_ui_set_rtl(scr, ${rtlLangs(D).map((i) => 'zl_ui_tr_lang() == ' + i).join(' || ')});`] : [])];
 
 	const c = [genHeader('ui_gen.c', ir, 'your UI as C code. Written new on every export: do not edit, put your code in ui_user.c.'), '',
-		'#include "ui_gen.h"', ...(does('snapshot') ? ['#include <stdio.h>', '#include <stdlib.h>', '#include <string.h>'] : []), '', '#if defined(__GNUC__) || defined(__clang__)', '#define UI_WEAK __attribute__((weak))', '#else',
+		'#include "ui_gen.h"', ...(does('snapshot') ? ['#include <stdio.h>'] : []), ...(does('snapshot') || big ? ['#include <stdlib.h>'] : []), ...(does('snapshot') || pins.length || scopes.length ? ['#include <string.h>'] : []), '', '#if defined(__GNUC__) || defined(__clang__)', '#define UI_WEAK __attribute__((weak))', '#else',
 		'#define UI_WEAK   /* no weak symbols: write every ui_on_... in ui_user.c */', '#endif', '',
 		...(rows ? ['/* the rows the glass shows: x0, x1 (x1 not included) for each of the ' + ir.display.h + ' rows */',
 			'const uint16_t ui_visible_rows[2 * UI_SCREEN_H] = {',
@@ -720,19 +774,23 @@ export function emitFull(ir) {
 			: `int32_t ui_val_${w.id} = ${varInit(w)};`)), '',
 		...(fonts.fwd ? ['static void ui_ttf_theme(void);', ''] : []),
 		'static int ui_cur = -1, ui_next = -1, ui_go_timer = -1, ui_go_how, ui_go_hist[8], ui_go_nhist;', 'static uint32_t ui_go_ms;', '',
-		...(VARS.length ? [...VARS.flatMap((v) => [`UI_WEAK void ui_on_var_${v.id}(zl_ui_var *v) { (void)v; }`, `zl_ui_var ui_var_${v.id} = { ${v.type === 'text' ? 0 : Math.round(v.value)}, ${v.dec || 0}, ${v.type === 'text' ? rawc(v.value) : 'NULL'}, ui_on_var_${v.id}, NULL };`]), ''] : []),
+		...(VARS.length ? [...VARS.filter((v) => varCb(v.id)).map((v) => `static void var_${v.id}(zl_ui_var *v);`), ...VARS.flatMap((v) => [`UI_WEAK void ui_on_var_${v.id}(zl_ui_var *v) { (void)v; }`, `zl_ui_var ui_var_${v.id} = { ${v.type === 'text' ? 0 : Math.round(v.value)}, ${v.dec || 0}, ${v.type === 'text' ? rawc(v.value) : 'NULL'}, ${varCb(v.id) ? 'var' : 'ui_on_var'}_${v.id}, NULL };`]), ''] : []),
 		...(use.ui_button_text ? ['static void ui_button_text(zl_ui_obj *o, const char *t) { zl_ui_label_set_text(zl_ui_child(o, 0), t); }'] : []),
 		...(use.ui_qrcode_text ? ['static void ui_qrcode_text(zl_ui_obj *o, const char *t) { zl_ui_qrcode_set(o, t); }'] : []),
 		...(langs.length > 1 ? ['/* the texts in ' + langs.slice(1).join(', ').replace(/\*\//g, '') + ' */', ...[...table.values()].map((a, i) => `static const char *const ui_tr_${i}[] = { ${a.map((x) => (x === null ? 'NULL' : rawc(x))).join(', ')} };`),
 			`static const zl_ui_translation ui_tr[] = {`, ...([...table.keys()].map((k, i) => `\t{ ${rawc(k)}, ui_tr_${i} },`)), ...(table.size ? [] : ['\t{ "", NULL }']), '};', '',
 			...(ir.many ? [`static int ui_lang = ${D.languages.show || 0};`] : []),
 			'void ui_set_language(int language)', '{', '\tif (language < 0 || language >= ' + langs.length + ' || language == zl_ui_tr_lang()) return;', '\tzl_ui_tr_use(language);', ...(ir.many ? ['\tui_lang = language;'] : []), '\tif (ui_cur >= 0) ui_go(ui_cur);', '}', ''] : []),
-		'UI_WEAK void ui_user_init(void) {}', 'UI_WEAK void ui_on_screen(int screen) { (void)screen; }', '', ...extras, ...cbs, '',
+		'UI_WEAK void ui_user_init(void) {}', 'UI_WEAK void ui_on_screen(int screen) { (void)screen; }', '', ...extras, ...cbs, ...varCbs, '',
 		...helpers,
 		'static void ui_flags(zl_ui_obj *o, int flags)', '{', '\tif (!o) return;',
 		'\tif (flags & 2) zl_ui_set_flag(o, ZL_UI_DISABLED, true);', '\tif (flags & 1) zl_ui_set_hidden(o, true);', '}', '',
 		'static void ui_place(zl_ui_obj *o, zl_coord x, zl_coord y, zl_coord w, zl_coord h, int flags)', '{',
 		'\tif (!o) return;', '\tzl_ui_set_pos(o, x, y);', '\tzl_ui_set_size(o, w, h);', '\tui_flags(o, flags);', '}', '',
+		...(use.inside ? ['/* a container for widgets with a place of their own */', 'static void ui_make_page(zl_ui_obj *p, bool keep_pad, bool scroll)', '{', '\tif (!p) return;', '\tzl_ui_set_layout(p, ZL_UI_LAYOUT_NONE, ZL_UI_PLACE_START, ZL_UI_PLACE_START, false);', '\tif (!keep_pad) zl_ui_set_pad(p, 0, 0);', '\tzl_ui_set_flag(p, ZL_UI_SCROLLABLE, scroll);', '}',
+			'static int ui_pad_height(const zl_ui_obj *o) { return o->st.pad_v == 255 ? o->st.pad : o->st.pad_v; }',
+			'/* the height of its title or tabs */', 'static inline int ui_head_height(zl_ui_obj *box) { const zl_ui_obj *h = zl_ui_child(box, 0); return !h ? 0 : h->h > 0 ? h->h : h->st.font->line_h + 2 * ui_pad_height(h); }',
+			"/* x, y from the box's corner -> from the corner of the room in it */", 'static inline zl_coord ui_inner_x(zl_ui_obj *box, int x) { return (zl_coord)(box ? x - box->st.pad : x); }', 'static inline zl_coord ui_inner_y(zl_ui_obj *box, int y, bool head) { return (zl_coord)(box ? y - ui_pad_height(box) - (head ? ui_head_height(box) : 0) : y); }', ''] : []),
 		...builds.flatMap((b) => [b, '']),
 		'static void ui_forget(void)', '{', ...known.map((w) => `\tui_${w.id} = NULL;`), ...(knobs ? ['\tfor (int i = 0; i < 10; i++) ui_group_at[i] = NULL;'] : []), '}', '',
 		'static void ui_fill_screen(int screen, zl_ui_obj *scr)', '{', ...(films.length ? ['\tui_films_stop();'] : []), '\tzl_ui_obj_clean(zl_ui_top_layer());', ...(mon ? ['\tif (ui_monitor_on) zl_ui_monitor(true);'] : []), '\tui_forget();', ...fill, '\tui_cur = screen;', '\tswitch (screen) {',
@@ -750,7 +808,7 @@ export function emitFull(ir) {
 		'void ui_go(int screen) { if (screen >= 0) ui_go_anim(screen, ZL_UI_SCR_NONE, 0); }', '',
 		'int ui_current(void) { return ui_cur; }', '',
 		...(ir.many ? ['void ui_shared_use(void)', '{', ...curveLines, ...(langs.length > 1 ? [`\tzl_ui_tr_table(ui_tr, ${table.size});`, '\tzl_ui_tr_use(ui_lang);'] : ['\tzl_ui_tr_use(0);']), '}', ''] : []),
-		'void ui_init(void)', '{', ...samples, ...curveLines, ...fonts.add, ...themeCode(ir), ...fonts.theme, ...(langs.length > 1 ? [`\tzl_ui_tr_table(ui_tr, ${table.size});`, `\tzl_ui_tr_use(${D.languages.show || 0});`] : []), ...(later.length ? [`\tfor (int i = 0; i < ${later.length}; i++) ui_after_open[i] = -1;`] : []), '\tui_show(0);', '\tui_user_init();', '}', ''].join('\n');
+		'void ui_init(void)', '{', ...samples, ...curveLines, ...fonts.add, ...themeCode(ir), ...fonts.theme, ...(langs.length > 1 ? [`\tzl_ui_tr_table(ui_tr, ${table.size});`, `\tzl_ui_tr_use(${D.languages.show || 0});`] : []), ...(later.length ? [`\tfor (int i = 0; i < ${later.length}; i++) ui_after_open[i] = -1;`] : []), ...(every.length ? [`\tfor (int i = 0; i < ${every.length}; i++) ui_every_timer[i] = -1;`] : []), ...(big ? ['\tzl_ui_pic_memory(ui_file_memory, free);'] : []), '\tui_show(0);', '\tui_user_init();', '}', ''].join('\n');
 
 	/* ---- ui_user.c (written once) ---- */
 	const u = ['/* ui_user.c: YOUR code for the UI "' + String(ir.name).replace(/\*\//g, '* /') + '".',

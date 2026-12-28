@@ -579,7 +579,10 @@ class App {
 			dlg.onclose = () => res({ button: dlg.returnValue, data: Object.fromEntries(new FormData(form)) });
 			dlg.returnValue = 'cancel';
 			dlg.showModal();
-			form.querySelector('input, select')?.focus();
+			/* the first field, or the box itself: browsers disagree about it */
+			const f = form.querySelector('input, select'); if (f) f.focus(); else { dlg.tabIndex = -1; dlg.focus(); }
+			/* Enter in a field is the main button, not the X (the first button of the form) */
+			form.onkeydown = (e) => { const b = form.querySelector('.btn.primary'); if (e.key === 'Enter' && b && e.target.tagName === 'INPUT' && e.target.type !== 'button') { e.preventDefault(); b.click(); } };
 		});
 	}
 

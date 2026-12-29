@@ -56,6 +56,7 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `addImage` | `data` or `code`, `name`?, `steps`?, `format`?, `dither`?, `palette`?, `x`?, `y`?, `place`?, `page`?... | Add a picture (a file as base64, or C code) and an Image widget, as one undo step. |
 | `editImage` | `id`, `steps`?, `format`?... | Change a picture of the design. |
 | `convertImage` | `id`, `data` or `code`, `to`, `library`?, `format`?, `steps`?... | A picture as C code (7 libraries) or as a PNG, GIF, BMP, QOI, TGA, PPM, PGM, PBM or XBM file. The design does not change. |
+| `paint` | `steps`, `id`? or `w`, `h`, `background`, `name`, `format`?, `place`?, `x`, `y`, `screen`? | Draw with the brushes, shapes, texts and layers of Paint, on a new sheet or on a picture. The answer shows the picture. |
 | `removeImage` | `id` | Remove a picture. |
 | `drawIcon` | `name`, `rows`, `colours`? | An own icon from rows of `#` and `.`, 4 to 48 pixels. With `colours` (letter -> any colour code) a small picture in these colours. |
 | `convertColor` | `colour`? | A colour in every notation (hex, rgb, hsl, hwb, lab, lch, oklab, oklch, name, RGB565, RGB888) and what the display shows. Without `colour`: all HTML names. |

@@ -137,6 +137,18 @@ async function work(name, page, shot, phone) {
 		await st((n) => { while (zlStudio.cmds.undoList.length > n) zlStudio.cmds.undo(); }, n1); assert.deepEqual(JSON.parse(await D()), JSON.parse(was), 'spacing, animations and displays are undone'); assert.equal(await st(() => zlStudio.model.at), 0); await wait(200);
 		for (const k of ['films', 'displays']) if (await page.locator(`[data-fm=${k}][open]`).count()) await page.locator(`[data-fm=${k}] > summary`).click();
 	}
+	/* Paint: a stroke, a loose shape that is moved, a second layer, undo to nothing, then into the design */
+	{
+		const n1 = await st(() => zlStudio.cmds.undoList.length); await st(() => zlStudio.paint.open({ w: 100, h: 80 })); await wait(300);
+		const g = () => st(() => { const p = zlStudio.paint, r = p.cv.getBoundingClientRect(); return { x: r.x + p.px, y: r.y + p.py, z: p.z, n: p.hist.length, l: p.doc.layers.length, obj: p.obj && [Math.round(p.obj.x), Math.round(p.obj.y)] }; }), G = await g(), at = (x, y) => [G.x + x * G.z, G.y + y * G.z];
+		const pull = async (...l) => { await page.mouse.move(...at(...l[0])); await page.mouse.down(); for (const q of l.slice(1)) await page.mouse.move(...at(...q), { steps: 4 }); await page.mouse.up(); await wait(80); };
+		await page.locator('.pnt [data-t="brush"]').click(); await pull([10, 10], [50, 40], [90, 12]); assert.equal((await g()).n, 1);
+		await st(() => { zlStudio.paint.solid = true; zlStudio.paint.shape = 'heart'; zlStudio.paint.setTool('shape'); }); await pull([20, 30], [50, 60]); assert.deepEqual((await g()).obj, [20, 30]); await pull([35, 45], [55, 50]); assert.deepEqual((await g()).obj, [40, 35]); await shot('3p-paint');
+		await page.keyboard.press('Enter'); assert.deepEqual([(await g()).n, (await g()).obj], [2, null]); await st(() => zlStudio.paint.showLayers || zlStudio.paint.root.querySelector('[data-a=layers]').click()); await page.locator('.pnt [data-l=add]').click(); assert.equal((await g()).l, 2);
+		for (let i = 0; i < 3; i++) await page.locator('.pnt [data-a=undo]').click(); assert.ok(await st(() => zlStudio.paint.doc.layers.length === 1 && zlStudio.paint.comp.d.every((v) => v === 255)), 'undone to white'); await page.locator('.pnt [data-a=redo]').click();
+		await page.locator('.pnt [data-a=done]').click(); await wait(200); assert.deepEqual(await st(() => { const r = zlStudio.model.design.assets.images.at(-1); return [r.w, r.h, zlStudio.screen().widgets.at(-1).props.src === r.id, !!document.querySelector('.pnt')]; }), [100, 80, true, false]);
+		while (await st(() => zlStudio.cmds.undoList.length) > n1) await st(() => zlStudio.cmds.undo()); await wait(150);
+	}
 	/* several at once: the right button draws a box, a click takes them along, a click puts them down; Ctrl+G; from the list onto the screen */
 	{
 		const n1 = await st(() => zlStudio.cmds.undoList.length); if (phone) await st(() => zlStudio.sheetOpen?.('props', false));

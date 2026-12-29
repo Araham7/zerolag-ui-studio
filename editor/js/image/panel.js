@@ -2,6 +2,7 @@
 /* The Images panel: open a picture (file, drag and drop, paste, PDF page),
  * draw an icon, and the pictures of this design. */
 
+import { Paint } from '../paint/app.js';
 import { dragOut } from '../ui/dragout.js';
 import { updateWidgets } from '../core/commands.js';
 import { assetsOf as assets } from '../core/online.js';
@@ -20,7 +21,7 @@ const kb = (n) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(n < 10240 ? 1 : 0) +
 
 export class ImagesPanel {
 	constructor(app) {
-		this.app = app; this.el = $('images'); this.editor = new ImageEditor(app); this.first = new Map();
+		this.app = app; this.el = $('images'); this.editor = new ImageEditor(app); app.paint = new Paint(app); this.first = new Map();
 		app.bus.on('design:loaded', () => { this.first.clear(); this.build(); });
 		app.bus.on('toolkit:changed', () => this.build());
 		app.bus.on('design:changed', () => { if (this.was !== app.model.design.assets) this.build(); });
@@ -37,16 +38,16 @@ export class ImagesPanel {
 		if (!now && !this.el.offsetParent) { this.stale = true; return; }
 		this.stale = false;
 		const list = assets(d).images;
-		this.el.innerHTML = `<div class="im-open"><button class="btn primary" type="button" data-i="open">${icon('image')} Open a picture or PDF</button><small>JPG, PNG, WebP, GIF, SVG, PDF, BMP, TIFF, PSD, QOI, C code… You can also drop a file here, or paste.</small></div>
+		this.el.innerHTML = `<div class="im-open"><button class="btn primary" type="button" data-i="paint">${icon('brush')} Paint</button><button class="btn" type="button" data-i="open">${icon('image')} Open a picture or PDF</button><small>JPG, PNG, WebP, GIF, SVG, PDF, BMP, TIFF, PSD, QOI, C code… You can also drop a file here, or paste.</small></div>
 			<div class="row-btns two"><button class="btn" type="button" data-i="icon">${icon('pen')} Draw an icon</button><button class="btn" type="button" data-i="new">${icon('plus')} Empty picture</button><button class="btn" type="button" data-i="paste">${icon('copy')} Paste</button><button class="btn" type="button" data-i="svg">${icon('export')} SVG code</button></div>
 			<h3>In this design${list.length ? ` <small>${kb(list.reduce((a, r) => a + imageBytes(r), 0))}</small>` : ''}</h3>${list.length ? '<p class="hint"></p>' : '<p>No pictures yet. Open one, change it as you like, and press <b>Use in design</b>.</p>'}<div class="im-grid"></div>`;
-		const act = { open: () => this.pick(), icon: () => this.drawIcon(), new: () => this.blank(), paste: () => this.paste(), svg: () => this.svg() };
+		const act = { paint: () => this.app.paint.open(), open: () => this.pick(), icon: () => this.drawIcon(), new: () => this.blank(), paste: () => this.paste(), svg: () => this.svg() };
 		for (const b of this.el.querySelectorAll('[data-i]')) b.onclick = act[b.dataset.i];
 		const g = this.el.querySelector('.im-grid');
 		for (const r of list) {
 			const c = document.createElement('div'); c.className = 'im-card';
-			c.innerHTML = `<button type="button" class="im-pic" title="${esc(r.name)}"></button><div><b>${esc(r.id)}</b><small>${r.w} × ${r.h}, ${esc(pixelFormat(r.fmt).name)}, ${kb(imageBytes(r))}${r.frames.length > 1 ? `, ${r.frames.length} frames` : ''}</small></div><button type="button" class="mini" title="Edit">${icon('edit')}</button><button type="button" class="mini" title="Remove">${icon('trash')}</button>`;
-			const [pic, , ed, del] = c.children; pic.append(toCanvas(imageFrames(r)[0]));
+			c.innerHTML = `<button type="button" class="im-pic" title="${esc(r.name)}"></button><div><b>${esc(r.id)}</b><small>${r.w} × ${r.h}, ${esc(pixelFormat(r.fmt).name)}, ${kb(imageBytes(r))}${r.frames.length > 1 ? `, ${r.frames.length} frames` : ''}</small></div><button type="button" class="mini" title="Draw on it in Paint">${icon('brush')}</button><button type="button" class="mini" title="Edit: size, colours, effects">${icon('edit')}</button><button type="button" class="mini" title="Remove">${icon('trash')}</button>`;
+			const [pic, , pa, ed, del] = c.children; pa.onclick = () => this.app.paint.openImage(r.id); pic.append(toCanvas(imageFrames(r)[0]));
 			dragOut(this.app, pic, { name: r.id, tap: () => this.use(r.id), drop: (at) => this.use(r.id, at), size: () => [r.w, r.h], picture: () => { const c = pic.querySelector('canvas, img'); if (!c) return null; const o = document.createElement('canvas'); o.width = c.naturalWidth || c.width; o.height = c.naturalHeight || c.height; o.getContext('2d').drawImage(c, 0, 0); return o; } }); ed.onclick = () => this.edit(r.id); del.onclick = () => this.remove(r.id);
 			g.append(c);
 		}

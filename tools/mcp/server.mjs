@@ -189,7 +189,7 @@ async function handle(m) {
 		try {
 			let r = EXTRA[name] ? await EXTRA[name].run(args) : await run(name, args);
 			if (name === 'getDesign') r = noPictures(r);
-			if (r && r.mimeType === 'image/png') return { content: [{ type: 'image', data: r.image, mimeType: 'image/png' }, { type: 'text', text: r.events ? JSON.stringify({ screen: r.screen, events: r.events, values: r.values, variables: r.variables }) : `screen "${r.screen}", ${r.w} x ${r.h} pixels` }, ...(r.pictures || []).flatMap((q) => [{ type: 'text', text: `picture "${q.name}", ${q.w} x ${q.h}` }, { type: 'image', data: q.png, mimeType: 'image/png' }])] };
+			if (r && r.mimeType === 'image/png') return { content: [{ type: 'image', data: r.image, mimeType: 'image/png' }, { type: 'text', text: r.events ? JSON.stringify({ screen: r.screen, events: r.events, values: r.values, variables: r.variables }) : r.flashBytes ? JSON.stringify({ ...r, image: undefined, mimeType: undefined }) : `screen "${r.screen}", ${r.w} x ${r.h} pixels` }, ...(r.pictures || []).flatMap((q) => [{ type: 'text', text: `picture "${q.name}", ${q.w} x ${q.h}` }, { type: 'image', data: q.png, mimeType: 'image/png' }])] };
 			return { content: [{ type: 'text', text: JSON.stringify(r ?? null, null, 1) }] };
 		} catch (e) {
 			if (!(e instanceof ApiError)) log('error in', name, e.stack || e);

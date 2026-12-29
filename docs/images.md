@@ -19,6 +19,29 @@ flowchart LR
 
 Everything happens **on your device**. No picture is sent anywhere.
 
+
+## Paint
+
+![Paint with brushes, shapes, layers and a Hindi text](screens/paint.png)
+
+**Images → Paint** opens a sheet as big as your screen. The brush button on a picture card opens that picture.
+
+| Group | What is there |
+|---|---|
+| **Tools** | select a box or freely (then move, size, turn, copy it), fill, text in any language, eraser, pick a colour, move the sheet |
+| **Brushes** | pencil, brush, two calligraphy pens, airbrush, oil, crayon, marker, natural pencil, watercolour, highlighter |
+| **Shapes** | line, curve (draw it, then pull its two bends), polygon (tap the corners, then the first one again) and 27 more. A new shape stays loose: pull its corners, turn it with the round handle, change colour and size. The next step puts it down |
+| **Line and fill** | outline, fill, and *Smooth* off for hard pixels |
+| **Colours** | left button or finger = colour 1, right button = colour 2. Colour 2 also fills shapes and is what the eraser leaves on the background. The last row has your own and the theme's colours |
+| **Picture** | cut to the selection, size of the picture or the sheet, turn, mirror, delete |
+| **Layers** | up to 16, with a name, an opacity, an eye; Merge puts one on the one below |
+| **File** | new sheet, open, save as PNG, JPG, BMP or **.zlpaint** (with its layers), make an icon of it, go on in the picture editor |
+
+**Use in design** puts it on the screen as a picture. Two fingers zoom and move the sheet; Ctrl + wheel zooms.
+Keys: B brush, P pencil, E eraser, G fill, T text, I pick, S select, L free, R box, O oval, X swaps the colours, [ ] size, Shift = straight or even, Enter puts down, Esc takes back, Ctrl + Z / Y / C / X / V / A.
+
+The pixels are made by Studio itself, so a drawing is the same in every browser. For an AI: the command `paint` draws with the same tools and shows the result.
+
 ## Open a picture
 
 | Way | How |

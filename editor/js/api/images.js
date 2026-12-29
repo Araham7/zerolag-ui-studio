@@ -9,7 +9,8 @@ import * as F from '../image/formats.js';
 import { imageFrames, imageBytes, findImage } from '../image/store.js';
 import { putImage, putDrawnIcon, dropImage } from '../image/design.js';
 import { openBytes, openPdf } from '../image/open.js';
-import { encodeJPG, encodeWebP } from '../image/codecs.js';
+import { encodeJPG, encodeWebP, drawText } from '../image/codecs.js';
+import { newDoc, runSteps, flatten, TOOLS } from '../paint/core.js';
 import { unb64 } from '../core/text.js';
 import { encodePNG, toBase64 } from './png.js';
 
@@ -113,6 +114,21 @@ export function imageCommands({ fail, tkOf, screenOf, outside }) {
 				let fmt = a.format ? format(c, a.format, frames) : mono ? 'mono_page' : r.fmt;
 				if (!a.format && !F.pixelFormat(fmt).alpha && !mono && O.hasAlpha(frames[0].img)) fmt = 'argb8888';   /* the step made see-through parts */
 				return brief(say('Not changed', () => putImage(target(c), { id: r.id, name: a.name || r.name, fmt, frames, opts: look(a) })));
+			},
+		},
+		paint: {
+			description: 'Draw a picture with the brushes, shapes, text and layers of Paint, on a new sheet or on a picture of the design (id). steps run in order, places are pixels from the top left corner. Tools: ' + Object.entries(TOOLS).map(([k, t]) => `${k}${t ? ` (${t})` : ''}`).join('; ') + '. colour: any colour code, "none" for no line or fill. opacity 0..100, smooth: false = hard pixels. Example: [{"tool":"gradient","from":"#0ea5e9","to":"#e0f2fe","angle":90},{"tool":"shape","kind":"oval","x":20,"y":20,"w":60,"h":60,"fill":"gold","line":"none"},{"tool":"brush","points":[[0,90],[80,70],[160,95]],"size":12,"colour":"seagreen"}]. The answer has the picture, look at it. Unless place is false, a new picture comes on the screen in an image widget.',
+			input: obj({ id: { type: 'string', description: 'draw on this picture; leave out for a new sheet' }, name: { type: 'string' }, w: N('new sheet: width (the screen)', 1, O.MAX_SIDE), h: N('height', 1, O.MAX_SIDE), background: { type: 'string', description: 'colour of a new sheet, or "none" = see-through (default white)' },
+				steps: { type: 'array', items: { type: 'object', properties: { tool: { type: 'string', enum: Object.keys(TOOLS) } }, required: ['tool'] } }, format: { type: 'string', enum: [...zl, 'mono_page'] }, place: { type: 'boolean' }, x: N('left of the widget (0)'), y: N('top (0)'), screen: { type: 'string', description: 'screen id' } }, ['steps']),
+			async run(c, a) {
+				const D = c.model.design, d = D.display, r = a.id && recOf(c, a.id), mono = tkOf(c).mono, img = r && framesOf(r)[0].img;
+				let doc = r ? { w: r.w, h: r.h, layers: [{ name: 'Background', img, on: true, opa: 100 }], at: 0 } : null;
+				try { doc ||= newDoc(Math.round(a.w || (mono ? Math.min(128, d.w) : d.w)), Math.round(a.h || (mono ? Math.min(64, d.h) : d.h)), a.background ?? '#ffffff'); await runSteps(doc, a.steps, drawText); } catch (e) { fail(e.message + '.'); }
+				const m = flatten(doc.layers); if (m.w > O.MAX_SIDE || m.h > O.MAX_SIDE) fail(`The picture is ${m.w} x ${m.h}; ${O.MAX_SIDE} is the most.`); if (mono && (m.w > 128 || m.h > 64)) fail(`zerolag-ui lite takes pictures up to 128 x 64, this is ${m.w} x ${m.h}.`);
+				const frames = [{ img: m, ms: 100 }], fmt = a.format ? format(c, a.format, frames) : r && !(O.hasAlpha(m) && !F.pixelFormat(r.fmt).alpha) ? r.fmt : format(c, undefined, frames), s = screenOf(c, a.screen), def = tkOf(c).widgets.find((x) => x.type === 'image');
+				const widget = r || a.place === false || !def ? null : { id: c.model.uniqueId('image', c.model.allIds()), type: 'image', x: Math.round(a.x || 0), y: Math.round(a.y || 0), props: Object.fromEntries(def.props.map((p) => [p.key, p.default])), hidden: false, disabled: false };
+				const rec = say('Not drawn', () => putImage(target(c), { ...(r ? { id: r.id } : {}), name: a.name || r?.name || 'drawing', fmt, frames, opts: {}, ...(widget ? { place: { screen: s.id, widget } } : {}) })), seen = imageFrames(rec)[0];
+				return { ...brief(rec), layers: doc.layers.length, ...(widget ? { widget: widget.id, screen: s.id } : {}), image: toBase64(await encodePNG(new Uint8Array(seen.d.buffer, seen.d.byteOffset, seen.d.length), seen.w, seen.h, c.deflate)), mimeType: 'image/png' };
 			},
 		},
 		removeImage: {

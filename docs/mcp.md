@@ -70,6 +70,7 @@ All [Command API](api.md#commands) commands are tools, with the same names, desc
 | `convertColor` | one colour in every notation, with RGB565 for C code |
 | `bringInside` | after a change of board: brings widgets back onto the screen |
 | `setLook` | gradients, shadows, outlines, borders and corners of one widget, also for pressed, checked, focused and disabled |
+| `paint` | draws a picture with 11 brushes, 27 shapes, fill, gradient, text in any language and layers, and shows it |
 | `groupWidgets`, `moveGroup` | several widgets as one: group them, move them together |
 | `setParent` | widgets into tabs, windows, cards, menus and rows; `renderPreview` with `pages: { "tabs": 1 }` shows the second tab |
 | `arrangeGrid` | widgets into equal cells |

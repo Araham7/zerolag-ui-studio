@@ -58,6 +58,7 @@ accordion: back@surface Background, border Lines, muted Arrows, edge Frame
 tooltip: back Background, edge Frame
 tabview: primary Chosen tab, on Its text, surface2 Tab bar, back Page, edge Frame
 tileview: back Background, edge Frame
+paint: primary Chosen tool, back@surface Background, edge Frame
 dots: primary Current dot, muted Other dots, back Background, edge Frame
 statusbar: back@surface Background, success Battery, danger Battery when low, edge Frame
 menu: surface Page, border Lines, back Background, edge Frame

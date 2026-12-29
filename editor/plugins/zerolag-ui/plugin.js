@@ -1,5 +1,5 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* zerolag-ui toolkit plugin: the 88 widgets of zerolag-ui (names, groups,
+/* zerolag-ui toolkit plugin: the 89 widgets of zerolag-ui (names, groups,
  * create functions and main settings taken from zerolag-ui's docs/widgets.md)
  * and its 20 ready themes (colors from zerolag-ui's theme presets). */
 
@@ -110,6 +110,7 @@ const widgets = [
 	W('signal', 'Signal bars', 'Gauges and indicators', 'zl_ui_signal_create', 28, 20, [N('bars', 'Bars', 3, 0, 4)]),
 	W('thermometer', 'Thermometer', 'Gauges and indicators', 'zl_ui_thermometer_create', 36, 120, RANGE(24, -10, 50)),
 	W('compass', 'Compass', 'Gauges and indicators', 'zl_ui_compass_create', 100, 100, [N('heading', 'Heading', 45, 0, 359)]),
+	W('paint', 'Drawing pad', 'Text input', 'zl_ui_paint_create', 240, 220, [S('tool', 'Tool at start', 'pen', ['pen', 'spray', 'eraser', 'fill', 'line', 'box', 'circle']), C('colour', 'Pen colour', '#111111'), N('size', 'Pen size', 3, 1, 60), C('paper', 'Paper', '#ffffff'), B('bar', 'Tool bar', true), B('undo', 'Undo (needs as much memory again)', true)]),
 	W('canvas', 'Canvas', 'Gauges and indicators', 'zl_ui_canvas_create', 120, 80),
 
 	/* 9. Readings and notices (4) */

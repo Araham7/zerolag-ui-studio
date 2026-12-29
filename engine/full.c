@@ -464,6 +464,23 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		zl_ui_set_value(o, I("value", 0), false);
 		zl_ui_drive_set_timeout(o, (uint32_t)I("timeout", 1000));
 	}
+	else if (IS("paint")) {                              /* the sheets take turns in this memory */
+		static uint16_t mem[3 << 20];
+		static size_t at;
+		static const char *const T[] = { "pen", "spray", "eraser", "fill", "line", "box", "circle" };
+		int bar = I("bar", 1) ? zl_ui_paint_bar_height() : 0, sw = w->w, sh = w->h - bar;
+		size_t n = sw > 0 && sh > 0 ? (size_t)sw * (size_t)sh : 0;
+		if (n * 2 > sizeof mem / sizeof *mem) n = 0;
+		if (at + n * 2 > sizeof mem / sizeof *mem) at = 0;
+		o = zl_ui_paint_create(scr, sw, sh, n ? mem + at : NULL, I("undo", 1) && n ? mem + at + n : NULL);
+		at += n * 2;
+		if (!bar) zl_ui_paint_set_bar(o, false);
+		zl_ui_paint_set_tool(o, (uint8_t)pick(S("tool", "pen"), T, 7, 0));
+		zl_ui_paint_set_color(o, zs_c(w, "colour", 0x111111));
+		zl_ui_paint_set_size(o, I("size", 3));
+		zl_ui_paint_set_back(o, zs_c(w, "paper", 0xffffff));
+		zl_ui_paint_clear(o);
+	}
 	else if (IS("canvas")) o = zl_ui_canvas_create(scr, 160, 120, canvas_px);
 	else if (IS("qrcode")) {
 		static const char *const L[] = { "low", "medium", "quarter", "high" };

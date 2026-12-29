@@ -147,7 +147,7 @@ export const FULL_VARS = {
 export const FULL_EVENTS = new Set(['button', 'checkbox', 'radio', 'switch', 'chip', 'imgbutton', 'table', 'slider', 'range', 'arc', 'knob', 'spinbox', 'rating',
 	'segmented', 'colorpicker', 'joystick', 'textarea', 'keyboard', 'buttons', 'list', 'dropdown', 'roller', 'accordion', 'tabview',
 	'tileview', 'menu', 'window', 'msgbox', 'calendar', 'scrollbar', 'alert', 'appbar', 'bottomnav', 'settings_row', 'tile', 'shade',
-	'pin', 'swipe', 'alarms', 'scope', 'drive', 'splitview', 'drawer', 'popup', 'carousel', 'wizard', 'sidetabs']);
+	'pin', 'swipe', 'alarms', 'scope', 'drive', 'paint', 'splitview', 'drawer', 'popup', 'carousel', 'wizard', 'sidetabs']);
 
 /* the theme, with the design's own colours in it */
 function themeCode(ir) {
@@ -552,6 +552,18 @@ function widget(w, use, ir) {
 		add(`zl_ui_set_value(o, ${v}, false);`);
 		add(`zl_ui_drive_set_timeout(o, ${I('timeout', 1000) >>> 0}u);`);
 		break;
+	case 'paint': {
+		const bar = I('bar', 1), [sw, sh] = innerSize(w), H = bar ? `${sh} - zl_ui_paint_bar_height()` : String(sh), hold = `ui_sheet_${w.id}`;
+		add(`static uint16_t *${hold}, *${hold}_undo;   ${ccom('the drawing stays when the screen changes')}`);
+		add(`bool fresh = !${hold};`);
+		add(`if (fresh) { ${hold} = UI_MALLOC(${sw} * ${sh} * 2);${I('undo', 1) ? ` ${hold}_undo = UI_MALLOC(${sw} * ${sh} * 2);` : ''} }`);
+		add(`o = zl_ui_paint_create(scr, ${sw}, ${H}, ${hold}, ${hold}_undo);`);
+		if (!bar) add('zl_ui_paint_set_bar(o, false);');
+		add(`zl_ui_paint_set_tool(o, ZL_UI_PAINT_${(['spray', 'eraser', 'fill', 'line', 'box', 'circle'].includes(p.tool) ? p.tool : 'pen').toUpperCase()});`);
+		add(`zl_ui_paint_set_color(o, ${hex6(cColor(p.colour, 0x111111))});`); add(`zl_ui_paint_set_size(o, ${I('size', 3)});`);
+		add(`zl_ui_paint_set_back(o, ${hex6(cColor(p.paper, 0xffffff))});`); add('if (fresh) zl_ui_paint_clear(o);');
+		break;
+	}
 	case 'canvas':
 		use.canvas = true;
 		add('o = zl_ui_canvas_create(scr, 160, 120, ui_sample_canvas);   ' + ccom('160x120 XRGB8888 pixels you draw into'));
@@ -661,7 +673,8 @@ export function emitFull(ir) {
 	});
 
 	const big = known.some((w) => w.type === 'image' && w.p.file);
-	if (big) extras.push('/* pictures from files are too big for the widgets\' pool. Other memory, such as PSRAM: define UI_MALLOC(n) for the build */', '#ifndef UI_MALLOC', '#define UI_MALLOC malloc', '#endif', 'static void *ui_file_memory(size_t n) { return UI_MALLOC(n); }', '');
+	if (big || known.some((w) => w.type === 'paint')) extras.push('/* too big for the widgets\' pool: pictures from files, drawing pads. Other memory, such as PSRAM: define UI_MALLOC(n) for the build */', '#ifndef UI_MALLOC', '#define UI_MALLOC malloc', '#endif', '');
+	if (big) extras.push('static void *ui_file_memory(size_t n) { return UI_MALLOC(n); }', '');
 	const curveLines = curves(D).map((c, i) => `\tzl_ui_ease_curve(${i}, ${c.map((v) => (v / 1000).toFixed(3) + 'f').join(', ')});`);
 	const fonts = fontCode(ir);
 	const rows = ir.display.rows;   /* display shape: visible span per row, or null */
@@ -790,7 +803,7 @@ export function emitFull(ir) {
 	const fill = ['\tzl_ui_set_pad(scr, 0, 0);', '\tzl_ui_set_flag(scr, ZL_UI_SCROLLABLE, false);', ...(rtlLangs(D).length ? [`\tzl_ui_set_rtl(scr, ${rtlLangs(D).map((i) => 'zl_ui_tr_lang() == ' + i).join(' || ')});`] : [])];
 
 	const c = [genHeader('ui_gen.c', ir, 'your UI as C code. Written new on every export: do not edit, put your code in ui_user.c.'), '',
-		'#include "ui_gen.h"', ...(does('snapshot') ? ['#include <stdio.h>'] : []), ...(does('snapshot') || big ? ['#include <stdlib.h>'] : []), ...(does('snapshot') || pins.length || scopes.length ? ['#include <string.h>'] : []), '', '#if defined(__GNUC__) || defined(__clang__)', '#define UI_WEAK __attribute__((weak))', '#else',
+		'#include "ui_gen.h"', ...(does('snapshot') ? ['#include <stdio.h>'] : []), ...(does('snapshot') || big || known.some((w) => w.type === 'paint') ? ['#include <stdlib.h>'] : []), ...(does('snapshot') || pins.length || scopes.length ? ['#include <string.h>'] : []), '', '#if defined(__GNUC__) || defined(__clang__)', '#define UI_WEAK __attribute__((weak))', '#else',
 		'#define UI_WEAK   /* no weak symbols: write every ui_on_... in ui_user.c */', '#endif', '',
 		...(rows ? ['/* the rows the glass shows: x0, x1 (x1 not included) for each of the ' + ir.display.h + ' rows */',
 			'const uint16_t ui_visible_rows[2 * UI_SCREEN_H] = {',

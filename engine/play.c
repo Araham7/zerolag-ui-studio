@@ -195,7 +195,7 @@ int zs_play_do(int i, int op, int v, const char *txt)
 	zl_ui_obj *o = zs_full_obj(i);
 	if (!o || i >= sc[cur].n) return -1;
 	const char *t = sc[cur].wd[i].type;
-	if (op >= 12 && op <= 22) {
+	if (op >= 12 && op <= 23) {
 		const zs_widget *w = &sc[cur].wd[i];
 		bool chart = !strcmp(t, "chart") || !strcmp(t, "sparkline"), scope = !strcmp(t, "scope");
 		if (op == 12 && chart) zl_ui_chart_push(o, v >> 16 & 3, (int16_t)(v & 0xffff));
@@ -206,6 +206,8 @@ int zs_play_do(int i, int op, int v, const char *txt)
 		else if (op == 17 && !strcmp(t, "alarms")) zl_ui_alarms_gone(o, v);
 		else if (op == 18 && !strcmp(t, "alarms")) zl_ui_alarms_ack(o, v);
 		else if (op == 19 && chart) { for (int k = 0; k < (*t == 'c' ? zs_i(w, "series", 1) : 1); k++) for (int n = 0; n < zs_i(w, "points", 12); n++) zl_ui_chart_set(o, k, n, (int16_t)zs_i(w, "min", 0)); }
+		else if (op == 19 && !strcmp(t, "paint")) zl_ui_paint_clear(o);
+		else if (op == 23 && !strcmp(t, "paint")) zl_ui_paint_undo(o);
 		else if (op == 19 && scope) zl_ui_scope_clear(o);
 		else if (op == 19 && !strcmp(t, "log")) zl_ui_log_clear(o);
 		else if (op == 20 && !strcmp(t, "pin")) zl_ui_pin_result(o, v != 0);

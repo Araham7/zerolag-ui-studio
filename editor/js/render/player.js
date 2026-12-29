@@ -102,7 +102,7 @@ export class Player {
 			return a.do === 'log' ? act(15, LOG_KINDS.indexOf(a.level || 'normal')) : act(16, a.id << 2 | ALARM_LEVELS.indexOf(a.level || 'error'));
 		}
 		if (a.do === 'tint') return act(22, a.value ? parseInt(a.value.slice(1), 16) : -1);
-		return act({ alarm_gone: 17, alarm_ack: 18, clear: 19, pin_ok: 20, pin_bad: 20, pin_clear: 21 }[a.do], { alarm_gone: a.id, alarm_ack: a.id ?? -1, pin_ok: 1 }[a.do] ?? 0);
+		return act({ alarm_gone: 17, alarm_ack: 18, clear: 19, undo: 23, pin_ok: 20, pin_bad: 20, pin_clear: 21 }[a.do], { alarm_gone: a.id, alarm_ack: a.id ?? -1, pin_ok: 1 }[a.do] ?? 0);
 	}
 	/* as ui_take_picture(): a widget or the screen, { w, h, rgba, name } */
 	snapshot(id, name) {

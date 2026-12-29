@@ -34,6 +34,7 @@ export const nested = () => base('Nested', [
 		W('po', 'popup', 20, 60, 200, 160, { title: 'Really?', open: true }), W('pb', 'button', 40, 130, 90, 40, { text: 'Yes' }, { parent: 'po' })]],
 	['langs', [
 		W('kl1', 'keyboard', 0, 0, 240, 100, { langs: 'hi, bn, en' }), W('kl2', 'keyboard', 0, 105, 240, 100, { langs: 'ur' }), W('urd', 'textarea', 0, 210, 240, 40, { text: 'اردو' }), W('kl3', 'keyboard', 0, 255, 240, 65, { langs: 'fr,de' })]],
+	['pads', [W('pd', 'paint', 0, 0, 240, 200, {}), W('pe', 'paint', 10, 205, 120, 100, { bar: false, undo: false, paper: '#223344', tool: 'line' }), W('pu', 'button', 140, 210, 90, 40, { text: 'Undo' }, { actions: [{ when: 'click', do: 'undo', to: 'pd' }, { when: 'click', do: 'clear', to: 'pe' }] })]],
 	['zh', [W('kl4', 'keyboard', 0, 0, 240, 150, { langs: 'zh, ko, ja' }), W('kl5', 'keyboard', 0, 160, 240, 150, { langs: 'ta, en', mode: 'symbols' })]],
 	['two', [W('jo', 'joystick', 10, 10, 90, 90, {}, { bind: { value: 'jx', value2: 'jy' } }), W('ra', 'range', 10, 120, 200, 24, {}, { bind: { value2: 'jy' } }), W('hu', 'colorpicker', 120, 10, 100, 100, {}, { bind: { value: 'jh' } }), W('say', 'label', 10, 160, 200, 24, { text: '{jx} {jy} {jh}' })]],
 ], { variables: ['jx', 'jy', 'jh'].map((id, i) => ({ id, type: 'number', value: i * 50 })) });

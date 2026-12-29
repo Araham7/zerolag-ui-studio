@@ -32,13 +32,13 @@ export const DO = {
 	film: ['Play an animation', 'film'], film_back: ['Play an animation backwards', 'film'], film_stop: ['Stop an animation', 'film'],
 	select: ['Select a text', 'field'], copy: ['Copy a text', 'field'], cut: ['Cut a text', 'field'], paste: ['Paste into a text area', 'field'],
 	keys: ['Knob or keys move in a group', 'group'], snapshot: ['Take a picture of the screen', 'picture'], monitor: ['Show or hide the speed monitor', ''],
-	push: ['Add a value to a chart', 'chart'], clear: ['Empty a chart or log', 'clear'], log: ['Write a line in a log', 'log'],
+	push: ['Add a value to a chart', 'chart'], clear: ['Empty a chart, log or drawing', 'clear'], undo: ['Undo in a drawing pad', 'pad'], log: ['Write a line in a log', 'log'],
 	alarm: ['Raise an alarm', 'alarms'], alarm_gone: ['An alarm is over', 'alarms'], alarm_ack: ['Alarms are seen', 'alarms'],
 	pin_ok: ['Say: the PIN is right', 'pin'], pin_bad: ['Say: the PIN is wrong', 'pin'], pin_clear: ['Empty the PIN', 'pin'],
 	tint: ['Colour a picture', 'image'],
 };
 /* "to" is one of these widgets */
-export const TO_TYPES = { chart: ['chart', 'sparkline', 'scope'], clear: ['chart', 'sparkline', 'scope', 'log'], log: ['log'], alarms: ['alarms'], pin: ['pin'], image: ['image'] };
+export const TO_TYPES = { chart: ['chart', 'sparkline', 'scope'], clear: ['chart', 'sparkline', 'scope', 'log', 'paint'], pad: ['paint'], log: ['log'], alarms: ['alarms'], pin: ['pin'], image: ['image'] };
 export const LOG_KINDS = ['normal', 'dim', 'ok', 'warn', 'error'], ALARM_LEVELS = ['info', 'warning', 'error'];
 /* how many lines a chart has */
 export const seriesOf = (w) => (w?.type === 'chart' ? Math.max(1, Math.min(4, w.props?.series ?? 1)) : w?.type === 'scope' ? Math.max(1, Math.min(4, String(w.props?.traces ?? 'Temp\nLoad').split('\n').filter(Boolean).length)) : 1);
@@ -149,7 +149,8 @@ export function actionCode(design, a, cstr) {
 		const text = (f) => { const ids = varsIn(design, a.value); return ids.length ? `{ static zl_ui_var *const v[] = { ${ids.map((x) => '&ui_var_' + x).join(', ')} }; char t[160]; ${f(`ui_fill_text(t, sizeof t, ${cstr(numberVars(a.value, ids))}, v, ${ids.length})`)} }` : f(cstr(a.value)); };
 		const go = (c) => `if (${o}) ${c}`;
 		if (a.do === 'push') return go(t === 'scope' ? `{ ${pushes(a).map(([s, v]) => `ui_scope_values_${a.to}[${s}] = (int16_t)(${num(v)});`).join(' ')} zl_ui_scope_add(${o}, ui_scope_values_${a.to}); }` : `{ ${pushes(a).map(([s, v]) => `zl_ui_chart_push(${o}, ${s}, (int16_t)(${num(v)}));`).join(' ')} }`);
-		if (a.do === 'clear') return go(t === 'log' ? `zl_ui_log_clear(${o});` : t === 'scope' ? `zl_ui_scope_clear(${o});` : `for (int s = 0; s < ${t === 'chart' ? w.props.series ?? 1 : 1}; s++) for (int i = 0; i < ${w.props.points ?? (t === 'chart' ? 12 : 16)}; i++) zl_ui_chart_set(${o}, s, i, ${Math.trunc(w.props.min ?? (t === 'chart' ? 0 : 30))});`);
+		if (a.do === 'undo') return go(`zl_ui_paint_undo(${o});`);
+		if (a.do === 'clear') return go(t === 'paint' ? `zl_ui_paint_clear(${o});` : t === 'log' ? `zl_ui_log_clear(${o});` : t === 'scope' ? `zl_ui_scope_clear(${o});` : `for (int s = 0; s < ${t === 'chart' ? w.props.series ?? 1 : 1}; s++) for (int i = 0; i < ${w.props.points ?? (t === 'chart' ? 12 : 16)}; i++) zl_ui_chart_set(${o}, s, i, ${Math.trunc(w.props.min ?? (t === 'chart' ? 0 : 30))});`);
 		if (a.do === 'log') return go(text((x) => `zl_ui_log_add(${o}, ZL_UI_LOG_${(a.level || 'normal').toUpperCase()}, ${x});`));
 		if (a.do === 'alarm') return go(text((x) => `zl_ui_alarms_raise(${o}, ${a.id}, ZL_UI_ALARM_${(a.level || 'error').toUpperCase()}, ${x}, "");`));
 		if (a.do === 'alarm_gone') return go(`zl_ui_alarms_gone(${o}, ${a.id});`);

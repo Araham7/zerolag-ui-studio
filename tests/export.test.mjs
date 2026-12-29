@@ -1,6 +1,6 @@
 // © 2026 Araham Abeddin. Licensed under the Apache License 2.0.
 // Checks EXPORTED code against the preview. For example designs that use every
-// widget (full: all 88 widgets in all 20 themes; lite: all 51 widgets in the 3
+// widget (full: all 89 widgets in all 20 themes; lite: all 51 widgets in the 3
 // OLED colors, 128x64 and 128x32), Studio's generator writes ui_gen.c /
 // ui_gen.h / ui_user.c, the PC's C compiler builds them with zerolag-ui's own
 // simulator ports, and every screen must have the same pixels as the

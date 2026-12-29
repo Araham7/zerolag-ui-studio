@@ -297,6 +297,10 @@ Choose a **Keyboard**, then **Languages**, *Add a language*. There are 70: Hindi
 
 Try it: `editor/?example=keyboards`. For an AI: the setting `langs`, for example `"en, hi, bn, ur"`.
 
+## A pad to draw on
+
+The widget **Drawing pad** lets the person at the board draw with a finger: pen, spray, eraser, bucket, line, box, circle, colours, size, undo, clear. Without its tool bar you set the pen in Properties and give buttons the events *Undo in a drawing pad* and *Empty a chart, log or drawing*; *Take a picture* of the pad saves the drawing on the SD card. It needs 2 bytes of heap for each pixel, twice with undo: 240 x 200 is 188 KB, so PSRAM (define `UI_MALLOC`). To draw pictures for your design yourself, see [Paint](images.md#paint).
+
 ## Spacing
 
 ![Padding and margins of a card](screens/spacing.png)

@@ -143,7 +143,7 @@ The MCP server has `addImage`, `addImageFile`, `editImage`, `convertImage`, `rem
 - One picture: 4096 x 4096 in the editor, 6 MB of board pixels in a design; the preview takes 8 MB of own fonts, icons and pictures together.
 - A design keeps the picture as the board has it. Until you close the tab, **Edit** goes back to the first picture; later it edits the saved one, so keep your original file.
 - Pictures of the design are built into the program. An Image widget can also read a JPG, PNG or BMP file, or play a GIF, from the SD card (*File on the board*, see [editor.md](editor.md#pictures-charts-tables)).
-- The **Text** tool writes Latin, Greek, Cyrillic, Hindi, Marathi, Bangla, Urdu, Arabic, Punjabi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Thai and Hebrew. Chinese, Japanese and Korean are not in it (their fonts are many megabytes): paste such a text as a picture.
+- The **Text** tool writes Latin, Greek, Cyrillic, Hindi, Marathi, Bangla, Urdu, Arabic, Punjabi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Sinhala, Thai, Lao, Khmer, Burmese, Tibetan and Hebrew. Chinese, Japanese and Korean are not in it (their fonts are many megabytes): paste such a text as a picture.
 - Hindi, Urdu and similar **text inside an SVG file** can have its signs in the wrong place: turn the text into paths in the drawing program first.
 - Checked on the PC and in the browser, pixel for pixel; no picture test was made on a real display yet.
 

@@ -33,7 +33,7 @@ Same text = same picture, so a screen that did not change is not drawn again.
 
 | | |
 |---|---|
-| Engine file | `editor/wasm/zerolag-ui.wasm`, about 500 KB, full + lite and the icon fonts in one file. `zerolag-ui-world.wasm` (3 MB, 1.3 MB over the net) adds the fonts of 20+ scripts, `zerolag-ui-cjk.wasm` (4.3 MB, 2.1 MB) also Chinese, Japanese, Korean. The editor loads those two only when a text needs them |
+| Engine file | `editor/wasm/zerolag-ui.wasm`, about 700 KB, full + lite and the icon fonts in one file. `zerolag-ui-world.wasm` (3.9 MB, 1.6 MB over the net) adds the fonts of 25 scripts, `zerolag-ui-cjk.wasm` (5.3 MB, 2.5 MB) also Chinese, Japanese, Korean. The editor loads those two only when a text needs them |
 | Imports | none (no Emscripten JS glue, no WASI): loaded with plain `WebAssembly.instantiate` |
 | Memory | no malloc: a 2 MB object pool, a 40-line draw buffer, 4 MB for own fonts and icons, and the RGBA picture are static |
 | Biggest screen | 2048 px wide, 2048 x 1600 pixels; bigger custom screens use the JS drawing |

@@ -1,10 +1,10 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* MEASURED by tools/measure-sizes.mjs on 2026-12-29 with zerolag-ui 2af3ef5. Do not edit by hand. */
+/* MEASURED by tools/measure-sizes.mjs on 2026-12-29 with zerolag-ui 5d31de0. Do not edit by hand. */
 export default {
  "measured": "2026-12-29",
- "zerolagUi": "2af3ef5",
+ "zerolagUi": "5d31de0",
  "fonts": {
-  "shaper": 28927,
+  "shaper": 32675,
   "thai_words": 135728,
   "icons_16": 24402,
   "icons_24": 38851,
@@ -35,20 +35,28 @@ export default {
   "hebr_16": 5298,
   "jpan": 13260,
   "jpan_16": 407193,
+  "khmr": 27792,
+  "khmr_16": 25723,
   "knda": 26426,
   "knda_16": 29257,
   "kore": 10432,
   "kore_16": 267354,
+  "lao": 6716,
+  "lao_16": 5532,
   "latn": 13824,
   "latn_14": 107691,
   "latn_16": 127757,
   "latn_20": 170035,
   "mlym": 22152,
   "mlym_16": 28175,
+  "mymr": 68224,
+  "mymr_16": 39237,
   "nast": 408056,
   "nast_20": 75401,
   "orya": 13642,
   "orya_16": 30345,
+  "sinh": 8640,
+  "sinh_16": 24334,
   "taml": 8922,
   "taml_16": 19311,
   "telu": 39200,
@@ -57,7 +65,9 @@ export default {
   "thai_16": 5942,
   "thai_20": 7839,
   "thai_28": 12409,
-  "shaper_ram": 28441
+  "tibt": 338972,
+  "tibt_16": 76201,
+  "shaper_ram": 28729
  },
  "full": {
   "arch": "Cortex-M4F (STM32F4), arm-none-eabi-gcc -Os",
@@ -69,104 +79,104 @@ export default {
   "harnessRam": 7936,
   "type": {
    "container": {
-    "flash": 16,
+    "flash": 0,
     "ram": 0,
     "alone": 56
    },
    "card": {
-    "flash": 4,
+    "flash": 0,
     "ram": 0,
-    "alone": 5216
+    "alone": 5472
    },
    "accordion": {
-    "flash": 320,
+    "flash": 384,
     "ram": 0,
-    "alone": 7440
+    "alone": 7888
    },
    "tabview": {
-    "flash": 392,
+    "flash": 328,
     "ram": 0,
-    "alone": 17720
+    "alone": 17976
    },
    "tileview": {
-    "flash": 36,
+    "flash": 0,
     "ram": 0,
     "alone": 340
    },
    "menu": {
     "flash": 456,
     "ram": 0,
-    "alone": 8544
+    "alone": 8928
    },
    "window": {
     "flash": 320,
     "ram": 0,
-    "alone": 6112
+    "alone": 6496
    },
    "groupbox": {
-    "flash": 8,
+    "flash": 72,
     "ram": 0,
-    "alone": 14664
+    "alone": 15112
    },
    "gridbox": {
-    "flash": 1612,
+    "flash": 1548,
     "ram": 0,
     "alone": 1652
    },
    "splitview": {
-    "flash": 64,
+    "flash": 0,
     "ram": 0,
-    "alone": 14660
+    "alone": 15044
    },
    "drawer": {
-    "flash": 64,
+    "flash": 0,
     "ram": 0,
-    "alone": 14724
+    "alone": 15044
    },
    "popup": {
-    "flash": 72,
+    "flash": 8,
     "ram": 0,
-    "alone": 14728
+    "alone": 15048
    },
    "carousel": {
-    "flash": 192,
+    "flash": 128,
     "ram": 0,
-    "alone": 14852
+    "alone": 15172
    },
    "wizard": {
     "flash": 260,
     "ram": 0,
-    "alone": 16160
+    "alone": 16480
    },
    "sidetabs": {
-    "flash": 76,
+    "flash": 12,
     "ram": 0,
-    "alone": 14748
+    "alone": 15004
    },
    "label": {
-    "flash": 8,
+    "flash": 0,
     "ram": 0,
-    "alone": 5356
+    "alone": 5612
    },
    "button": {
-    "flash": 72,
+    "flash": 0,
     "ram": 0,
-    "alone": 5604
+    "alone": 5860
    },
    "checkbox": {
     "flash": 0,
     "ram": 0,
-    "alone": 6372
+    "alone": 6756
    },
    "radio": {
     "flash": 4,
     "ram": 0,
-    "alone": 6368
+    "alone": 6752
    },
    "switch": {
     "flash": 0,
     "ram": 0,
-    "alone": 6300
+    "alone": 6620
    },
    "led": {
     "flash": 448,
@@ -181,15 +191,15 @@ export default {
    "badge": {
     "flash": 248,
     "ram": 0,
-    "alone": 9320
+    "alone": 9768
    },
    "chip": {
     "flash": 316,
     "ram": 0,
-    "alone": 5348
+    "alone": 5732
    },
    "image": {
-    "flash": 1544,
+    "flash": 1480,
     "ram": 0,
     "alone": 6799
    },
@@ -199,29 +209,29 @@ export default {
     "alone": 1384
    },
    "arctext": {
-    "flash": 1796,
+    "flash": 1732,
     "ram": 0,
     "alone": 7451
    },
    "icon": {
-    "flash": 65,
+    "flash": 0,
     "ram": 0,
-    "alone": 5095
+    "alone": 5351
    },
    "qrcode": {
-    "flash": 3816,
+    "flash": 3752,
     "ram": 0,
-    "alone": 8264
+    "alone": 8648
    },
    "barcode": {
-    "flash": 2504,
+    "flash": 2440,
     "ram": 0,
-    "alone": 6956
+    "alone": 7340
    },
    "avatar": {
-    "flash": 188,
+    "flash": 124,
     "ram": 0,
-    "alone": 5216
+    "alone": 5600
    },
    "line": {
     "flash": 640,
@@ -229,7 +239,7 @@ export default {
     "alone": 1739
    },
    "slider": {
-    "flash": 16,
+    "flash": 0,
     "ram": 0,
     "alone": 2468
    },
@@ -246,187 +256,187 @@ export default {
    "arc": {
     "flash": 16,
     "ram": 0,
-    "alone": 15600
+    "alone": 15952
    },
    "knob": {
-    "flash": 80,
+    "flash": 16,
     "ram": 0,
-    "alone": 15600
+    "alone": 15952
    },
    "progress_ring": {
-    "flash": 80,
+    "flash": 16,
     "ram": 0,
-    "alone": 15600
+    "alone": 15952
    },
    "spinbox": {
-    "flash": 192,
+    "flash": 256,
     "ram": 0,
-    "alone": 10244
+    "alone": 10692
    },
    "rating": {
-    "flash": 328,
+    "flash": 264,
     "ram": 0,
     "alone": 2100
    },
    "segmented": {
     "flash": 776,
     "ram": 0,
-    "alone": 16608
+    "alone": 16992
    },
    "stepper": {
-    "flash": 584,
+    "flash": 520,
     "ram": 0,
-    "alone": 7780
+    "alone": 8132
    },
    "colorpicker": {
-    "flash": 1228,
+    "flash": 1164,
     "ram": 0,
     "alone": 7039
    },
    "joystick": {
-    "flash": 996,
+    "flash": 932,
     "ram": 0,
-    "alone": 5252
+    "alone": 5604
    },
    "spinner": {
-    "flash": 392,
+    "flash": 328,
     "ram": 0,
     "alone": 5847
    },
    "level": {
-    "flash": 452,
+    "flash": 388,
     "ram": 0,
     "alone": 1480
    },
    "textarea": {
     "flash": 2504,
     "ram": 0,
-    "alone": 7748
+    "alone": 8132
    },
    "keyboard": {
-    "flash": 3552,
+    "flash": 3488,
     "ram": 40,
-    "alone": 15052
+    "alone": 15308
    },
    "buttons": {
-    "flash": 0,
+    "flash": 20,
     "ram": 0,
-    "alone": 10432
+    "alone": 10880
    },
    "list": {
     "flash": 8,
     "ram": 0,
-    "alone": 6060
+    "alone": 6444
    },
    "dropdown": {
-    "flash": 144,
+    "flash": 80,
     "ram": 0,
-    "alone": 15912
+    "alone": 16232
    },
    "roller": {
-    "flash": 276,
+    "flash": 212,
     "ram": 0,
-    "alone": 16108
+    "alone": 16364
    },
    "tooltip": {
-    "flash": 572,
+    "flash": 508,
     "ram": 0,
-    "alone": 5856
+    "alone": 6112
    },
    "dots": {
-    "flash": 76,
+    "flash": 12,
     "ram": 0,
     "alone": 508
    },
    "statusbar": {
-    "flash": 256,
+    "flash": 192,
     "ram": 0,
-    "alone": 11044
+    "alone": 11428
    },
    "msgbox": {
-    "flash": 416,
+    "flash": 352,
     "ram": 0,
-    "alone": 12052
+    "alone": 12372
    },
    "toast": {
     "flash": 248,
     "ram": 0,
-    "alone": 5604
+    "alone": 6052
    },
    "chart": {
-    "flash": 64,
+    "flash": 0,
     "ram": 0,
-    "alone": 11176
+    "alone": 11432
    },
    "sparkline": {
-    "flash": 128,
+    "flash": 64,
     "ram": 0,
-    "alone": 11176
+    "alone": 11496
    },
    "pie": {
     "flash": 408,
     "ram": 0,
-    "alone": 12584
+    "alone": 12936
    },
    "heatmap": {
-    "flash": 476,
+    "flash": 412,
     "ram": 4096,
     "alone": 712
    },
    "table": {
     "flash": 1156,
     "ram": 0,
-    "alone": 5704
+    "alone": 6024
    },
    "calendar": {
     "flash": 1812,
     "ram": 0,
-    "alone": 8748
+    "alone": 9100
    },
    "gauge": {
     "flash": 956,
     "ram": 0,
-    "alone": 13648
+    "alone": 14000
    },
    "scale": {
     "flash": 632,
     "ram": 0,
-    "alone": 8040
+    "alone": 8392
    },
    "clock": {
-    "flash": 1172,
+    "flash": 1108,
     "ram": 0,
-    "alone": 10203
+    "alone": 10555
    },
    "segment_display": {
-    "flash": 928,
+    "flash": 864,
     "ram": 0,
     "alone": 3880
    },
    "battery": {
     "flash": 12,
     "ram": 0,
-    "alone": 4692
+    "alone": 5044
    },
    "signal": {
-    "flash": 16,
+    "flash": 0,
     "ram": 0,
     "alone": 576
    },
    "thermometer": {
-    "flash": 592,
+    "flash": 528,
     "ram": 0,
-    "alone": 7976
+    "alone": 8328
    },
    "compass": {
-    "flash": 860,
+    "flash": 796,
     "ram": 0,
-    "alone": 12552
+    "alone": 12904
    },
    "paint": {
-    "flash": 4088,
+    "flash": 4024,
     "ram": 0,
-    "alone": 14707
+    "alone": 15059
    },
    "canvas": {
     "flash": 324,
@@ -434,14 +444,14 @@ export default {
     "alone": 628
    },
    "marquee": {
-    "flash": 1008,
+    "flash": 944,
     "ram": 0,
-    "alone": 6376
+    "alone": 6696
    },
    "bignum": {
     "flash": 1084,
     "ram": 0,
-    "alone": 5624
+    "alone": 5944
    },
    "scrollbar": {
     "flash": 1276,
@@ -449,69 +459,69 @@ export default {
     "alone": 2688
    },
    "alert": {
-    "flash": 1232,
+    "flash": 1168,
     "ram": 0,
-    "alone": 5584
+    "alone": 5968
    },
    "appbar": {
     "flash": 560,
     "ram": 0,
-    "alone": 6160
+    "alone": 6608
    },
    "bottomnav": {
-    "flash": 1204,
+    "flash": 1140,
     "ram": 0,
-    "alone": 10960
+    "alone": 11216
    },
    "settings_row": {
-    "flash": 828,
+    "flash": 764,
     "ram": 0,
-    "alone": 7444
+    "alone": 7700
    },
    "tile": {
     "flash": 0,
     "ram": 0,
-    "alone": 7180
+    "alone": 7564
    },
    "shade": {
-    "flash": 2720,
+    "flash": 2656,
     "ram": 0,
-    "alone": 10168
+    "alone": 10424
    },
    "pin": {
     "flash": 1408,
     "ram": 0,
-    "alone": 5588
+    "alone": 5940
    },
    "swipe": {
-    "flash": 1160,
+    "flash": 1096,
     "ram": 0,
-    "alone": 6280
+    "alone": 6600
    },
    "tank": {
     "flash": 1472,
     "ram": 0,
-    "alone": 10680
+    "alone": 11064
    },
    "alarms": {
     "flash": 1568,
     "ram": 0,
-    "alone": 12275
+    "alone": 12723
    },
    "log": {
-    "flash": 11428,
+    "flash": 11364,
     "ram": 0,
-    "alone": 16271
+    "alone": 16623
    },
    "scope": {
-    "flash": 2512,
+    "flash": 2576,
     "ram": 0,
-    "alone": 11164
+    "alone": 11612
    },
    "drive": {
     "flash": 2980,
     "ram": 0,
-    "alone": 15868
+    "alone": 16188
    }
   },
   "each": {
@@ -520,15 +530,15 @@ export default {
     "ram": 4
    },
    "card": {
-    "flash": 64,
+    "flash": 128,
     "ram": 4
    },
    "accordion": {
-    "flash": 128,
+    "flash": 64,
     "ram": 4
    },
    "tabview": {
-    "flash": 128,
+    "flash": 192,
     "ram": 8
    },
    "tileview": {
@@ -544,7 +554,7 @@ export default {
     "ram": 4
    },
    "groupbox": {
-    "flash": 64,
+    "flash": 0,
     "ram": 4
    },
    "gridbox": {
@@ -572,15 +582,15 @@ export default {
     "ram": 8
    },
    "sidetabs": {
-    "flash": 128,
+    "flash": 192,
     "ram": 8
    },
    "label": {
-    "flash": 64,
+    "flash": 128,
     "ram": 4
    },
    "button": {
-    "flash": 64,
+    "flash": 128,
     "ram": 4
    },
    "checkbox": {
@@ -604,7 +614,7 @@ export default {
     "ram": 4
    },
    "badge": {
-    "flash": 64,
+    "flash": 0,
     "ram": 4
    },
    "chip": {
@@ -624,7 +634,7 @@ export default {
     "ram": 4
    },
    "icon": {
-    "flash": 64,
+    "flash": 128,
     "ram": 4
    },
    "qrcode": {
@@ -668,7 +678,7 @@ export default {
     "ram": 4
    },
    "spinbox": {
-    "flash": 132,
+    "flash": 68,
     "ram": 8
    },
    "rating": {
@@ -704,11 +714,11 @@ export default {
     "ram": 4
    },
    "keyboard": {
-    "flash": 64,
+    "flash": 128,
     "ram": 4
    },
    "buttons": {
-    "flash": 128,
+    "flash": 64,
     "ram": 4
    },
    "list": {
@@ -720,11 +730,11 @@ export default {
     "ram": 8
    },
    "roller": {
-    "flash": 68,
+    "flash": 132,
     "ram": 8
    },
    "tooltip": {
-    "flash": 0,
+    "flash": 64,
     "ram": 4
    },
    "dots": {
@@ -740,11 +750,11 @@ export default {
     "ram": 4
    },
    "toast": {
-    "flash": 128,
+    "flash": 64,
     "ram": 4
    },
    "chart": {
-    "flash": 64,
+    "flash": 128,
     "ram": 4
    },
    "sparkline": {
@@ -824,15 +834,15 @@ export default {
     "ram": 4
    },
    "appbar": {
-    "flash": 192,
+    "flash": 128,
     "ram": 4
    },
    "bottomnav": {
-    "flash": 128,
+    "flash": 192,
     "ram": 8
    },
    "settings_row": {
-    "flash": 132,
+    "flash": 196,
     "ram": 8
    },
    "tile": {
@@ -840,7 +850,7 @@ export default {
     "ram": 8
    },
    "shade": {
-    "flash": 128,
+    "flash": 192,
     "ram": 4
    },
    "pin": {
@@ -856,7 +866,7 @@ export default {
     "ram": 4
    },
    "alarms": {
-    "flash": 128,
+    "flash": 64,
     "ram": 4
    },
    "log": {
@@ -864,7 +874,7 @@ export default {
     "ram": 4
    },
    "scope": {
-    "flash": 192,
+    "flash": 128,
     "ram": 4
    },
    "drive": {
@@ -873,10 +883,10 @@ export default {
    }
   },
   "unknownType": {
-   "flash": 848
+   "flash": 818
   },
   "unknownEach": {
-   "flash": 90,
+   "flash": 93,
    "ram": 0
   },
   "pool": {
@@ -972,11 +982,11 @@ export default {
   },
   "poolBase": 288,
   "shared": {
-   "flash": 39792,
+   "flash": 42564,
    "ram": 14328
   },
   "all": {
-   "flash": 326685,
+   "flash": 327005,
    "ram": 105820
   },
   "poolUnknown": 453

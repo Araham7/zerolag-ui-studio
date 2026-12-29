@@ -293,7 +293,9 @@ A chart starts with sample values; switch **Sample values** off for one that sta
 
 ![A keyboard with ten languages in Studio](screens/keyboards.png)
 
-Choose a **Keyboard**, then **Languages**, *Add a language*. There are 70: Hindi, Bangla, Urdu, Tamil and nine more of India, Arabic, Russian, French, Thai, Korean, Japanese (kana), Chinese (Pinyin)... With several, the blue key goes to the next one. Studio adds the fonts by itself. Chinese needs about 550 KB of flash, so it wants an ESP32 or a bigger chip.
+Choose a **Keyboard**, then **Languages**, *Add a language*. There are 77: Hindi, Bangla, Urdu, Tamil and nine more of India, Arabic, Russian, French, Thai, Lao, Khmer, Burmese, Sinhala, Tibetan, Dzongkha, Korean, Japanese (kana, or with kanji), Chinese (Pinyin)... With several, the blue key goes to the next one. Studio adds the fonts by itself. Chinese needs about 550 KB of flash, Japanese with kanji about 600 KB and Tibetan 405 KB, so they want an ESP32 or a bigger chip.
+
+![Japanese with kanji: type the kana, tap the word](screens/keyboards-kanji.png)
 
 ![Hindi, Bangla, Urdu and Pinyin in Play](screens/keyboards-play.png)
 

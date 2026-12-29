@@ -83,7 +83,7 @@ export function examples(reg) {
 	const page = (k, i) => ({ id: 'l_' + k, name: k, widgets: [X('h' + i, 'label', 4, 4, 232, 60, { text: TEXTS[k], size: 'large' }), X('m' + i, 'marquee', 4, 70, 232, 26, { text: TEXTS[k] + ' ' + TEXTS[k] }),
 		X('b' + i, 'button', 4, 100, 180, 40, { text: ':save: ' + TEXTS[k].slice(0, 12) }), X('li' + i, 'list', 4, 146, 232, 120, { items: `:home: ${TEXTS[k].slice(0, 9)}\nPlain :fan:` })] });
 	const langs = (keys, name, fonts = {}) => { const d = base('zerolag-ui', 'esp32-ili9341-240x320', 240, 320, 'rgb565', 'light', keys.map(page), name); Object.assign(d.fonts, fonts); return { name: 'full-' + name, design: d }; };
-	out.push(langs(['deva', 'arab', 'beng', 'mix'], 'languages'), langs(['nast', 'thai', 'taml', 'latn'], 'languages2', { urdu: 'nastaliq', oneSize: true }), langs(['jpan', 'kore'], 'cjk'), langs(['deva'], 'hindi'));
+	out.push(langs(['deva', 'arab', 'beng', 'mix'], 'languages'), langs(['nast', 'thai', 'taml', 'latn'], 'languages2', { urdu: 'nastaliq', oneSize: true }), langs(['jpan', 'kore'], 'cjk'), langs(['deva'], 'hindi'), langs(['lao', 'khmr', 'mymr', 'sinh', 'tibt'], 'southeast'));
 	const own = base('zerolag-ui', 'custom', 480, 320, 'rgb565', 'forest', pack(full, 480, 320, 6, 'o').slice(0, 2), 'Own font and icons');
 	own.assets = ownAssets(); own.fonts.app = 'blocks';
 	own.screens.push({ id: 'icons', name: 'Icons', widgets: [X('logo', 'icon', 4, 4, 60, 60, { symbol: 'my_logo' }), X('start', 'button', 80, 4, 200, 44, { text: ':my_logo: Go "fast" :save:' }), X('nav', 'bottomnav', 0, 270, 480, 50, { items: ':my_logo: One\n:pump: Two' }), X('bar', 'appbar', 0, 80, 480, 44, { actions: ':my_logo:\n:gear:' })] });

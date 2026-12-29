@@ -62,6 +62,7 @@ flowchart LR
 | Urdu, Arabic, Persian | `arab` (Naskh) or `nast` (Nastaliq, 20 px) | 14, 16, 20, 28 px |
 | Punjabi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, Hebrew, Amharic | `guru` `gujr` `orya` `taml` `telu` `knda` `mlym` `hebr` `ethi` | 16 px |
 | Thai (lines break between words) | `thai` | 16, 20, 28 px |
+| Lao, Khmer, Burmese, Sinhala, Tibetan and Dzongkha | `lao` `khmr` `mymr` `sinh` `tibt` | 16 px |
 | Russian, Greek, Vietnamese, more Latin | `latn` | 14, 16, 20 px |
 | Chinese, Japanese, Korean (common sets) | `hans` `jpan` `kore` | 16 px |
 

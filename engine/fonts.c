@@ -17,6 +17,7 @@ static const struct { const char *n; const zl_ui_font *f; } FONTS[] = {
 	F(arab_14), F(arab_16), F(arab_20), F(arab_28), F(nast_20), F(latn_14), F(latn_16), F(latn_20),
 	F(guru_16), F(gujr_16), F(orya_16), F(taml_16), F(telu_16), F(knda_16), F(mlym_16), F(hebr_16),
 	F(thai_16), F(thai_20), F(thai_28), F(ethi_16),
+	F(lao_16), F(khmr_16), F(mymr_16), F(sinh_16), F(tibt_16),
 #endif
 #ifdef ZS_CJK
 	F(hans_16), F(jpan_16), F(kore_16),

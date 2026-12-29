@@ -11,6 +11,7 @@
  *
  * Errors are thrown as ApiError with a message that says how to fix the call. */
 
+import { KB_LANGS } from '../core/kb-langs.js';
 import { THEME_COLOURS, COLOUR_NAMES, themeOf } from '../core/theme.js';
 import { parseColor, toHex, colorCodes, nearestName, onDisplay, COLOR_NAMES, COLOR_HELP } from '../core/color.js';
 import { check } from './schema.js';
@@ -85,6 +86,7 @@ function checkProps(def, props, design) {
 			if (!ok) fail(p.kind === 'font' ? `No own font "${v}" in this design. Add it with addFont first.` : `No icon "${v}". Use listIcons, or add it with addIcon (React Icons names like LuHouse work).`);
 		}
 		if (p.kind === 'image' && v !== '' && !design.assets?.images?.some((x) => x.id === v)) fail(`No picture "${v}" in this design. Add it with addImage first (listImages shows the ids).`);
+		if (p.kind === 'langs') { const l = typeof v === 'string' && v.split(/[\s,]+/).filter(Boolean), no = l && l.find((x) => !KB_LANGS.some((k) => k[0] === x)); if (!l || no || l.length > 16) fail(`${def.type}.${k} must be up to 16 languages like "en, hi, bn, ur"${no ? `; there is no "${no}"` : ''}. All: ${KB_LANGS.map((x) => x[0]).join(' ')}.`); }
 		if (p.kind === 'select' && !p.options.includes(v)) fail(`${def.type}.${k} must be one of: ${p.options.join(', ')}.`);
 	}
 }

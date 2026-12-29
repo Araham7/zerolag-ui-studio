@@ -11,6 +11,7 @@
  * - Your own fonts and icons are pictures at fixed sizes, kept in
  *   design.assets (docs/fonts-and-icons.md). */
 
+import { KB_LANGS } from './kb-langs.js';
 import { lookImages } from './look.js';
 import { findImage, imageData, liteImage, imageProblems } from '../image/store.js';
 import { ZL_FORMATS } from '../image/formats.js';
@@ -111,6 +112,8 @@ export const SCRIPTS = {
 	hans: { name: 'Chinese', px: [16], r: [[0x4E00, 0x9FFF], [0x3000, 0x303F]], big: true },
 };
 
+/* the languages of a keyboard, 'en, hi, ur' -> [[id, name, script, letters]...] */
+export const kbLangs = (v) => [...new Set(String(v || '').split(/[\s,]+/))].map((id) => KB_LANGS.find((l) => l[0] === id)).filter(Boolean).slice(0, 16);
 export function scriptsOf(text) {
 	const got = new Set();
 	for (const ch of text) {
@@ -135,7 +138,7 @@ export function fontPlan(design, tk, screen) {
 	const screens = [...(design.screens || [])];
 	if (screen && !screens.includes(screen)) screens.push(screen);
 	let text = '', big = 0;
-	const own = new Set(), pics = new Set();
+	const own = new Set(), pics = new Set(), keys = new Set();                 /* keys: scripts of the keyboards */
 	for (const s of screens) for (const w of s.widgets) {
 		const def = defs.get(w.type);
 		for (const v of lookImages(w.look)) if (findImage(design, v)) pics.add(v);
@@ -143,6 +146,7 @@ export function fontPlan(design, tk, screen) {
 			const v = w.props?.[p.key] ?? p.default;
 			if (p.kind === 'font') { if (v) own.add(v); continue; }
 			if (p.kind === 'image') { if (findImage(design, v)) pics.add(v); continue; }
+			if (p.kind === 'langs') { for (const l of kbLangs(v)) { text += l[1]; if (l[2]) keys.add(l[2]); } continue; }
 			if (p.kind !== 'text' && p.kind !== 'lines' && p.kind !== 'icon') continue;
 			const t = resolveProp(p, v, design);
 			text += t;
@@ -157,7 +161,7 @@ export function fontPlan(design, tk, screen) {
 	const have = new Set((design.assets?.fonts || []).map((x) => x.id));
 	const app = have.has(f.app) && !findTtf(design) ? f.app : '';
 	if (app) own.add(app);
-	const scripts = scriptsOf(text), add = [];
+	const got = new Set([...scriptsOf(text), ...keys]), scripts = Object.keys(SCRIPTS).filter((k) => got.has(k)), add = [];
 	const m = tk.metrics(design.display.w, design.display.h).font;
 	const want = f.oneSize ? [m.normal] : [m.small, m.normal, m.large, m.title, m.huge];
 	if (/[\uE000-\uE0FF]/.test(text)) add.push('icons_16', 'icons_24');

@@ -304,6 +304,9 @@ body > .panel { display: none; } /* until the layout puts it in a dock */
 .sheet.peek { transform: translateY(calc(100% - 26px)); transition: transform .15s; }
 .ip-grid .can-drag { touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .drag-hint { margin: 8px 2px 4px; }
+.lang-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-x { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 99px; background: var(--accent-soft); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.chip-x svg { width: 12px; height: 12px; }
 .carry, .carry * { cursor: move !important; }
 
 /* --------------------------------------------------------------- stage */

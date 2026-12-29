@@ -4,6 +4,8 @@
  * and the design (board, screen size, theme, grid). Typing shows live on
  * the canvas; the change becomes one undo step when the field is left. */
 
+import { kbLangs } from '../core/text.js';
+import { KB_LANGS } from '../core/kb-langs.js';
 import { THEME_COLOURS, COLOUR_NAMES, themeOf } from '../core/theme.js';
 import { icon } from './icons.js';
 import { updateWidgets, updateScreen, updateDesign } from '../core/commands.js';
@@ -183,6 +185,9 @@ export class Props {
 		const back = this.el.querySelector('[data-parts-back]');
 		if (back) back.onclick = () => { const b = {}, a = {}; for (const p of def.props) if (p.part && w.props[p.key]) { b['props.' + p.key] = w.props[p.key]; a['props.' + p.key] = ''; } app.run(updateWidgets(sid, [{ id: w.id, before: b, after: a }], 'Colours of the theme')); };
 		for (const b of this.el.querySelectorAll('[data-theme-color]')) b.onclick = () => { const key = b.dataset.themeColor, old = get(key); set(key, ''); commit(key, old, '', 'Colour of the theme'); };
+		const la = this.el.querySelector('[data-lang-add]'), langs = (list) => app.run(updateWidgets(sid, [{ id: w.id, before: { 'props.langs': w.props.langs ?? '' }, after: { 'props.langs': list.join(', ') } }], 'Languages')), had = kbLangs(w.props.langs).map((l) => l[0]);
+		if (la) la.onchange = () => { if (la.value) langs([...(had.length ? had : la.value === 'en' ? [] : ['en']), la.value]); };
+		for (const b of this.el.querySelectorAll('[data-lang-off]')) b.onclick = () => langs(had.filter((x) => x !== b.dataset.langOff));
 		for (const b of this.el.querySelectorAll('[data-img]')) b.onclick = () => (b.dataset.img === 'open' ? app.images.pick((id) => app.images.use(id)) : app.images.edit(w.props.src));
 		this.el.querySelector('[data-act="dup"]').onclick = () => app.duplicate();
 		this.el.querySelector('[data-act="del"]').onclick = () => app.deleteSelected();
@@ -206,6 +211,10 @@ export class Props {
 		case 'font': {
 			const own = this.app.model.design.assets?.fonts || [];
 			return own.length ? `<div class="f">${lab}<select data-key="${k}"><option value="">(app font)</option>${own.map((f) => `<option value="${esc(f.id)}"${f.id === v ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>` : '';
+		}
+		case 'langs': {
+			const have = kbLangs(v);
+			return `<div class="f stack">${lab}<div class="lang-chips">${have.map((l) => `<button type="button" class="chip-x" data-lang-off="${l[0]}" title="Take ${esc(l[1])} away">${esc(l[1])} ${icon('close')}</button>`).join('') || '<span class="hint">Only English</span>'}</div><select data-lang-add="${p.key}"><option value="">Add a language…</option>${KB_LANGS.filter((l) => !have.includes(l)).map((l) => `<option value="${l[0]}">${esc(l[1])}</option>`).join('')}</select>${have.length > 1 ? '<p class="hint">A key on the keyboard goes to the next language.</p>' : ''}${have.some((l) => l[0] === 'zh') ? '<p class="hint">Pinyin and the Chinese letters need about 550 KB of flash.</p>' : ''}</div>`;
 		}
 		case 'select': return `<div class="f">${lab}<select data-key="${k}">${p.options.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
 		case 'color': if (p.optional) return `<div class="f">${lab}<div class="own-color"><input type="color" data-key="${k}" data-optional value="${esc(v || this.themeColour(p.from || 'text'))}" aria-label="${esc(p.label)}">${v ? `<button class="mini" type="button" data-theme-color="${k}" title="Use the theme's colour again">${icon('close')}</button>` : `<small>${esc(p.none || 'Theme')}</small>`}</div></div>`;

@@ -32,6 +32,9 @@ export const nested = () => base('Nested', [
 		W('wz', 'wizard', 0, 0, 240, 200, { steps: 'Wi-Fi\nName', value: 1, back: 'Zur\u00fcck' }), W('w0', 'switch', 20, 70, 50, 26, {}, { parent: 'wz', page: 0 }), W('w1', 'textarea', 20, 70, 180, 36, {}, { parent: 'wz', page: 1 }),
 		W('st', 'sidetabs', 0, 205, 240, 115, { tabs: ':home: Home\nMotor', value: 0 }), W('t9', 'button', 60, 220, 90, 40, { text: 'Go' }, { parent: 'st', page: 0 }), W('ta', 'knob', 80, 220, 80, 80, {}, { parent: 'st', page: 1 }),
 		W('po', 'popup', 20, 60, 200, 160, { title: 'Really?', open: true }), W('pb', 'button', 40, 130, 90, 40, { text: 'Yes' }, { parent: 'po' })]],
+	['langs', [
+		W('kl1', 'keyboard', 0, 0, 240, 100, { langs: 'hi, bn, en' }), W('kl2', 'keyboard', 0, 105, 240, 100, { langs: 'ur' }), W('urd', 'textarea', 0, 210, 240, 40, { text: 'اردو' }), W('kl3', 'keyboard', 0, 255, 240, 65, { langs: 'fr,de' })]],
+	['zh', [W('kl4', 'keyboard', 0, 0, 240, 150, { langs: 'zh, ko, ja' }), W('kl5', 'keyboard', 0, 160, 240, 150, { langs: 'ta, en', mode: 'symbols' })]],
 	['two', [W('jo', 'joystick', 10, 10, 90, 90, {}, { bind: { value: 'jx', value2: 'jy' } }), W('ra', 'range', 10, 120, 200, 24, {}, { bind: { value2: 'jy' } }), W('hu', 'colorpicker', 120, 10, 100, 100, {}, { bind: { value: 'jh' } }), W('say', 'label', 10, 160, 200, 24, { text: '{jx} {jy} {jh}' })]],
 ], { variables: ['jx', 'jy', 'jh'].map((id, i) => ({ id, type: 'number', value: i * 50 })) });
 

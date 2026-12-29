@@ -1,8 +1,8 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* MEASURED by tools/measure-sizes.mjs on 2026-12-29 with zerolag-ui 2cd09d6. Do not edit by hand. */
+/* MEASURED by tools/measure-sizes.mjs on 2026-12-29 with zerolag-ui 7022695. Do not edit by hand. */
 export default {
  "measured": "2026-12-29",
- "zerolagUi": "2cd09d6",
+ "zerolagUi": "7022695",
  "fonts": {
   "shaper": 28927,
   "thai_words": 135728,
@@ -86,7 +86,7 @@ export default {
    "tabview": {
     "flash": 388,
     "ram": 0,
-    "alone": 18468
+    "alone": 18552
    },
    "tileview": {
     "flash": 0,
@@ -299,19 +299,19 @@ export default {
     "alone": 1480
    },
    "textarea": {
-    "flash": 2180,
+    "flash": 2436,
     "ram": 0,
-    "alone": 7588
+    "alone": 7928
    },
    "keyboard": {
-    "flash": 760,
+    "flash": 3552,
     "ram": 40,
-    "alone": 13000
+    "alone": 15884
    },
    "buttons": {
     "flash": 16,
     "ram": 0,
-    "alone": 11244
+    "alone": 11392
    },
    "list": {
     "flash": 4,
@@ -344,9 +344,9 @@ export default {
     "alone": 11940
    },
    "msgbox": {
-    "flash": 416,
+    "flash": 352,
     "ram": 0,
-    "alone": 12864
+    "alone": 12884
    },
    "toast": {
     "flash": 184,
@@ -695,7 +695,7 @@ export default {
     "ram": 4
    },
    "textarea": {
-    "flash": 64,
+    "flash": 128,
     "ram": 4
    },
    "keyboard": {
@@ -731,7 +731,7 @@ export default {
     "ram": 4
    },
    "msgbox": {
-    "flash": 64,
+    "flash": 128,
     "ram": 4
    },
    "toast": {
@@ -864,10 +864,10 @@ export default {
    }
   },
   "unknownType": {
-   "flash": 751
+   "flash": 785
   },
   "unknownEach": {
-   "flash": 85,
+   "flash": 86,
    "ram": 0
   },
   "pool": {
@@ -918,7 +918,7 @@ export default {
    "spinner": 160,
    "level": 168,
    "textarea": 224,
-   "keyboard": 280,
+   "keyboard": 344,
    "buttons": 200,
    "list": 1464,
    "dropdown": 584,
@@ -962,14 +962,14 @@ export default {
   },
   "poolBase": 288,
   "shared": {
-   "flash": 41796,
+   "flash": 41880,
    "ram": 14316
   },
   "all": {
-   "flash": 317849,
+   "flash": 321045,
    "ram": 105644
   },
-  "poolUnknown": 455
+  "poolUnknown": 456
  },
  "lite": {
   "arch": "ATmega328P (Arduino Uno), avr-gcc -Os",

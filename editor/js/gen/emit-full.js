@@ -17,7 +17,7 @@ import { scrollC } from '../core/links.js';
 import { valText, cInt, cFixed, cColor, lines } from './ir.js';
 import { PART_C } from '../../plugins/zerolag-ui/parts.js';
 import { THEME_COLOURS } from '../core/theme.js';
-import { findTtf, ttfLetters, unb64, expandIcons, CP_ICON, OWN_ICON0, FONT_SIZES, ownSets, unpackGlyphs } from '../core/text.js';
+import { findTtf, ttfLetters, unb64, expandIcons, CP_ICON, OWN_ICON0, FONT_SIZES, ownSets, unpackGlyphs, kbLangs } from '../core/text.js';
 import { imageData, imageBytes } from '../image/store.js';
 import { pixelFormat, cBytes, cWords } from '../image/formats.js';
 import { cstr as rawstr, ccom, hex6, genHeader } from './c.js';
@@ -302,6 +302,8 @@ function widget(w, use, ir) {
 		add('o = zl_ui_keyboard_create(scr, NULL);' + (w.link ? '' : '   ' + ccom('give it your text area: zl_ui_keyboard_set_target(ui_' + w.id + ', ui_<text area>)')));
 		const m = pick(S('mode', 'abc'), ['abc', 'ABC', 'symbols', 'number'], 0);
 		if (m) add(`zl_ui_keyboard_set_mode(o, ${KB[m]});`);
+		const ls = kbLangs(p.langs);
+		if (ls.length) add(`{ static const zl_ui_kb_lang *const langs[] = { ${ls.map((l) => '&zl_ui_kb_' + l[0]).join(', ')} }; zl_ui_keyboard_set_langs(o, langs, ${ls.length}); }   ${ccom(ls.map((l) => l[1]).join(', ').replace(/\*\//g, ''))}`);
 		break;
 	}
 	case 'buttons': add(`o = zl_ui_buttons_create(scr, ${cstr(S('map', '1\n2\n3'))});`); break;

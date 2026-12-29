@@ -47,6 +47,13 @@ static const zl_ui_font *font_named(const char *n)
 
 /* ":home: Home" arrives as the icon's character and " Home": cut it in two.
  * NULL when the line does not start with an icon. */
+static const zl_ui_kb_lang *const KB[] = {
+	&zl_ui_kb_en, &zl_ui_kb_es, &zl_ui_kb_pt, &zl_ui_kb_fr, &zl_ui_kb_de, &zl_ui_kb_it, &zl_ui_kb_nl, &zl_ui_kb_tr, &zl_ui_kb_az, &zl_ui_kb_pl, &zl_ui_kb_cs, &zl_ui_kb_sk, &zl_ui_kb_hu, &zl_ui_kb_ro, &zl_ui_kb_hr, &zl_ui_kb_sl, &zl_ui_kb_sq, &zl_ui_kb_sv, &zl_ui_kb_fi, &zl_ui_kb_no, &zl_ui_kb_da, &zl_ui_kb_is, &zl_ui_kb_et, &zl_ui_kb_lv, &zl_ui_kb_lt, &zl_ui_kb_id, &zl_ui_kb_ms, &zl_ui_kb_sw, &zl_ui_kb_fil, &zl_ui_kb_ha, &zl_ui_kb_yo, &zl_ui_kb_vi, &zl_ui_kb_ru, &zl_ui_kb_uk, &zl_ui_kb_be, &zl_ui_kb_bg, &zl_ui_kb_sr, &zl_ui_kb_mk, &zl_ui_kb_kk, &zl_ui_kb_ky, &zl_ui_kb_tg, &zl_ui_kb_mn, &zl_ui_kb_el, &zl_ui_kb_hy, &zl_ui_kb_ka, &zl_ui_kb_hi, &zl_ui_kb_mr, &zl_ui_kb_ne, &zl_ui_kb_sa, &zl_ui_kb_bn, &zl_ui_kb_as, &zl_ui_kb_pa, &zl_ui_kb_gu, &zl_ui_kb_or, &zl_ui_kb_ta, &zl_ui_kb_te, &zl_ui_kb_kn, &zl_ui_kb_ml, &zl_ui_kb_ur, &zl_ui_kb_ar, &zl_ui_kb_fa, &zl_ui_kb_ps, &zl_ui_kb_sd, &zl_ui_kb_ku, &zl_ui_kb_he, &zl_ui_kb_th, &zl_ui_kb_am, &zl_ui_kb_ko, &zl_ui_kb_ja,
+#ifdef ZS_CJK
+	&zl_ui_kb_zh
+#endif
+};
+
 static const char *lead_icon(char *line, char out[4], const char **rest)
 {
 	const unsigned char *u = (const unsigned char *)line;
@@ -208,6 +215,15 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		static const char *const M[] = { "abc", "ABC", "symbols", "number" };
 		int m = pick(S("mode", "abc"), M, 4, 0);
 		if (m) zl_ui_keyboard_set_mode(o, (uint8_t)m);
+		static const zl_ui_kb_lang *use[16][16];           /* the keyboard keeps the list; more than 16 of them are not on two screens */
+		static int slot;
+		int n = 0;
+		for (const char *p = S("langs", ""); *p && n < 16;) {
+			size_t len = strcspn(p, ", ");
+			for (int i = 0; len && i < (int)(sizeof KB / sizeof *KB); i++) if (strlen(KB[i]->id) == len && !strncmp(KB[i]->id, p, len)) { bool have = false; for (int j = 0; j < n; j++) have |= use[slot][j] == KB[i]; if (!have) use[slot][n++] = KB[i]; break; }
+			p += len; p += strspn(p, ", ");
+		}
+		if (n) { zl_ui_keyboard_set_langs(o, use[slot], n); slot = (slot + 1) % 16; }
 	} else if (IS("buttons")) o = zl_ui_buttons_create(scr, S("map", "1\n2\n3"));
 	/* 4. Lists and choices */
 	else if (IS("list")) {

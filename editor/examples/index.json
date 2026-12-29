@@ -1,35 +1,40 @@
 {
-	"about": "Example designs of zerolag-ui Studio. © 2026 Araham Abeddin. Licensed under the Apache License 2.0. Open one with editor/?example=<id>.",
-	"examples": [
-		{
-			"id": "round-watch",
-			"name": "Round watch face (GC9A01 240 x 240)",
-			"file": "round-watch.design.json"
-		},
-		{
-			"id": "ai-fan",
-			"name": "Fan controller made by an AI through the MCP server (ESP32 2.8\")",
-			"file": "ai-fan.design.json"
-		},
-		{
-			"id": "pump-hindi",
-			"name": "Pump station in Hindi (ESP32-S3 320 x 480)",
-			"file": "pump-hindi.design.json"
-		},
-		{
-			"id": "two-displays",
-			"name": "Two displays, animations and two knobs (ESP32: ILI9341 2.8\" + GC9A01 round)",
-			"file": "two-displays.design.json"
-		},
-		{
-			"id": "live-tabs",
-			"name": "Tabs, live chart, alarms, log, PIN and keyboard without code (ESP32, 2.8\" ILI9341)",
-			"file": "live-tabs.design.json"
-		},
-		{
-			"id": "boxes",
-			"name": "Widgets in widgets: drawer, bottom sheet, popup, split view, carousel, steps, side tabs (480 x 320)",
-			"file": "boxes.design.json"
-		}
-	]
+  "about": "Example designs of zerolag-ui Studio. © 2026 Araham Abeddin. Licensed under the Apache License 2.0. Open one with editor/?example=<id>.",
+  "examples": [
+    {
+      "id": "round-watch",
+      "name": "Round watch face (GC9A01 240 x 240)",
+      "file": "round-watch.design.json"
+    },
+    {
+      "id": "ai-fan",
+      "name": "Fan controller made by an AI through the MCP server (ESP32 2.8\")",
+      "file": "ai-fan.design.json"
+    },
+    {
+      "id": "pump-hindi",
+      "name": "Pump station in Hindi (ESP32-S3 320 x 480)",
+      "file": "pump-hindi.design.json"
+    },
+    {
+      "id": "two-displays",
+      "name": "Two displays, animations and two knobs (ESP32: ILI9341 2.8\" + GC9A01 round)",
+      "file": "two-displays.design.json"
+    },
+    {
+      "id": "live-tabs",
+      "name": "Tabs, live chart, alarms, log, PIN and keyboard without code (ESP32, 2.8\" ILI9341)",
+      "file": "live-tabs.design.json"
+    },
+    {
+      "id": "boxes",
+      "name": "Widgets in widgets: drawer, bottom sheet, popup, split view, carousel, steps, side tabs (480 x 320)",
+      "file": "boxes.design.json"
+    },
+    {
+      "id": "keyboards",
+      "name": "One keyboard with ten languages: Hindi, Bangla, Urdu, Chinese Pinyin, Korean... (480 x 320)",
+      "file": "keyboards.design.json"
+    }
+  ]
 }

@@ -1,0 +1,49 @@
+{
+	"format": "zerolag-ui-studio",
+	"version": 9,
+	"meta": {
+		"name": "Keyboards"
+	},
+	"toolkit": "zerolag-ui",
+	"board": "custom",
+	"display": {
+		"w": 480,
+		"h": 320,
+		"color": "rgb565",
+		"dpi": null
+	},
+	"theme": "light",
+	"grid": {},
+	"screens": [
+		{
+			"id": "main",
+			"name": "Main",
+			"widgets": [
+				{
+					"id": "name",
+					"type": "textarea",
+					"x": 8,
+					"y": 8,
+					"w": 464,
+					"h": 44,
+					"props": {
+						"placeholder": "Name, नाम, নাম, نام",
+						"max_len": 200
+					}
+				},
+				{
+					"id": "kb",
+					"type": "keyboard",
+					"x": 0,
+					"y": 60,
+					"w": 480,
+					"h": 260,
+					"props": {
+						"target": "*",
+						"langs": "en, hi, bn, ur, ta, ar, ru, zh, ko, ja"
+					}
+				}
+			]
+		}
+	]
+}

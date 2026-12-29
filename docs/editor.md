@@ -287,6 +287,16 @@ Your code (or a button) changes a variable; the screen does the rest. Click besi
 
 A chart starts with sample values; switch **Sample values** off for one that starts empty. In your code you only write `zl_ui_var_set(&ui_var_temp, 87);`. Try it: `editor/?example=live-tabs` (PIN 2580).
 
+## Keyboards in other languages
+
+![A keyboard with ten languages in Studio](screens/keyboards.png)
+
+Choose a **Keyboard**, then **Languages**, *Add a language*. There are 70: Hindi, Bangla, Urdu, Tamil and nine more of India, Arabic, Russian, French, Thai, Korean, Japanese (kana), Chinese (Pinyin)... With several, the blue key goes to the next one. Studio adds the fonts by itself. Chinese needs about 550 KB of flash, so it wants an ESP32 or a bigger chip.
+
+![Hindi, Bangla, Urdu and Pinyin in Play](screens/keyboards-play.png)
+
+Try it: `editor/?example=keyboards`. For an AI: the setting `langs`, for example `"en, hi, bn, ur"`.
+
 ## Spacing
 
 ![Padding and margins of a card](screens/spacing.png)

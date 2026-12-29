@@ -76,7 +76,7 @@ const widgets = [
 
 	/* 3. Text input (3) */
 	W('textarea', 'Text area', 'Text input', 'zl_ui_textarea_create', 180, 40, [T('placeholder', 'Placeholder', 'Type here'), T('text', 'Text', ''), B('one_line', 'One line', true), B('password', 'Password', false), N('max_len', 'Max length', 64, 1, 4096)]),
-	W('keyboard', 'Keyboard', 'Text input', 'zl_ui_keyboard_create', 240, 120, [S('mode', 'Mode', 'abc', ['abc', 'ABC', 'symbols', 'number']), LINK('Types into', 'keyboard')]),
+	W('keyboard', 'Keyboard', 'Text input', 'zl_ui_keyboard_create', 240, 120, [S('mode', 'Mode', 'abc', ['abc', 'ABC', 'symbols', 'number']), { key: 'langs', label: 'Languages', kind: 'langs', default: '' }, LINK('Types into', 'keyboard')]),
 	W('buttons', 'Button grid', 'Text input', 'zl_ui_buttons_create', 150, 110, [L('map', 'Buttons (empty line = new row)', '1\n2\n3\n\n4\n5\n6\n\n7\n8\n9')]),
 
 	/* 4. Lists and choices (5) */

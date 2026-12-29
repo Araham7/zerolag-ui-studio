@@ -42,7 +42,7 @@ const RUNTIME = `(() => {
 		(async () => { try { const x = req('')('./' + e.data.main); await x?.activate?.(studio); port.postMessage({ ready: true }); } catch (x) { port.postMessage({ ready: true, error: x?.stack || String(x) }); } })();
 	});
 })();`;
-const page = (network) => `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src ${network ? 'https:' : "'none'"}"><script>
+const page = (network) => `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; connect-src ${network ? 'https:' : "'none'"}"><script>
 const w = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(RUNTIME).replace(/</g, '\\u003c')}], { type: 'text/javascript' })));
 w.onerror = (e) => parent.postMessage({ failed: e.message || 'the program did not start' }, '*');
 addEventListener('message', (e) => { if (e.source === parent && e.data && e.data.start) w.postMessage(e.data, e.ports); });

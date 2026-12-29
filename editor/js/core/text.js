@@ -14,6 +14,8 @@
 import { KB_LANGS } from './kb-langs.js';
 import { lookImages, lookOf } from './look.js';
 import { findImage, imageData, liteImage, imageProblems } from '../image/store.js';
+import { findMedia, mediaProblems, MEDIA } from './media.js';
+import { fxImages } from './fx.js';
 import { ZL_FORMATS } from '../image/formats.js';
 import { ICONS } from './icon-names.js';
 
@@ -137,20 +139,21 @@ export function scriptsOf(text) {
  * level: 0 = the normal preview engine, 1 = with script fonts, 2 = with CJK too
  * fonts: own fonts in use (ids), icons: sizes of the own icon font in use */
 export function fontPlan(design, tk, screen) {
-	const none = { add: [], scripts: [], thai: false, level: 0, app: '', fonts: [], icons: [], images: [] };
+	const none = { add: [], scripts: [], thai: false, level: 0, app: '', fonts: [], icons: [], images: [], media: [] };
 	if (tk.mono) return none;
 	const defs = new Map(tk.widgets.map((d) => [d.type, d]));
 	const screens = [...(design.screens || [])];
 	if (screen && !screens.includes(screen)) screens.push(screen);
 	let text = '', big = 0;
-	const own = new Set(), pics = new Set(), keys = new Set();                 /* keys: scripts of the keyboards */
+	const own = new Set(), pics = new Set(), files = new Set(), keys = new Set();                 /* keys: scripts of the keyboards */
 	for (const s of screens) for (const w of s.widgets) {
 		const def = defs.get(w.type);
-		for (const v of lookImages(lookOf(design, w))) if (findImage(design, v)) pics.add(v);
+		for (const v of [...lookImages(lookOf(design, w)), ...fxImages(w.fx)]) if (findImage(design, v)) pics.add(v);
 		for (const p of def?.props || []) {
 			const v = w.props?.[p.key] ?? p.default;
 			if (p.kind === 'font') { if (v) own.add(v); continue; }
 			if (p.kind === 'image') { if (findImage(design, v)) pics.add(v); continue; }
+			if (p.kind === 'media') { if (findMedia(design, v)?.kind === p.of) files.add(v); continue; }
 			if (p.kind === 'langs') { for (const l of kbLangs(v)) { text += l[1]; if (l[2]) keys.add(l[2]); } continue; }
 			if (p.kind !== 'text' && p.kind !== 'lines' && p.kind !== 'icon') continue;
 			const t = resolveProp(p, v, design);
@@ -178,7 +181,7 @@ export function fontPlan(design, tk, screen) {
 	const icons = /[\uF000-\uF8FF]/.test(text) ? OWN_SIZES.filter((p) => p <= 24 || p <= big) : [];
 	const ttf = findTtf(design);
 	return { ttf: ttf ? { id: ttf.id, letters: ttfLetters(ttf) } : null, add, scripts, thai: scripts.includes('thai'), level: scripts.some((k) => SCRIPTS[k].big) ? 2 : scripts.length ? 1 : 0,
-		app, fonts: [...own].filter((id) => have.has(id)), icons, images: [...pics] };
+		app, fonts: [...own].filter((id) => have.has(id)), icons, images: [...pics], media: [...files] };
 }
 
 /* -------------------------------------------------- own fonts and icons
@@ -252,6 +255,7 @@ export function assetBlob(design, plan) {
 		for (const f of fr) { u.set(f, o); o += al(f.length); }
 		parts.push({ name: id, u, head: [ZL_FORMATS.indexOf(rec.fmt), rec.w, rec.h, fr.length, 2] });
 	}
+	for (const id of plan.media || []) { const m = findMedia(design, id); parts.push({ name: id, u: unb64(m.data), head: [MEDIA[m.kind].num, 0, 0, 0, 4] }); }
 	if (plan.ttf) {
 		const l = new TextEncoder().encode(plan.ttf.letters), f = unb64(findTtf(design).data), at = (l.length + 4) & ~3, u = new Uint8Array(at + f.length);
 		u.set(l); u.set(f, at); parts.push({ name: plan.ttf.id, u, head: [at, 0, 0, 0, 3] });
@@ -303,6 +307,6 @@ export function assetProblems(d) {
 	}
 	const T = d.fonts?.ttf;
 	if (T && (!(d.assets?.ttf || []).some((x) => x.id === T.id) || (T.from && !['flash', 'file'].includes(T.from)) || (T.letters && !['basic', 'latin', 'own'].includes(T.letters)) || (T.path !== undefined && (typeof T.path !== 'string' || T.path.length > 80)))) err.push('fonts.ttf must be { id of a font in assets.ttf, from: flash or file, path, letters: basic, latin or own }.');
-	err.push(...imageProblems(d));
+	err.push(...imageProblems(d), ...mediaProblems(d));
 	return err;
 }

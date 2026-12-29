@@ -28,6 +28,7 @@ flowchart LR
 | `ui_gen.h` | new on every export | screen size, theme, `UI_POOL_SIZE`, the screen list (`UI_SCREEN_MAIN`...), a handle for every widget (`ui_<name>`), the value variables, and the functions below |
 | `ui_gen.c` | new on every export | your screens and widgets as zerolag-ui calls. Do not edit it. |
 | `ui_user.c` | **once** | your own code: what happens when a button is pressed or a slider moves. Studio never writes over it. |
+| `sdcard/` | new on every export | only with files that the board reads from its SD card (videos, for example): copy what is in it to the card |
 
 What your code gets:
 
@@ -117,8 +118,8 @@ On a phone the dialog shows the files under each other:
 
 | What | Exports | Screens | Result |
 |---|---|---|---|
-| All 89 widgets in each of the 20 themes, RGB565 480 x 320 | 20 | 260 | same pixels |
-| All 89 widgets, XRGB8888 1024 x 600 | 1 | 5 | same pixels |
+| All 93 widgets in each of the 20 themes, RGB565 480 x 320 | 20 | 260 | same pixels |
+| All 93 widgets, XRGB8888 1024 x 600 | 1 | 5 | same pixels |
 | Hidden and disabled widgets | 1 | 1 | same pixels |
 | Hard texts (quotes, backslash, `*/`, UTF-8), changed settings, a widget type the toolkit does not have | 1 | 1 | same pixels |
 | Studio's starter (2 screens), the round watch, the AI-made fan controller | 3 | 6 | same pixels |
@@ -152,7 +153,7 @@ The Export dialog shows how much flash and RAM the design needs, next to the boa
 
 | Design | Real flash | Estimate | | Real RAM | Estimate |
 |---|---|---|---|---|---|
-| All 89 widgets and the icons (Cortex-M4F) | 318,185 | 317,455 | -0.2% | 105,464 | 105,464 |
+| All 93 widgets and the icons (Cortex-M4F) | 318,185 | 317,455 | -0.2% | 105,464 | 105,464 |
 | Studio's starter (Cortex-M4F) | 192,357 | 185,605 | -3.5% | 16,012 | 16,012 |
 | Hard texts and an icon (Cortex-M4F) | 252,645 | 246,720 | -2.3% | 15,988 | 15,988 |
 | A page in Hindi, 4 sizes (Cortex-M4F) | 653,640 | 653,071 | -0.1% | 44,392 | 44,397 |

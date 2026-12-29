@@ -11,6 +11,9 @@ import { toCName } from '../core/model.js';
 import { spaceCode, innerSize } from '../core/space.js';
 import { filmTables, MOVE_C, curves } from '../core/films.js';
 import { lookCode } from '../core/look.js';
+import { fxCode } from '../core/fx.js';
+import { findMedia, meshParts, mediaBytes } from '../core/media.js';
+import { FX_MOVES } from '../core/films.js';
 import { WHEN, TEXT, TWO, setKind, actionCode, tintC } from '../core/actions.js';
 import { pageC, pops, flows, pagesOf } from '../core/nest.js';
 import { scrollC } from '../core/links.js';
@@ -83,7 +86,7 @@ function fontCode(ir) {
 		theme.push('\t{', '\t\tzl_ui_theme t = *zl_ui_theme_get();   /* your font for the whole app */',
 			...['small', 'normal', 'large', 'title', 'huge'].map((k) => `\t\tt.${k} = &ui_font_${plan.app}_${m[k]};`), '\t\tzl_ui_set_theme(&t);', '\t}');
 	}
-	const pics = imageCode(ir, decl) + ttfCode(ir, theme);
+	const pics = imageCode(ir, decl) + mediaCode(ir, decl) + ttfCode(ir, theme);
 	if (!sets.length) return { add, decl, theme, file: pics, fwd: findTtf(ir.design) };
 	const wrap = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push('\t' + a.slice(i, i + n).join(',') + ','); return o; };
 	const near = (px) => FONT_SIZES.reduce((a, b) => (Math.abs(b - px) < Math.abs(a - px) ? b : a));
@@ -98,6 +101,22 @@ function fontCode(ir) {
 	});
 	return { add, decl, theme, file: ['/* ------------------------------------------------ your own fonts and icons, as pictures',
 		' * These shapes come from other people\'s fonts and icons and keep their licenses:', ...credits, ' */', '', ...body].join('\n') + pics, fwd: findTtf(ir.design) };
+}
+
+/* files that the board draws or plays itself; those that it reads from the SD card are not in the program */
+const MOVING = ['svg', 'lottie', 'video', 'model3d'];
+function mediaCode(ir, decl) {
+	const o = [], used = new Set(ir.screens.flatMap((s) => s.widgets.filter((w) => MOVING.includes(w.type) && (w.type === 'model3d' ? w.p.shape === 'file' : !w.p.file)).map((w) => w.p.src)));
+	for (const id of ir.fonts.media) {
+		if (!used.has(id)) continue;
+		const m = findMedia(ir.design, id), u = unb64(m.data), note = `/* ${String(m.name).replace(/\*\//g, '')}${m.info ? ': ' + m.info : ''}, ${mediaBytes(m)} bytes */`;
+		if (m.kind === 'mesh') {
+			const q = meshParts(u), list = (L) => { const r = []; for (let i = 0; i < L.length; i += 24) r.push('\t' + L.slice(i, i + 24).join(', ')); return r.join(',\n'); };
+			o.push(note, `static const int16_t ui_mesh_${id}_v[${q.v.length}] = {`, list(q.v), '};', `static const uint16_t ui_mesh_${id}_f[${q.f.length}] = {`, list(q.f), '};', ...(q.c ? [`static const uint16_t ui_mesh_${id}_c[${q.c.length}] = {`, list(q.c), '};'] : []),
+				`const zl_ui_mesh ui_mesh_${id} = { ${q.nv}, ${q.nf}, ui_mesh_${id}_v, ui_mesh_${id}_f, ${q.c ? `ui_mesh_${id}_c` : 'NULL'}, ${q.solid} };`, ''), decl.push(`extern const zl_ui_mesh ui_mesh_${id};`);
+		} else o.push(note, `const uint8_t ui_media_${id}[${u.length}] = {`, cBytes(u, 24), '};', ''), decl.push(`extern const uint8_t ui_media_${id}[${u.length}];`);
+	}
+	return o.length ? '\n' + ['/* ------------------------------------------------ your drawings, animations, videos, 3D shapes */', '', ...o].join('\n') + '\n' : '';
 }
 
 /* a .ttf that the board turns into letters: the font of the whole app */
@@ -144,7 +163,7 @@ export const FULL_VARS = {
 	imgbutton: 'checked', range: 'range', scrollbar: 'value', bottomnav: 'value', drive: 'value', tile: 'checked', settings_row: 'checked',
 	splitview: 'value', drawer: 'value', popup: 'value', carousel: 'value', wizard: 'value', sidetabs: 'value',
 };
-export const FULL_EVENTS = new Set(['chart', 'button', 'checkbox', 'radio', 'switch', 'chip', 'imgbutton', 'table', 'slider', 'range', 'arc', 'knob', 'spinbox', 'rating',
+export const FULL_EVENTS = new Set(['chart', 'lottie', 'video', 'model3d', 'button', 'checkbox', 'radio', 'switch', 'chip', 'imgbutton', 'table', 'slider', 'range', 'arc', 'knob', 'spinbox', 'rating',
 	'segmented', 'colorpicker', 'joystick', 'textarea', 'keyboard', 'buttons', 'list', 'dropdown', 'roller', 'accordion', 'tabview',
 	'tileview', 'menu', 'window', 'msgbox', 'calendar', 'scrollbar', 'alert', 'appbar', 'bottomnav', 'settings_row', 'tile', 'shade',
 	'pin', 'swipe', 'alarms', 'scope', 'drive', 'paint', 'splitview', 'drawer', 'popup', 'carousel', 'wizard', 'sidetabs']);
@@ -553,6 +572,29 @@ function widget(w, use, ir) {
 		add(`zl_ui_set_value(o, ${v}, false);`);
 		add(`zl_ui_drive_set_timeout(o, ${I('timeout', 1000) >>> 0}u);`);
 		break;
+	case 'svg': case 'lottie': case 'video': {
+		const file = S('file', ''), id = S('src', ''), have = ir.fonts.media.includes(id), fn = 'zl_ui_' + w.type;
+		if (file) add(`o = ${fn}_create(scr, ${rawc(file)});`);
+		else add(`o = ${fn}_create_data(scr, ${have ? `${w.type === 'video' ? '' : '(const char *)'}ui_media_${id}, sizeof ui_media_${id}` : 'NULL, 0'});`);
+		if (w.type === 'svg') { const c = cColor(p.colour, null); if (c !== null) add(`zl_ui_svg_set_color(o, ${hex6(c)});`); break; }
+		if (!I('loop', 1)) add(`${fn}_loop(o, false);`);
+		if (w.type === 'lottie' && I('speed', 100) !== 100) add(`zl_ui_lottie_speed(o, ${I('speed', 100)});`);
+		if (!I('play', 1)) add(`${fn}_play(o, false);`);
+		break;
+	}
+	case 'model3d': {
+		const k = pick(S('shape', 'box'), ['box', 'sphere', 'cylinder', 'cone', 'pyramid', 'ring', 'file'], 0), id = S('src', ''), mesh = k === 6 && ir.fonts.media.includes(id) ? `&ui_mesh_${id}` : 'NULL', file = k === 6 ? S('file', '') : '';
+		add(`o = zl_ui_3d_create(scr, ${mesh});`);
+		if (k < 6) add(`zl_ui_3d_shape(o, ZL_UI_3D_${['BOX', 'SPHERE', 'CYLINDER', 'CONE', 'PYRAMID', 'RING'][k]});`);
+		if (file) add(mesh === 'NULL' ? `zl_ui_3d_load(o, ${rawc(file)});` : `if (!zl_ui_3d_load(o, ${rawc(file)})) zl_ui_3d_set_mesh(o, ${mesh});`);
+		add(`zl_ui_3d_turn(o, ${I('yaw', 30) * 10}, ${I('pitch', 20) * 10}, ${I('roll', 0) * 10});`);
+		if (I('zoom', 100) !== 100) add(`zl_ui_3d_zoom(o, ${I('zoom', 100)});`);
+		{ const c = cColor(p.colour, null); if (c !== null) add(`zl_ui_3d_color(o, ${hex6(c)});`); }
+		if (I('spin', 0)) add(`zl_ui_3d_spin(o, ${I('spin', 0) * 10});`);
+		if (I('smooth', 0)) add('zl_ui_3d_smooth(o, true);');
+		if (!I('touch', 1)) add('zl_ui_3d_touch(o, false);');
+		break;
+	}
 	case 'paint': {
 		const bar = I('bar', 1), [sw, sh] = innerSize(w), H = bar ? `${sh} - zl_ui_paint_bar_height()` : String(sh), hold = `ui_sheet_${w.id}`;
 		add(`static uint16_t *${hold}, *${hold}_undo;   ${ccom('the drawing stays when the screen changes')}`);
@@ -645,11 +687,14 @@ export function emitFull(ir) {
 			for (const [k, n] of Object.entries(PART_C)) { const c = cColor(w.p[k], null); if (c !== null) out.push(`\t\tzl_ui_set_color(o, ZL_UI_C_${n}, ${hex6(c)});`); }
 			if (w.style) out.push(`\t\tzl_ui_add_style(o, ui_style_${w.style});`);
 			if (w.look) for (const l of lookCode(w.look, ir.design)) out.push('\t\t' + l);
+			const FXL = [];
 			const [pads, outside] = w.space ? spaceCode(w.space, w.type !== 'shade') : [[], []];
 			for (const l of pads) out.push('\t\t' + l);
 			out.push(`\t\t${w.type === 'shade' ? 'ui_flags(o' : `ui_place(o, ${n && N.rooms ? `ui_room_x(${box}, ${N.page}, ${N.dx}), ui_room_y(${box}, ${N.page}, ${N.dy})` : n ? `ui_inner_x(${box}, ${N.dx}), ui_inner_y(${box}, ${N.dy}, ${N.head})` : N ? '0, 0' : `${w.x}, ${w.y}`}, ${innerSize(w).join(', ')}`}, ${(w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)});`);
 			for (const l of outside) out.push('\t\t' + l);
+			if (w.fx) for (const l of fxCode(w.fx, ir.design)) FXL.push('\t\t' + l);
 			for (const l of holdCode(w, use)) out.push('\t\t' + l);
+			out.push(...FXL);
 			if (w.type === 'scope' && acts.some((a) => a.do === 'push' && a.to === w.id)) out.push(`\t\tmemset(ui_scope_values_${w.id}, 0, sizeof ui_scope_values_${w.id});`);
 			if (extra.includes(w)) out.push('\t\tzl_ui_set_flag(o, ZL_UI_CLICKABLE, true);');
 			if (FULL_EVENTS.has(w.type) || extra.includes(w)) out.push(`\t\tzl_ui_set_cb(o, cb_${w.id}, NULL);`);
@@ -677,8 +722,8 @@ export function emitFull(ir) {
 	/* looks that several widgets share: made once */
 	const styles = (D.styles || []).filter((s) => known.some((w) => w.style === s.id));
 	if (styles.length) extras.push('/* styles: one look for many widgets. Change one with the zl_ui_look_... functions and all follow */', ...styles.map((s) => `zl_ui_obj *ui_style_${s.id};${s.name !== s.id ? '   ' + ccom(s.name) : ''}`), 'static void ui_make_styles(void)', '{', '\tzl_ui_obj *o;', ...styles.flatMap((s) => [`\tif (!ui_style_${s.id} && (o = ui_style_${s.id} = zl_ui_style_create())) {`, ...lookCode(s.look, D).map((l) => '\t\t' + l), '\t}']), '}', '');
-	const big = known.some((w) => w.type === 'image' && w.p.file);
-	if (big || known.some((w) => w.type === 'paint')) extras.push('/* too big for the widgets\' pool: pictures from files, drawing pads. Other memory, such as PSRAM: define UI_MALLOC(n) for the build */', '#ifndef UI_MALLOC', '#define UI_MALLOC malloc', '#endif', '');
+	const big = known.some((w) => (w.type === 'image' && w.p.file) || w.fx || MOVING.includes(w.type)) || films.some((f) => f.film.steps.some((q) => FX_MOVES.includes(q.what)));
+	if (big || known.some((w) => w.type === 'paint')) extras.push('/* too big for the widgets\' pool: pictures from files, SVG, Lottie, video, 3D, effects, drawing pads. Other memory, such as PSRAM: define UI_MALLOC(n) for the build */', '#ifndef UI_MALLOC', '#define UI_MALLOC malloc', '#endif', '');
 	if (big) extras.push('static void *ui_file_memory(size_t n) { return UI_MALLOC(n); }', '');
 	const curveLines = curves(D).map((c, i) => `\tzl_ui_ease_curve(${i}, ${c.map((v) => (v / 1000).toFixed(3) + 'f').join(', ')});`);
 	const fonts = fontCode(ir);

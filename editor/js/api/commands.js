@@ -29,6 +29,8 @@ import { dataProblem, bindProblem, designTexts } from '../core/data.js';
 import { SPACE, spaceProblem } from '../core/space.js';
 import { filmsProblem, filmLength, MOVES, EASES } from '../core/films.js';
 import { cleanLook, lookOf } from '../core/look.js';
+import { MEDIA, readMedia, packMedia, findMedia, mediaBytes, mediaExt } from '../core/media.js';
+import { FX, BLENDS, FX_SIDES, cleanFx } from '../core/fx.js';
 import { styleCommand, putStyle, usersOf } from '../core/styles.js';
 import { Player, KEYS } from '../render/player.js';
 import { WHEN, SCREEN_WHEN, DO, ANIMS, TO_TYPES, LOG_KINDS, ALARM_LEVELS, actionProblem, setKind, TWO } from '../core/actions.js';
@@ -87,6 +89,7 @@ function checkProps(def, props, design) {
 			if (!ok) fail(p.kind === 'font' ? `No own font "${v}" in this design. Add it with addFont first.` : `No icon "${v}". Use listIcons, or add it with addIcon (React Icons names like LuHouse work).`);
 		}
 		if (p.kind === 'image' && v !== '' && !design.assets?.images?.some((x) => x.id === v)) fail(`No picture "${v}" in this design. Add it with addImage first (listImages shows the ids).`);
+		if (p.kind === 'media' && v !== '' && design.assets?.media?.find((x) => x.id === v)?.kind !== p.of) fail(`No ${MEDIA[p.of].name} "${v}" in this design. Add the file with addMedia first (listMedia shows the ids).`);
 		if (p.kind === 'langs') { const l = typeof v === 'string' && v.split(/[\s,]+/).filter(Boolean), no = l && l.find((x) => !KB_LANGS.some((k) => k[0] === x)); if (!l || no || l.length > 16) fail(`${def.type}.${k} must be up to 16 languages like "en, hi, bn, ur"${no ? `; there is no "${no}"` : ''}. All: ${KB_LANGS.map((x) => x[0]).join(' ')}.`); }
 		if (p.kind === 'select' && !p.options.includes(v)) fail(`${def.type}.${k} must be one of: ${p.options.join(', ')}.`);
 	}
@@ -102,7 +105,7 @@ function placeNote(c, s, w) {
 		: w.y + w.h > y1 ? { note: `It goes below the end of "${p.id}" (y ${y1}), so that page scrolls.` } : {};
 }
 function outside(d, w) { return w.x < 0 || w.y < 0 || w.x + w.w > d.display.w || w.y + w.h > d.display.h; }
-const brief = (w) => ({ id: w.id, type: w.type, ...(w.parent ? { parent: w.parent, page: w.page || 0 } : {}), x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.style ? { style: w.style } : {}), ...(w.bind ? { bind: w.bind } : {}), ...(w.actions?.length ? { actions: w.actions } : {}), ...(w.space ? { space: w.space } : {}), ...(w.group ? { group: w.group } : {}), ...(w.team ? { team: w.team } : {}) });
+const brief = (w) => ({ id: w.id, type: w.type, ...(w.parent ? { parent: w.parent, page: w.page || 0 } : {}), x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.style ? { style: w.style } : {}), ...(w.fx ? { fx: w.fx } : {}), ...(w.bind ? { bind: w.bind } : {}), ...(w.actions?.length ? { actions: w.actions } : {}), ...(w.space ? { space: w.space } : {}), ...(w.group ? { group: w.group } : {}), ...(w.team ? { team: w.team } : {}) });
 
 /* ------------------------------------------------ icons and fonts */
 const FONT_KINDS = { sans: 's', serif: 'e', display: 'd', handwriting: 'h', code: 'm' };
@@ -477,6 +480,54 @@ export const COMMANDS = {
 			return { styles: (c.model.design.styles || []).map((s) => ({ ...s, widgets: usersOf(c.model.design, s.id) })) };
 		},
 	},
+	setEffects: {
+		description: 'Effects on one widget together with all that is in it. Only what you give changes; null takes one away; clear: true takes all away. ' +
+			`Settings of fx: ${Object.entries(FX).map(([k, v]) => `${k} (${v[0].toLowerCase()}, ${v[1]} to ${v[2]}, normally ${v[3]})`).join(', ')}, blend (${Object.keys(BLENDS).join(', ')}: with what is behind it), mask (id of a picture: only where that is solid), sides (for fade: ${Object.keys(FX_SIDES).join(', ')}). ` +
+			'A turned widget still works with the finger. It needs 4 bytes of RAM for each pixel of the widget. To move them in time: setAnimations with turn, grow or blur. Glass needs a background that lets something through (setLook opacity or a transparent widget). Not for zerolag-ui lite.',
+		input: obj({ id: { type: 'string' }, fx: { type: 'object' }, clear: { type: 'boolean' } }, ['id']),
+		run(c, a) {
+			if (tkOf(c).mono) fail('Effects are for zerolag-ui (color screens), not for zerolag-ui lite.');
+			const { s, w } = findWidget(c, a.id), n = a.clear ? undefined : cleanFx({ ...w.fx, ...a.fx }, c.model.design, fail);
+			if (!a.clear && !a.fx) fail('Give fx, or clear: true.');
+			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before: { fx: w.fx }, after: { fx: n } }], 'Effects of ' + w.id));
+			return { id: w.id, fx: n || {} };
+		},
+	},
+	/* ------------------------------------------------ SVG, Lottie, video, 3D */
+	listMedia: {
+		description: 'The files of the design that the board draws or plays itself: SVG drawings, Lottie animations, videos, 3D shapes.',
+		input: obj({}), run: (c) => ({ media: (c.model.design.assets.media || []).map(({ data, ...m }) => ({ ...m, bytes: mediaBytes({ data }), usedBy: c.model.design.screens.flatMap((s) => s.widgets.filter((w) => w.props?.src === m.id && ['svg', 'lottie', 'video', 'model3d'].includes(w.type)).map((w) => w.id)) })) }),
+	},
+	addMedia: {
+		description: 'Add a file that the board draws or plays itself and, unless place is false, a widget that shows it. Kinds: SVG (.svg), Lottie animation (.json), video (.avi with Motion JPEG, or .mjpeg), 3D shape (.obj, .stl). Give data (base64) or, for SVG, Lottie and .obj, code (the text). Another video must be converted first, for example: ffmpeg -i in.mp4 -vf scale=240:-2,fps=12 -c:v mjpeg -q:v 6 -c:a pcm_s16le -ar 16000 -ac 1 film.avi . Videos are big: with sd true (normal for a video) the board reads the file from the SD card, and the export has it in the folder sdcard. id replaces a file that is there.',
+		input: obj({ name: { type: 'string', description: 'file name, for example fan.svg' }, data: { type: 'string' }, code: { type: 'string' }, id: { type: 'string' }, place: { type: 'boolean' }, sd: { type: 'boolean' }, screen: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number' }, h: { type: 'number' }, widget: { type: 'string', description: 'id of the new widget' } }, ['name']),
+		run(c, a) {
+			if (tkOf(c).mono) fail('SVG, Lottie, video and 3D are for zerolag-ui (color screens), not for zerolag-ui lite.');
+			if (!a.data === !a.code) fail('Give data (base64) or code (the text).');
+			const d = c.model.design, list = d.assets.media || [], old = a.id && findMedia(d, a.id); let u, m, rec;
+			if (a.id && !old) fail(`There is no file "${a.id}". listMedia shows them.`);
+			try { u = a.code ? new TextEncoder().encode(a.code) : unb64(a.data.replace(/^data:[^,]*,/, '')); } catch { fail('data is not base64.'); }
+			try { m = readMedia(u, a.name); rec = packMedia(old ? { assets: { media: list.filter((x) => x !== old) } } : d, a.name, m); } catch (e) { fail(`${a.name}: ${e.message}.`); }
+			if (old) { if (old.kind !== m.kind) fail(`"${old.id}" is a ${MEDIA[old.kind].name}, this is a ${MEDIA[m.kind].name}. Add it as a new one.`); rec.id = old.id; }
+			c.cmds.run(updateDesign({ 'assets.media': d.assets.media }, { 'assets.media': old ? list.map((x) => (x === old ? rec : x)) : [...list, rec] }, 'Add ' + MEDIA[m.kind].name));
+			const { data, ...brief } = rec, out = { ...brief, bytes: u.length, ...(m.note ? { note: m.note } : {}) };
+			if (a.place === false || (old && a.place !== true)) return { media: out };
+			const D = d.display, k = Math.min(1, D.w / m.w, D.h / m.h), sd = a.sd ?? m.kind === 'video';
+			const r = COMMANDS.addWidget.run(c, { type: MEDIA[m.kind].widget, ...(a.widget ? { id: a.widget } : {}), ...(a.screen ? { screen: a.screen } : {}), w: Math.max(8, Math.round(a.w ?? m.w * k)), h: Math.max(8, Math.round(a.h ?? m.h * k)), x: a.x ?? 0, y: a.y ?? 0, props: { src: rec.id, ...(m.kind === 'mesh' ? { shape: 'file' } : sd ? { file: `/sdcard/${rec.id}.${mediaExt(rec)}` } : {}) } });
+			return { media: out, widget: r };
+		},
+	},
+	removeMedia: {
+		description: 'Remove files of the design (SVG, Lottie, video, 3D). Widgets that show one stay, empty.',
+		input: obj({ ids: { type: 'array', items: { type: 'string' } } }, ['ids']),
+		run(c, a) {
+			const d = c.model.design, L = d.assets.media || [];
+			for (const id of a.ids) if (!findMedia(d, id)) fail(`There is no file "${id}". listMedia shows them.`);
+			const n = L.filter((x) => !a.ids.includes(x.id));
+			c.cmds.run(updateDesign({ 'assets.media': d.assets.media }, { 'assets.media': n.length ? n : undefined }, 'Remove file'));
+			return { media: n.map((x) => x.id) };
+		},
+	},
 	setSpacing: {
 		description: 'Padding, gap, margins and size limits of one widget, in px. Only what you give changes; null puts one back to the theme\'s; {} changes nothing. ' +
 			`Keys: ${Object.entries(SPACE).map(([k, v]) => k + ' (' + v[0].toLowerCase() + ')').join(', ')}. ` +
@@ -756,7 +807,9 @@ export const COMMANDS = {
 		run(c, a) {
 			let r;
 			try { r = generate(c.model.root, c.reg, a.target || 'c'); } catch (e) { fail(e.message + (/No exporter/.test(e.message) ? ' Use listExportTargets.' : '')); }
-			const files = a.files ? Object.fromEntries(Object.entries(r.files).filter(([k]) => a.files.includes(k))) : r.files;
+			const files = a.files ? Object.fromEntries(Object.entries(r.files).filter(([k]) => a.files.includes(k))) : { ...r.files };
+			/* a file for the SD card: { base64 } */
+			for (const [k, v] of Object.entries(files)) if (typeof v !== 'string') files[k] = { base64: b64(v) };
 			return { target: r.target, estimate: r.ir.estimate, files, notes: r.notes };
 		},
 	},

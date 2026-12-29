@@ -12,6 +12,10 @@ const B = (key, label, def) => ({ key, label, kind: 'bool', default: def });
 const S = (key, label, def, options) => ({ key, label, kind: 'select', default: def, options });
 const C = (key, label, def) => ({ key, label, kind: 'color', default: def });
 const I = (key, label, def) => ({ key, label, kind: 'icon', default: def });
+/* a file of the design (core/media.js), or on the SD card */
+const M = (of) => ({ key: 'src', label: 'File', kind: 'media', of, default: '' });
+const FILE = { key: 'file', label: 'Read it from the SD card (path)', kind: 'text', default: '' };
+const CO = (key, label, from) => ({ key, label, kind: 'color', optional: true, from, default: '' });
 /* another widget on the screen (core/links.js) */
 const LINK = (label, from) => ({ key: 'target', label, kind: 'widget', from, default: '' });
 const F = () => ({ key: 'font', label: 'Own font', kind: 'font', default: '' });
@@ -111,6 +115,11 @@ const widgets = [
 	W('thermometer', 'Thermometer', 'Gauges and indicators', 'zl_ui_thermometer_create', 36, 120, RANGE(24, -10, 50)),
 	W('compass', 'Compass', 'Gauges and indicators', 'zl_ui_compass_create', 100, 100, [N('heading', 'Heading', 45, 0, 359)]),
 	W('paint', 'Drawing pad', 'Text input', 'zl_ui_paint_create', 240, 220, [S('tool', 'Tool at start', 'pen', ['pen', 'spray', 'eraser', 'fill', 'line', 'box', 'circle']), C('colour', 'Pen colour', '#111111'), N('size', 'Pen size', 3, 1, 60), C('paper', 'Paper', '#ffffff'), B('bar', 'Tool bar', true), B('undo', 'Undo (needs as much memory again)', true)]),
+	/* files that the board draws or plays itself (core/media.js) */
+	W('svg', 'SVG drawing', 'SVG, Lottie, video, 3D', 'zl_ui_svg_create', 80, 80, [M('svg'), CO('colour', 'Colour of currentColor', 'text'), FILE]),
+	W('lottie', 'Lottie animation', 'SVG, Lottie, video, 3D', 'zl_ui_lottie_create', 120, 120, [M('lottie'), B('play', 'Plays at once', true), B('loop', 'Again and again', true), N('speed', 'Speed (%)', 100, -1000, 1000), FILE]),
+	W('video', 'Video', 'SVG, Lottie, video, 3D', 'zl_ui_video_create', 160, 120, [M('video'), B('play', 'Plays at once', true), B('loop', 'Again and again', true), FILE]),
+	W('model3d', '3D shape', 'SVG, Lottie, video, 3D', 'zl_ui_3d_create', 140, 140, [S('shape', 'Shape', 'box', ['box', 'sphere', 'cylinder', 'cone', 'pyramid', 'ring', 'file']), M('mesh'), CO('colour', 'Colour', 'primary'), N('yaw', 'Turned (degrees)', 30, -360, 360), N('pitch', 'Tilted (degrees)', 20, -90, 90), N('roll', 'Rolled (degrees)', 0, -360, 360), N('zoom', 'Size (%)', 100, 10, 1000), N('spin', 'Turns by itself (degrees a second)', 0, -720, 720), B('smooth', 'Round sides', false), B('touch', 'The finger turns it', true), { ...FILE, label: 'File on the SD card (.obj, .stl)' }]),
 	W('canvas', 'Canvas', 'Gauges and indicators', 'zl_ui_canvas_create', 120, 80),
 
 	/* 9. Readings and notices (4) */

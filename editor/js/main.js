@@ -87,7 +87,7 @@ class App {
 
 		let d = null;
 		const params = new URLSearchParams(location.search);
-		if (!params.has('fresh')) d = this.storage.restore();
+		if (!params.has('fresh')) d = await this.storage.restore();
 		/* ?example=<id> opens a design from editor/examples/ (only names
 		 * listed in examples/index.json, never another address) */
 		const ex = params.get('example');

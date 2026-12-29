@@ -33,11 +33,11 @@ Same text = same picture, so a screen that did not change is not drawn again.
 
 | | |
 |---|---|
-| Engine file | `editor/wasm/zerolag-ui.wasm`, about 700 KB, full + lite and the icon fonts in one file. `zerolag-ui-world.wasm` (3.9 MB, 1.6 MB over the net) adds the fonts of 25 scripts, `zerolag-ui-cjk.wasm` (5.3 MB, 2.5 MB) also Chinese, Japanese, Korean. The editor loads those two only when a text needs them |
+| Engine file | `editor/wasm/zerolag-ui.wasm`, about 860 KB, full + lite and the icon fonts in one file. `zerolag-ui-world.wasm` (4 MB, 1.6 MB over the net) adds the fonts of 25 scripts, `zerolag-ui-cjk.wasm` (5.5 MB, 2.5 MB) also Chinese, Japanese, Korean. The editor loads those two only when a text needs them |
 | Imports | none (no Emscripten JS glue, no WASI): loaded with plain `WebAssembly.instantiate` |
-| Memory | no malloc: a 2 MB object pool, a 40-line draw buffer, 4 MB for own fonts and icons, and the RGBA picture are static |
+| Memory | no malloc: a 2 MB object pool, a 40-line draw buffer, 16 MB for own fonts, pictures and media files, 16 MB for what SVG, Lottie, video, 3D and effects need, and the RGBA picture are static |
 | Biggest screen | 2048 px wide, 2048 x 1600 pixels; bigger custom screens use the JS drawing |
-| zerolag-ui version | git submodule `third_party/zerolag-ui`, pinned to commit `8610034` (no release tag yet; it moves to a tag later). It brought 16 new full and 5 new lite widgets, the 194 icons and the new shaper |
+| zerolag-ui version | git submodule `third_party/zerolag-ui`, pinned to commit `e7d57c4` (no release tag yet; it moves to a tag later). It brought 16 new full and 5 new lite widgets, the 194 icons and the new shaper |
 | Fallback | if the .wasm file can't load or a render fails, the phase 1 JS drawing is used; ⋯ menu → Preview switches between them, `editor/?renderer=js` opens with the JS drawing |
 
 ## Checked pixel for pixel
@@ -46,8 +46,8 @@ Same text = same picture, so a screen that did not change is not drawn again.
 
 | What | Screens | Result |
 |---|---|---|
-| All 89 full widgets, in all 20 themes, RGB565 480 x 320 | 260 | same |
-| All 89 full widgets, XRGB8888 1024 x 600 | 5 | same |
+| All 93 full widgets, in all 20 themes, RGB565 480 x 320 | 260 | same |
+| All 93 full widgets, XRGB8888 1024 x 600 | 5 | same |
 | Hidden and disabled widgets | 1 | same |
 | 194 icons; 192 + 67 lite icons | 8 | same |
 | 19 texts (Hindi, Bangla, Urdu Naskh and Nastaliq, Chinese, mixed...) in 5 sizes | 19 | same |
@@ -109,7 +109,7 @@ The built .wasm is also kept in the repo, so Studio works from any static web se
 |---|---|
 | `engine/zs.h` | the scene format and the bridge's functions |
 | `engine/parse.c` | reads the scene text (in place, no malloc) |
-| `engine/full.c` | makes the 89 zerolag-ui widgets from the scene |
+| `engine/full.c` | makes the 93 zerolag-ui widgets from the scene |
 | `engine/lite.c` | makes the 52 zerolag-ui lite widgets (static `zll_obj`, as in a sketch) |
 | `engine/fonts.c` | adds icon and script fonts by name, reads the design's own fonts and icons |
 | `engine/pixels.c`, `engine/engine.h` | toolkit pixels to RGBA, sizes, letting animations finish |

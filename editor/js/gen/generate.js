@@ -7,6 +7,8 @@ import { buildIR } from './ir.js';
 import { emitFull } from './emit-full.js';
 import { emitLite } from './emit-lite.js';
 import { estimate } from './estimate.js';
+import { findMedia } from '../core/media.js';
+import { unb64 } from '../core/text.js';
 
 /* emitters by toolkit id; a toolkit plugin from others brings its own */
 export const EMITTERS = { 'zerolag-ui': emitFull, 'zerolag-ui-lite': emitLite };
@@ -17,7 +19,7 @@ export const EMITTERS = { 'zerolag-ui': emitFull, 'zerolag-ui-lite': emitLite };
  * widget or screen id that would give the same C name is refused with a
  * message that says what to rename. */
 const RESERVED = new Set(['init', 'show', 'go', 'current', 'user_init', 'on_screen', 'place', 'forget', 'cur', 'next', 'go_timer', 'go_cb', 'flags', 'go_anim', 'previous_screen', 'go_how', 'go_ms', 'go_hist', 'go_nhist', 'fill_screen', 'after_open', 'change_theme', 'theme_now', 'set_language', 'tr', 'button_text', 'qrcode_text']);
-const RESERVED_START = ['show_', 'on_', 'val_', 'lo_', 'hi_', 'scr_', 'text_', 'data_', 'sample_', 'font_', 'icons_'];
+const RESERVED_START = ['media_', 'mesh_', 'show_', 'on_', 'val_', 'lo_', 'hi_', 'scr_', 'text_', 'data_', 'sample_', 'font_', 'icons_'];
 export function nameProblems(design) {
 	const err = [], up = new Map();
 	for (const s of design.screens) {
@@ -31,11 +33,11 @@ export function nameProblems(design) {
 	}
 	/* names that only some designs need */
 	const all = design.screens.flatMap((s) => [s, ...s.widgets]), acts = all.flatMap((o) => o.actions || []), films = design.screens.flatMap((s) => (s.films || []).map((f) => f.id));
-	const more = new Set([...(films.length ? ['films_stop', 'move_x', 'move_y', 'move_opa', 'move_value', 'move_angle', 'move_zoom', ...films.flatMap((f) => ['film_' + f, 'steps_' + f])] : []),
+	const more = new Set([...(films.length ? ['films_stop', 'move_x', 'move_y', 'move_opa', 'move_value', 'move_angle', 'move_zoom', 'move_turn', 'move_grow', 'move_blur', ...films.flatMap((f) => ['film_' + f, 'steps_' + f])] : []),
 		...(all.some((w) => w.group) || acts.some((a) => a.do === 'keys') ? ['key', 'group_now', 'group_at', 'group_of', 'group_no', 'group_list'] : []), ...(design.monitor || acts.some((a) => a.do === 'monitor') ? ['monitor_on'] : []),
 		...(acts.some((a) => a.do === 'snapshot') ? ['take_picture', 'save_bmp'] : []), ...(acts.some((a) => a.do === 'copy' || a.do === 'cut') ? ['copy_text'] : []), ...(design.fonts?.ttf ? ['ttf', 'ttf_theme', 'ttf_data'] : []),
 		...(all.some((w) => w.parent) ? ['make_page', 'pad_height', 'head_height', 'inner_x', 'inner_y'] : []), ...(acts.some((a) => a.when === 'every') ? ['every_timer'] : []), ...(acts.some((a) => a.do === 'log' || a.do === 'alarm') ? ['fill_text'] : []),
-		...(all.some((w) => w.type === 'pin' && w.props?.code) ? ['pin_is_right'] : []), ...(all.some((w) => w.type === 'image' && w.props?.file) ? ['file_memory'] : []), ...acts.filter((a) => a.do === 'push').map((a) => 'scope_values_' + a.to)]);
+		...(all.some((w) => w.type === 'pin' && w.props?.code) ? ['pin_is_right'] : []), ...(films.length || all.some((w) => (w.type === 'image' && w.props?.file) || w.fx || ['svg', 'lottie', 'video', 'model3d'].includes(w.type)) ? ['file_memory'] : []), ...acts.filter((a) => a.do === 'push').map((a) => 'scope_values_' + a.to)]);
 	for (const s of design.screens) for (const w of s.widgets) if (more.has(w.id)) err.push(`Widget id "${w.id}" gives the C name ui_${w.id}, which the generated code uses in this design. Rename it.`);
 	const ids = new Set(design.screens.flatMap((s) => s.widgets.map((w) => w.id)));
 	for (const v of design.variables || []) if (ids.has('var_' + v.id)) err.push(`Widget id "var_${v.id}" gives the same C name as the variable "${v.id}". Rename one.`);
@@ -80,6 +82,16 @@ function displaysCode(irs) {
 	return { 'ui_displays.h': h, 'ui_displays.c': c };
 }
 
+/* files that the board reads from its SD card: { 'sdcard/film.avi': bytes }, to copy there */
+export function sdFiles(designs) {
+	const o = {};
+	for (const d of designs) for (const s of d.screens) for (const w of s.widgets) {
+		const m = ['svg', 'lottie', 'video'].includes(w.type) && w.props?.file && findMedia(d, w.props.src);
+		if (m) o['sdcard/' + (String(w.props.file).split('/').pop().replace(/[^\w.-]/g, '_') || m.id)] = unb64(m.data);
+	}
+	return o;
+}
+
 export function generate(design, reg, target = 'c', opts = {}) {
 	const tk0 = reg.toolkits.get(design.toolkit), subs = tk0?.id === 'zerolag-ui' ? design.displays || [] : [];
 	const bad = [...nameProblems(design), ...subs.flatMap((d, i) => nameProblems(d).map((m) => `Display ${i + 2}: ${m}`))];
@@ -112,5 +124,5 @@ export function generate(design, reg, target = 'c', opts = {}) {
 	if (!ex) throw new Error('No exporter "' + target + '".');
 	if (ex.editions && !ex.editions.includes(ir.edition)) throw new Error(ex.name + ' is for zerolag-ui ' + ex.editions.join(' / ') + ', this design uses ' + ir.edition + '.');
 	const r = ex.project(ir, ui, opts);
-	return { files: r.files, ir, target, notes: r.notes || [], main: r.main };
+	return { files: { ...r.files, ...sdFiles([design, ...subs]) }, ir, target, notes: r.notes || [], main: r.main };
 }

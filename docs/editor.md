@@ -328,6 +328,25 @@ Click beside all widgets, open **Animations**, **Add animation**. Each step move
 
 Start it in the app with an event: on the screen, *It opens* → *Play an animation* (the widgets then wait at their start), or on a button. In C: `zl_ui_timeline_play(&ui_film_intro, false, false)`.
 
+## SVG, Lottie, video and 3D
+
+![An SVG, a Lottie animation, a video and a 3D shape on one screen, and the Effects of the chosen widget](screens/media-effects.png)
+
+Four widgets in **SVG, Lottie, video, 3D**. Drop a file on the screen, or add the widget and **Choose a file**.
+
+| Widget | Files | On the board |
+|---|---|---|
+| **SVG drawing** | `.svg` | drawn at the size of the widget, always sharp; parts in `currentColor` take the colour you choose |
+| **Lottie animation** | `.json` | drawn picture by picture; speed, once or again and again |
+| **Video** | any video your browser can play, `.avi`, `.mjpeg` | Studio makes it into JPEG pictures with 16 bit sound (Motion JPEG `.avi`): choose the width, pictures a second, quality and which part. The board reads it from its SD card |
+| **3D shape** | `.obj`, `.stl`, or box, sphere, cylinder, cone, pyramid, ring | turned with the finger, or by itself |
+
+With an SVG that you drop you get a **picture** (a fixed size, less work for the board); with the SVG widget the drawing itself. A path in **Read it from the SD card** keeps a file out of the program; the export has it in the folder `sdcard/`. The files are in your design, one file up to 8 MB, all assets together at most 16 MB. Events: *Play*, *Stop* and *Play it from its start*.
+
+## Effects
+
+**Effects** in the properties work on any widget with all that is in it: turn, size, blend with what is behind (add, multiply, screen...), out of focus, glass (what is behind is out of focus), fading edges, and a picture as the shape. A turned slider still works with the finger. In **Animations** the steps *Turn*, *Size* and *Out of focus* move them. An effect needs 4 bytes of RAM for each pixel of the widget: on a small board use it on small widgets.
+
 ## Several knobs
 
 ![Play with two knobs](screens/play-knobs.png)

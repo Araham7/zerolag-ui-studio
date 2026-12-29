@@ -1,6 +1,6 @@
 // © 2026 Araham Abeddin. Licensed under the Apache License 2.0.
 // Checks EXPORTED code against the preview. For example designs that use every
-// widget (full: all 89 widgets in all 20 themes; lite: all 51 widgets in the 3
+// widget (full: all 93 widgets in all 20 themes; lite: all 51 widgets in the 3
 // OLED colors, 128x64 and 128x32), Studio's generator writes ui_gen.c /
 // ui_gen.h / ui_user.c, the PC's C compiler builds them with zerolag-ui's own
 // simulator ports, and every screen must have the same pixels as the
@@ -178,7 +178,7 @@ for (const ex of examples(studio.reg)) {
 		{ ...W('bs', 'button', 130, 200, 50, 40, { text: 'Pic' }), actions: [{ when: 'click', do: 'snapshot', to: 's1' }] }, { ...W('bb', 'button', 184, 200, 50, 40, { text: 'Back' }), actions: [{ when: 'click', do: 'film_back', to: 'intro' }] },
 		W('ta', 'textarea', 10, 250, 105, 36, { text: 'Hello' }), W('tb', 'textarea', 125, 250, 105, 36, { text: '' })], [W('t2', 'label', 0, 0, 90, 20)]);
 	mo.version = 8;
-	mo.screens[0].films = [{ id: 'intro', steps: [{ widget: 'title', what: 'x', from: -200, to: 0, at: 0, ms: 500, ease: 'curve', curve: [0.2, 0.8, 0.2, 1] }, { widget: 'title', what: 'opacity', from: 0, to: 100, at: 0, ms: 500 }, { widget: 'ba', what: 'value', from: 0, to: 80, at: 400, ms: 700, ease: 'bounce' }] }];
+	mo.screens[0].films = [{ id: 'intro', steps: [{ widget: 'title', what: 'x', from: -200, to: 0, at: 0, ms: 500, ease: 'curve', curve: [0.2, 0.8, 0.2, 1] }, { widget: 'title', what: 'opacity', from: 0, to: 100, at: 0, ms: 500 }, { widget: 'ba', what: 'value', from: 0, to: 80, at: 400, ms: 700, ease: 'bounce' }, { widget: 'title', what: 'turn', from: -90, to: 8, at: 0, ms: 600 }, { widget: 'boxed', what: 'grow', from: 10, to: 90, at: 100, ms: 500 }, { widget: 'ta', what: 'blur', from: 20, to: 1, at: 0, ms: 700 }] }];
 	mo.screens[0].actions = [{ when: 'open', do: 'film', to: 'intro', after: 100 }];
 	const mf = generate(mo, studio.reg).files; mf['ui_user.c'] = readFileSync(join(root, 'tests/export/events_more.c'), 'utf8');
 	r = buildExport('events-more', mf, 'full', false);

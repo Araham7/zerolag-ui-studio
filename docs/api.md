@@ -58,6 +58,9 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `convertImage` | `id`, `data` or `code`, `to`, `library`?, `format`?, `steps`?... | A picture as C code (7 libraries) or as a PNG, GIF, BMP, QOI, TGA, PPM, PGM, PBM or XBM file. The design does not change. |
 | `paint` | `steps`, `id`? or `w`, `h`, `background`, `name`, `format`?, `place`?, `x`, `y`, `screen`? | Draw with the brushes, shapes, texts and layers of Paint, on a new sheet or on a picture. The answer shows the picture. |
 | `removeImage` | `id` | Remove a picture. |
+| `addMedia` | `name`, `data` or `code`, `id`?, `place`?, `sd`?, `x`?, `y`?, `w`?, `h`? | An SVG, Lottie, video (Motion JPEG .avi) or 3D file (.obj, .stl), and a widget that shows it. |
+| `listMedia` | | Those files, and who uses them. |
+| `removeMedia` | `ids` | Remove some. |
 | `drawIcon` | `name`, `rows`, `colours`? | An own icon from rows of `#` and `.`, 4 to 48 pixels. With `colours` (letter -> any colour code) a small picture in these colours. |
 | `convertColor` | `colour`? | A colour in every notation (hex, rgb, hsl, hwb, lab, lch, oklab, oklch, name, RGB565, RGB888) and what the display shows. Without `colour`: all HTML names. |
 | `listScreens` | none | Screens of the design: id, name and how many widgets. "current" is the screen that new widgets go on. |
@@ -85,6 +88,7 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `setVariables` | `variables` | The variables of the app: `[{ id, type, value, dec }]`. |
 | `bindWidget` | `id`, `value`?, `show`?, `enable`? | What a widget follows. |
 | `setStyle` | `id`, `look` or `from`, `name`?, `widgets`?, `remove`? | One look for many widgets: make it, change it for all, give it to widgets. |
+| `setEffects` | `id`, `fx` or `clear` | Turn, size, blend, mask, fading edges, out of focus, glass. |
 | `setSpacing` | `id`, `space` | Padding, gap, margins, size limits; `null` puts one back. |
 | `setKeyGroup` | `ids`, `group` | Widgets of one knob (1 to 9, 0 = none). |
 | `setAnimations` | `animations`, `screen`? | Animations of a screen: steps on a time line. |

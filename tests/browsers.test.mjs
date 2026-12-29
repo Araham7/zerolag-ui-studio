@@ -4,6 +4,7 @@
  * person does by hand. Needs Playwright and its browsers:
  *   npm i --no-save playwright && npx playwright install --with-deps
  *   node tests/browsers.test.mjs [folder for screenshots] [engine ...] */
+import { MEDIA_FILES } from './export/assets.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -199,6 +200,14 @@ async function work(name, page, shot, phone) {
 	await st(() => { zlStudio.images.paste(); }); await wait(200); await shot('8-paste');
 	await st(() => { const d = new DataTransfer(); d.setData('text/plain', '<svg viewBox="0 0 24 24"><path fill="#f59e0b" d="M12 2 2 22h20z"/></svg>'); const e = new Event('paste', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'clipboardData', { value: d }); document.querySelector('.paste-box').dispatchEvent(e); });
 	await page.waitForFunction(() => zlStudio.images.editor.root, null, { timeout: 20000 }); await st(() => zlStudio.images.editor.close(true));
+	/* SVG, Lottie, video: dropped files are files, and are still there after a reload */
+	const files = await page.evaluate(async (L) => {
+		const s = zlStudio, { addMediaFile } = await import('/editor/js/ui/media.js'), o = []; s.addScreen();
+		for (const [n, d] of L) { await addMediaFile(s, new File([Uint8Array.from(atob(d), (c) => c.charCodeAt(0))], n)); await new Promise((r) => setTimeout(r, 400)); const w = s.selected()[0], c = s.canvas.cv, k = c.width / s.model.design.display.w, p = c.getContext('2d').getImageData(Math.round((w.x + w.w * .3) * k), Math.round((w.y + w.h / 2) * k), 1, 1).data; o.push(w.type + ' ' + (p[0] + p[1] + p[2] > 150)); s.deleteSelected(); }
+		await new Promise((r) => setTimeout(r, 700)); return o;
+	}, [['tick.svg', MEDIA_FILES[0].data], ['box.json', MEDIA_FILES[1].data], ['film.avi', MEDIA_FILES[3].data]]);
+	assert.deepEqual(files, ['svg true', 'lottie true', 'video true']);
+	await page.reload(); await page.waitForFunction(() => window.zlStudio?.model?.design && window.zlStudio.images); assert.equal(await st(() => zlStudio.model.design.assets.media.length), 3, 'media after a reload');
 	return rows;
 }
 

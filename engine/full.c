@@ -465,6 +465,24 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		zl_ui_set_value(o, I("value", 0), false);
 		zl_ui_drive_set_timeout(o, (uint32_t)I("timeout", 1000));
 	}
+	else if (IS("svg") || IS("lottie") || IS("video")) {                /* files of the design (core/media.js) */
+		uint32_t n = 0; const uint8_t *d = zs_own_file(S("src", ""), &n);
+		if (IS("svg")) { o = zl_ui_svg_create_data(scr, (const char *)d, n); uint32_t c = zs_c(w, "colour", NO_COLOR); if (c != NO_COLOR) zl_ui_svg_set_color(o, c); }
+		else if (IS("lottie")) { o = zl_ui_lottie_create_data(scr, (const char *)d, n); if (!I("loop", 1)) zl_ui_lottie_loop(o, false); if (I("speed", 100) != 100) zl_ui_lottie_speed(o, I("speed", 100)); if (!I("play", 1)) zl_ui_lottie_play(o, false); }
+		else { o = zl_ui_video_create_data(scr, d, n); if (!I("loop", 1)) zl_ui_video_loop(o, false); if (!I("play", 1)) zl_ui_video_play(o, false); }
+	}
+	else if (IS("model3d")) {
+		static const char *const K[] = { "box", "sphere", "cylinder", "cone", "pyramid", "ring", "file" };
+		int k = pick(S("shape", "box"), K, 7, 0); const zl_ui_mesh *m = k == 6 ? zs_own_mesh(S("src", "")) : NULL;
+		o = zl_ui_3d_create(scr, m);
+		if (k < 6) zl_ui_3d_shape(o, (uint8_t)k);
+		zl_ui_3d_turn(o, I("yaw", 30) * 10, I("pitch", 20) * 10, I("roll", 0) * 10);
+		if (I("zoom", 100) != 100) zl_ui_3d_zoom(o, I("zoom", 100));
+		uint32_t c = zs_c(w, "colour", NO_COLOR); if (c != NO_COLOR) zl_ui_3d_color(o, c);
+		if (I("spin", 0)) zl_ui_3d_spin(o, I("spin", 0) * 10);
+		if (I("smooth", 0)) zl_ui_3d_smooth(o, true);
+		if (!I("touch", 1)) zl_ui_3d_touch(o, false);
+	}
 	else if (IS("paint")) {                              /* the sheets take turns in this memory */
 		static uint16_t mem[3 << 20];
 		static size_t at;
@@ -739,6 +757,18 @@ static void build(int i, zl_ui_obj *scr)                /* a container before wh
 		if (SP(9) || SP(10)) zl_ui_set_max_size(o, (zl_coord)SP(9), (zl_coord)SP(10));
 	}
 	holder(i, w->w - SP(3) - SP(5), w->h - SP(4) - SP(6));
+	const char *fx = zs_s(w, "fx", "");                    /* core/fx.js: turn, zoom, px, py, blend, fade, sides, blur, glass, mask */
+	if (*fx) {
+		int v[9]; for (int k = 0; k < 9; k++) v[k] = num(&fx);
+		if (v[2] != 50 || v[3] != 50) zl_ui_fx_pivot(o, v[2], v[3]);
+		if (v[0]) zl_ui_fx_turn(o, v[0]);
+		if (v[1] != 256) zl_ui_fx_zoom(o, v[1]);
+		if (v[4]) zl_ui_fx_blend(o, (uint8_t)v[4]);
+		if (*fx) { int n; const uint16_t *ms; const zl_ui_image_dsc *m = zs_own_image(fx, &n, &ms); if (m) zl_ui_fx_mask(o, m); }
+		if (v[5]) zl_ui_fx_fade(o, (uint8_t)v[6], v[5]);
+		if (v[7]) zl_ui_fx_blur(o, v[7]);
+		if (v[8]) zl_ui_fx_glass(o, v[8]);
+	}
 	if (w->flags & 2) zl_ui_set_flag(o, ZL_UI_DISABLED, true);
 	if (w->flags & 1) zl_ui_set_hidden(o, true);
 }

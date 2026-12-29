@@ -36,9 +36,10 @@ export const DO = {
 	alarm: ['Raise an alarm', 'alarms'], alarm_gone: ['An alarm is over', 'alarms'], alarm_ack: ['Alarms are seen', 'alarms'],
 	pin_ok: ['Say: the PIN is right', 'pin'], pin_bad: ['Say: the PIN is wrong', 'pin'], pin_clear: ['Empty the PIN', 'pin'],
 	tint: ['Colour a picture', 'image'],
+	play: ['Play an animation file or video', 'media'], pause: ['Stop an animation file or video', 'media'], restart: ['Play it from its start', 'media'],
 };
 /* "to" is one of these widgets */
-export const TO_TYPES = { chart: ['chart', 'sparkline', 'scope'], clear: ['chart', 'sparkline', 'scope', 'log', 'paint'], pad: ['paint'], log: ['log'], alarms: ['alarms'], pin: ['pin'], image: ['image'] };
+export const TO_TYPES = { chart: ['chart', 'sparkline', 'scope'], clear: ['chart', 'sparkline', 'scope', 'log', 'paint'], pad: ['paint'], log: ['log'], alarms: ['alarms'], pin: ['pin'], image: ['image'], media: ['lottie', 'video'] };
 export const LOG_KINDS = ['normal', 'dim', 'ok', 'warn', 'error'], ALARM_LEVELS = ['info', 'warning', 'error'];
 /* how many lines a chart has */
 export const seriesOf = (w) => (w?.type === 'chart' ? Math.max(1, Math.min(4, w.props?.series ?? 1)) : w?.type === 'scope' ? Math.max(1, Math.min(4, String(w.props?.traces ?? 'Temp\nLoad').split('\n').filter(Boolean).length)) : 1);
@@ -149,6 +150,8 @@ export function actionCode(design, a, cstr) {
 		const text = (f) => { const ids = varsIn(design, a.value); return ids.length ? `{ static zl_ui_var *const v[] = { ${ids.map((x) => '&ui_var_' + x).join(', ')} }; char t[160]; ${f(`ui_fill_text(t, sizeof t, ${cstr(numberVars(a.value, ids))}, v, ${ids.length})`)} }` : f(cstr(a.value)); };
 		const go = (c) => `if (${o}) ${c}`;
 		if (a.do === 'push') return go(t === 'scope' ? `{ ${pushes(a).map(([s, v]) => `ui_scope_values_${a.to}[${s}] = (int16_t)(${num(v)});`).join(' ')} zl_ui_scope_add(${o}, ui_scope_values_${a.to}); }` : `{ ${pushes(a).map(([s, v]) => `zl_ui_chart_push(${o}, ${s}, (int16_t)(${num(v)}));`).join(' ')} }`);
+		if (a.do === 'play' || a.do === 'pause') return go(`${t === 'video' ? 'zl_ui_video' : 'zl_ui_lottie'}_play(${o}, ${a.do === 'play'});`);
+		if (a.do === 'restart') return go(t === 'video' ? `zl_ui_video_restart(${o}); zl_ui_video_play(${o}, true);` : `zl_ui_lottie_set_frame(${o}, 0); zl_ui_lottie_play(${o}, true);`);
 		if (a.do === 'undo') return go(`zl_ui_paint_undo(${o});`);
 		if (a.do === 'clear') return go(t === 'paint' ? `zl_ui_paint_clear(${o});` : t === 'log' ? `zl_ui_log_clear(${o});` : t === 'scope' ? `zl_ui_scope_clear(${o});` : `for (int s = 0; s < ${t === 'chart' ? w.props.series ?? 1 : 1}; s++) for (int i = 0; i < ${w.props.points ?? (t === 'chart' ? 12 : 16)}; i++) zl_ui_chart_set(${o}, s, i, ${Math.trunc(w.props.min ?? (t === 'chart' ? 0 : 30))});`);
 		if (a.do === 'log') return go(text((x) => `zl_ui_log_add(${o}, ZL_UI_LOG_${(a.level || 'normal').toUpperCase()}, ${x});`));

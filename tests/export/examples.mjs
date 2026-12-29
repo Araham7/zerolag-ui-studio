@@ -29,7 +29,7 @@ function pack(tk, W, H, pad, tag) {
 
 import { nested } from './nested.mjs';
 import { readFileSync } from 'node:fs';
-import { imageWidgets, ownAssets, TEXTS } from './assets.mjs';
+import { imageWidgets, ownAssets, TEXTS, MEDIA_FILES, mediaWidgets } from './assets.mjs';
 import { packImage } from '../../editor/js/image/store.js';
 import { designTexts } from '../../editor/js/core/data.js';
 import { migrate, normalize } from '../../editor/js/core/model.js';
@@ -137,5 +137,14 @@ export function examples(reg) {
 		for (const { text } of designTexts(d, full)) d.languages.texts[text] = [null, text.split('\n').map((l) => l && l.split('|').map((x) => (/^(:|\d|on$|off$|info|warning|error|dim|ok|warn)/.test(x) ? x : 'क ' + x)).join('|')).join('\n')];
 		d.screens.flatMap((q) => q.widgets).find((w) => w.type === 'label').props.text = 'n = {n} {x}'; out.push({ name: 'language', design: d }); }
 	out.push({ name: 'nested', design: nested() });
+	/* files that the board draws or plays, effects, and films with effects */
+	{ const lab = (id, x, y, fx, more = {}) => ({ id, type: 'button', x, y, w: 90, h: 50, props: { ...def('button'), text: id }, fx, ...more }), box = (id, x, y, fx) => [{ id, type: 'card', x, y, w: 110, h: 90, props: def('card'), fx, ...(fx.glass ? { look: { normal: { fill: 'color', colors: ['#4080ff'], opacity: 40 } } } : {}) }, { id: id + '_s', type: 'slider', parent: id, x: x + 8, y: y + 45, w: 90, h: 20, props: def('slider') }];
+		const film = (id, move, from, to, i) => ({ id: 'f' + i, name: 'f' + i, loop: 1, tracks: [{ widget: id, move, keys: [{ at: 0, v: from }, { at: 400, v: to }] }] });
+		for (const [n, th, color] of [['565', 'dark', 'rgb565'], ['888', 'light', 'xrgb8888']]) {
+			const d = base('zerolag-ui', 'custom', 480, 320, color, th, [
+				{ id: 'files', name: 'Files', widgets: mediaWidgets().map((w) => ({ ...w, props: { ...def(w.type), ...w.props } })) },
+				{ id: 'fx', name: 'Effects', widgets: [lab('turn', 20, 20, { turn: 30 }), lab('zoom', 130, 20, { zoom: 130, px: 0, py: 0 }), lab('blur', 270, 20, { blur: 4 }), lab('fade', 370, 20, { fade: 30, sides: ['left', 'bottom'] }), lab('mask', 20, 100, { mask: 'pic' }),
+					...['add', 'subtract', 'multiply', 'screen', 'darken', 'lighten', 'difference'].map((b, i) => lab('b' + i, 120 + (i % 4) * 85, 90 + (i >> 2) * 45, { blend: b })), ...box('turned', 20, 190, { turn: -20, zoom: 90 }), ...box('glass', 170, 190, { glass: 6 }), ...box('all', 320, 190, { turn: 90, blur: 2, blend: 'screen', fade: 10 })] },
+			], 'Files and effects ' + n); d.assets = { images: [pic], fonts: [], media: MEDIA_FILES }; out.push({ name: 'media-' + n, design: d }); } }
 	return out;
 }

@@ -70,12 +70,15 @@ static void f_y(zl_ui_obj *o, int32_t v) { if (o) zl_ui_set_pos(o, o->x, (zl_coo
 static void f_opa(zl_ui_obj *o, int32_t v) { if (o) zl_ui_set_opa(o, (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v)); }
 static void f_value(zl_ui_obj *o, int32_t v) { if (o) zl_ui_set_value(o, v, false); }
 static void f_angle(zl_ui_obj *o, int32_t v) { if (o) zl_ui_image_set_angle(o, v); }
+static void f_turn(zl_ui_obj *o, int32_t v) { if (o) zl_ui_fx_turn(o, v); }
+static void f_grow(zl_ui_obj *o, int32_t v) { if (o) zl_ui_fx_zoom(o, v < 1 ? 1 : v); }
+static void f_blur(zl_ui_obj *o, int32_t v) { if (o) zl_ui_fx_blur(o, v); }
 static void f_zoom(zl_ui_obj *o, int32_t v) { if (o) zl_ui_image_set_zoom(o, v < 1 ? 1 : v); }
 void zs_film_new(int repeat) { if (n_films < FILMS) { films[n_films] = (zl_ui_timeline){ &steps[n_steps], 0, 0 }; again[n_films++] = repeat != 0; } }
 void zs_film_step(int i, int what, int from, int to, int at, int ms, int ease)
 {
-	static const zl_ui_anim_cb CB[] = { f_x, f_y, f_opa, f_value, f_angle, f_zoom };
-	if (!n_films || n_steps >= FILM_STEPS || what < 0 || what > 5) return;
+	static const zl_ui_anim_cb CB[] = { f_x, f_y, f_opa, f_value, f_angle, f_zoom, f_turn, f_grow, f_blur };
+	if (!n_films || n_steps >= FILM_STEPS || what < 0 || what > 8) return;
 	if (what < 2 && zs_full_obj(i)) {                          /* in a container: from its place there */
 		int d = what ? zs_full_obj(i)->y - sc[cur].wd[i].y : zs_full_obj(i)->x - sc[cur].wd[i].x;
 		from += d; to += d;
@@ -212,6 +215,10 @@ int zs_play_do(int i, int op, int v, const char *txt)
 		else if (op == 19 && !strcmp(t, "log")) zl_ui_log_clear(o);
 		else if (op == 20 && !strcmp(t, "pin")) zl_ui_pin_result(o, v != 0);
 		else if (op == 21 && !strcmp(t, "pin")) zl_ui_pin_clear(o);
+		else if (op == 24 && !strcmp(t, "lottie")) zl_ui_lottie_play(o, v != 0);
+		else if (op == 24 && !strcmp(t, "video")) zl_ui_video_play(o, v != 0);
+		else if (op == 25 && !strcmp(t, "lottie")) { zl_ui_lottie_set_frame(o, 0); zl_ui_lottie_play(o, true); }
+		else if (op == 25 && !strcmp(t, "video")) { zl_ui_video_restart(o); zl_ui_video_play(o, true); }
 		else if (op == 22 && !strcmp(t, "image")) zl_ui_image_set_tint(o, v < 0 ? 0 : v ? (zl_color)v : 0x010101);
 		else return -2;
 		return 0;

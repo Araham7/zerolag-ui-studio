@@ -91,8 +91,8 @@ export async function exportDialog(app) {
 		$('ex-meter').innerHTML = meter(res.ir.estimate, reg.boards.get(d.board));
 		const paths = Object.keys(res.files);
 		if (!paths.includes(open)) open = res.main && paths.includes(res.main) ? paths.find(isGen) || res.main : paths[0];
-		$('ex-files').innerHTML = paths.map((f) => `<button type="button" data-f="${esc(f)}" class="${f === open ? 'on' : ''}"><span>${esc(f)}${isUser(f) ? '<span class="ex-tag">yours</span>' : ''}</span><small>${kb(new TextEncoder().encode(res.files[f]).length)}</small></button>`).join('');
-		$('ex-code').textContent = res.files[open];
+		$('ex-files').innerHTML = paths.map((f) => `<button type="button" data-f="${esc(f)}" class="${f === open ? 'on' : ''}"><span>${esc(f)}${isUser(f) ? '<span class="ex-tag">yours</span>' : ''}</span><small>${kb(typeof res.files[f] === 'string' ? new TextEncoder().encode(res.files[f]).length : res.files[f].length)}</small></button>`).join('');
+		$('ex-code').textContent = typeof res.files[open] === 'string' ? res.files[open] : 'Copy this file to the SD card of the board.';
 	};
 	$('ex-target').onchange = (e) => { target = e.target.value; localStorage.setItem('zls.exportTarget', target); show(); };
 	$('ex-files').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; open = b.dataset.f; show(); };

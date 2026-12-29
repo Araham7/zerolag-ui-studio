@@ -3,6 +3,7 @@
 // error messages, and the MCP server (tools/mcp/server.mjs) over stdio, with
 // the live link to a Studio tab (a stand-in tab over WebSocket).
 // Run: node tests/api.test.mjs
+import { MEDIA_FILES, OBJ } from './export/assets.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, existsSync, readdirSync, symlinkSync } from 'node:fs';
@@ -37,7 +38,7 @@ await bad('newDesign', { board: 'nope' }, /No board "nope"\. Boards: /);
 await T('newDesign', { name: 'Fan', board: 'esp32-ili9341-240x320' });
 assert.equal(design().display.w, 240);
 const types = await T('listWidgetTypes', {});
-assert.equal(types.widgets.length, 89);
+assert.equal(types.widgets.length, 93);
 assert.equal((await T('listWidgetTypes', { toolkit: 'zerolag-ui-lite' })).widgets.length, 52);
 
 /* schema errors say what to fix */
@@ -333,6 +334,24 @@ await bad('loadDesign', { design: { format: 'x' } }, /not a zerolag-ui Studio de
 	const j = await T('playSteps', { screen: 'two', steps: [{ drag: [50, 50, 90, 50], ms: 200 }] }); assert.ok(j.events.some((e) => e.when === 'change' && Array.isArray(e.value) && e.value[0] > 60)); assert.deepEqual([j.values.jo, j.variables.jx], [[0, 0], 0]);
 	console.log('ok widgets inside widgets, keyboard and scroll bar targets, live data, PIN');
 }
+{	/* files that the board draws or plays, effects */
+	await T('newDesign', { board: 'esp32-ili9341-240x320' });
+	const D = JSON.parse(JSON.stringify(await T('getDesign', {}))); D.toolkit = 'zerolag-ui'; Object.assign(D.display, { w: 480, h: 320, color: 'rgb565' }); await T('loadDesign', { design: D });
+	const [svg, lot, obj, avi] = MEDIA_FILES, raw = (m) => m.data, one = async (name, m, more) => T('addMedia', { name, data: raw(m), ...more });
+	const s = await T('addMedia', { name: 'tick.svg', code: atob(svg.data), widget: 'tick' }); assert.deepEqual([s.media.id, s.media.kind, s.widget.id], ['tick', 'svg', 'tick']);
+	const l = await one('fan.json', lot, { x: 150, widget: 'fan' }), v = await one('film.avi', avi, { x: 300, widget: 'tv' }), o = await T('addMedia', { name: 'part.obj', code: OBJ, y: 120, w: 100, h: 100, widget: 'part' });
+	assert.equal(design().screens[0].widgets.find((w) => w.id === 'tv').props.file, '/sdcard/film.avi'); assert.equal(design().screens[0].widgets.find((w) => w.id === 'part').props.shape, 'file'); assert.equal(l.media.kind, 'lottie'); assert.ok(v.media.bytes > 5000);
+	await bad('addMedia', { name: 'x.svg', code: 'hello' }, /x\.svg/); await bad('addMedia', { name: 'a.svg' }, /data .* or code/); await bad('addMedia', { name: 'a.svg', code: atob(svg.data), id: 'nope' }, /no file "nope"/); await bad('addMedia', { name: 'a.svg', code: atob(svg.data), id: 'fan' }, /is a Lottie/);
+	assert.deepEqual((await T('listMedia', {})).media.map((m) => m.id), ['tick', 'fan', 'film', 'part']);
+	const fx = await T('setEffects', { id: 'tick', fx: { turn: 45, blur: 2 } }); assert.deepEqual(fx.fx, { turn: 45, blur: 2 }); assert.deepEqual((await T('setEffects', { id: 'tick', fx: { blur: null, zoom: 80 } })).fx, { turn: 45, zoom: 80 });
+	await bad('setEffects', { id: 'tick', fx: { turn: 999 } }, /-360 to 360/); await bad('setEffects', { id: 'tick', fx: { spin: 1 } }, /no setting "spin"/); await bad('setEffects', { id: 'tick', fx: { mask: 'zz' } }, /no picture "zz"/);
+	await T('addWidget', { type: 'button', id: 'pp', x: 300, y: 200 }); await T('setActions', { id: 'pp', actions: [{ when: 'click', do: 'pause', to: 'fan' }] }); await bad('setActions', { id: 'pp', actions: [{ when: 'click', do: 'play', to: 'tick' }] }, /to must be/);
+	const c1 = (await T('exportCode', {})).files['ui_gen.c']; for (const re of [/zl_ui_svg_create_data\(/, /zl_ui_fx_turn\(o, 450\)/, /zl_ui_lottie_play\(ui_fan, false\)/, /zl_ui_video_create\(/, /ui_mesh_part/]) assert.match(c1, re);
+	const pr = (await T('exportCode', { target: 'esp-idf' }).catch(async () => T('exportCode', { target: (await T('listExportTargets', {})).targets[0].id }))).files, sd = Object.entries(pr).find(([k]) => k.endsWith('film.avi')); assert.equal(sd?.[1].base64, avi.data, Object.keys(pr).join());
+	const p0 = await T('playSteps', { steps: [{ wait: 300 }] }), p1 = await T('playSteps', { steps: [{ wait: 900 }] }); assert.notEqual(p0.image, p1.image, 'it moves');
+	await T('removeMedia', { ids: ['film'] }); await bad('removeMedia', { ids: ['film'] }, /film/); assert.deepEqual((await T('setEffects', { id: 'tick', clear: true })).fx, {});
+	console.log('ok SVG, Lottie, video, 3D and effects');
+}
 for (const n of Object.keys(COMMANDS)) assert.ok(tried.has(n), 'no test for command ' + n);
 console.log(`ok Command API: all ${Object.keys(COMMANDS).length} commands, undo / redo, error messages`);
 
@@ -373,6 +392,7 @@ await call('newDesign', { board: 'custom' }); await call('addImage', { code: P2,
 writeFileSync(join(dir, 'f.png'), Buffer.from((await call('convertImage', { id: 'f', to: 'png' })).base64, 'base64'));
 assert.match((await tool('addImageFile', { path: 'f.png', place: false })).content[0].text, /"id": "f"/);
 writeFileSync(join(dir, 'box.ttf'), Buffer.from(boxFont())); assert.match((await tool('setBoardFontFile', { file: 'box.ttf' })).content[0].text, /"id": "box"/); assert.ok(!(await tool('getDesign', {})).content[0].text.includes(Buffer.from(boxFont()).toString('base64').slice(0, 40))); await tool('setBoardFont', { remove: true });
+writeFileSync(join(dir, 'tick.svg'), atob(MEDIA_FILES[0].data)); assert.match((await tool('addMediaFile', { path: 'tick.svg', place: false })).content[0].text, /"kind": "svg"/); assert.match((await tool('addMediaFile', { path: '../x.svg' })).content[0].text, /not in the allowed folder/);
 for (const p of ['../../etc/passwd', '/etc/passwd', 'none.png']) assert.match((await tool('addImageFile', { path: p })).content[0].text, /not in the allowed folder/);
 symlinkSync('/etc/passwd', join(dir, 'link.png')); assert.match((await tool('addImageFile', { path: 'link.png' })).content[0].text, /not in the allowed folder/, 'a link out of the folder');
 assert.equal(JSON.parse((await tool('getDesign', {})).content[0].text).assets.images[0].frames, 1, 'getDesign: how many frames, not their data');

@@ -49,6 +49,9 @@ void zs_fonts(const zs_scene *s);                  /* before the theme is set */
 void zs_app_font(const zs_scene *s);               /* after it */
 const zl_ui_font *zs_own_font(const char *id, const zl_ui_font *f);
 const zl_ui_font *zs_icon_font(const char *icon, int h);
+const uint8_t *zs_own_file(const char *id, uint32_t *n);
+const zl_ui_mesh *zs_own_mesh(const char *id);
+void zs_big_reset(void);                           /* before zl_ui_init: the memory for pictures is empty */
 const zl_ui_image_dsc *zs_own_image(const char *id, int *n, const uint16_t **ms);
 
 /* full.c: build on zerolag-ui's active screen (after zl_ui_init). */

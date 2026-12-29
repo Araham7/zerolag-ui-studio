@@ -8,8 +8,8 @@
 import { setKind } from './actions.js';
 import { parentOf, flows } from './nest.js';
 
-export const MOVES = { x: 'Sideways (px)', y: 'Up, down (px)', opacity: 'Opacity (%)', value: 'Its value', angle: 'Turn (°)', zoom: 'Size (%)' };
-const KEYS = Object.keys(MOVES), CB = ['ui_move_x', 'ui_move_y', 'ui_move_opa', 'ui_move_value', 'ui_move_angle', 'ui_move_zoom'];
+export const MOVES = { x: 'Sideways (px)', y: 'Up, down (px)', opacity: 'Opacity (%)', value: 'Its value', angle: 'Turn (°)', zoom: 'Size (%)', turn: 'Turn with all in it (°)', grow: 'Size with all in it (%)', blur: 'Out of focus (px)' };
+const KEYS = Object.keys(MOVES), CB = ['ui_move_x', 'ui_move_y', 'ui_move_opa', 'ui_move_value', 'ui_move_angle', 'ui_move_zoom', 'ui_move_turn', 'ui_move_grow', 'ui_move_blur'];
 /* the order is zerolag-ui's ZL_UI_EASE_* */
 export const EASES = { linear: 'Even', out: 'Soft end', in_out: 'Soft start and end', bounce: 'Bounce', in: 'Soft start', back: 'Too far and back', curve: 'Your own curve' };
 export const MAX_CURVES = 4;
@@ -33,7 +33,7 @@ export function steps(design, screen, film) {
 		if (!w || !canMove(q.what, w.type)) return [];
 		const p = parentOf(screen, w);
 		if (flows(p) && (q.what === 'x' || q.what === 'y')) return [];              /* its container puts it */
-		const v = { x: (n) => w.x + n, y: (n) => w.y + n, opacity: (n) => n * 2.55, value: (n) => n, angle: (n) => n * 10, zoom: (n) => Math.max(1, n * 2.56) }[q.what], ms = Math.round(q.ms ?? 400);
+		const v = { x: (n) => w.x + n, y: (n) => w.y + n, opacity: (n) => n * 2.55, value: (n) => n, angle: (n) => n * 10, zoom: (n) => Math.max(1, n * 2.56), turn: (n) => n * 10, grow: (n) => Math.max(1, n * 2.56), blur: (n) => Math.max(0, Math.min(60, n)) }[q.what], ms = Math.round(q.ms ?? 400);
 		return [{ i, id: w.id, inside: !!p && (q.what === 'x' || q.what === 'y') && q.what, dx: Math.round(q.from), dy: Math.round(q.to), what: KEYS.indexOf(q.what), from: Math.round(v(q.from)), to: Math.round(v(q.to)), at: Math.round(q.at || 0), ms, ease: easeNumber(design, q) }];
 	});
 }
@@ -83,4 +83,8 @@ export const MOVE_C = [
 	'static void ui_move_opa(zl_ui_obj *o, int32_t v) { if (o) zl_ui_set_opa(o, (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v)); }',
 	'static void ui_move_value(zl_ui_obj *o, int32_t v) { if (o) zl_ui_set_value(o, v, false); }',
 	'static void ui_move_angle(zl_ui_obj *o, int32_t v) { if (o) zl_ui_image_set_angle(o, v); }',
-	'static void ui_move_zoom(zl_ui_obj *o, int32_t v) { if (o) zl_ui_image_set_zoom(o, v < 1 ? 1 : v); }'];
+	'static void ui_move_zoom(zl_ui_obj *o, int32_t v) { if (o) zl_ui_image_set_zoom(o, v < 1 ? 1 : v); }',
+	'static void ui_move_turn(zl_ui_obj *o, int32_t v) { if (o) zl_ui_fx_turn(o, v); }',
+	'static void ui_move_grow(zl_ui_obj *o, int32_t v) { if (o) zl_ui_fx_zoom(o, v); }',
+	'static void ui_move_blur(zl_ui_obj *o, int32_t v) { if (o) zl_ui_fx_blur(o, v); }'];
+export const FX_MOVES = ['turn', 'grow', 'blur'];

@@ -14,6 +14,7 @@ import { UNITS, GRID_DEFAULTS, clampSpacing, convertSpacing, dpiOf, gridStep } f
 import { outlineOf, place, isRect, withDefaults, simplifyClosed, toFraction, shapeCenter, arrangeOnCircle, arrangeInGrid } from '../core/shape.js';
 import { fontsForm, bindFonts, pickIcon, iconPicture } from './fonts.js';
 import { lookForm, bindLook } from './look.js';
+import { mediaField, bindMedia, fxForm, bindFx } from './media.js';
 import { styleCommand } from '../core/styles.js';
 import { dataForm, bindData, followForm, bindFollow } from './data.js';
 import { spaceForm, bindSpace, filmsForm, bindFilms, runForm, bindRun, ttfForm, bindTtf } from './more.js';
@@ -92,7 +93,7 @@ export class Props {
 			const parts = def.props.filter((p) => p.part), own = parts.filter((p) => val(p)).length;
 			if (parts.length) html += `<details class="parts" data-fold="parts"${fold.parts ? ' open' : ''}><summary>Colours${own ? ` <small>${own} of your own</small>` : ''}</summary>${parts.map((p) => this.field(p, val(p))).join('')}${own ? '<div class="row-btns"><button class="btn" type="button" data-parts-back>All back to the theme</button></div>' : ''}</details>`;
 		}
-		if (def) html += lookForm(app, w) + spaceForm(app, w) + followForm(app, w);
+		if (def) html += lookForm(app, w) + fxForm(app, w) + spaceForm(app, w) + followForm(app, w);
 		if (def) html += actionsForm(app, app.screen(), w);
 		html += '<h3>State</h3>';
 		html += `<div class="f"><span>Hidden</span><input type="checkbox" data-key="hidden"${w.hidden ? ' checked' : ''}></div>`;
@@ -178,6 +179,8 @@ export class Props {
 			f.onkeydown = (e) => { if (e.key === 'Enter' && f.tagName !== 'TEXTAREA') f.blur(); };
 		}
 		bindLook(app, this.el, w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Look')));
+		bindFx(app, this.el, w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Effects')));
+		bindMedia(app, this.el, w);
 		if (def) bindNest(app, this.el, w);
 		if (def) bindSpace(app, this.el, w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Spacing')));
 		bindFollow(app, this.el, w, (before, after) => app.run(updateWidgets(sid, [{ id: w.id, before, after }], 'Data')));
@@ -205,6 +208,7 @@ export class Props {
 			const pics = this.app.model.design.assets?.images || [];
 			return `<div class="f">${lab}<select data-key="${k}"><option value="">${pics.length ? '(choose)' : '(none yet)'}</option>${pics.map((x) => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.id)} (${x.w} × ${x.h})</option>`).join('')}</select></div><div class="row-btns"><button class="btn" type="button" data-img="open">${icon('image')} Open a picture</button>${pics.some((x) => x.id === v) ? `<button class="btn" type="button" data-img="edit">${icon('edit')} Edit</button>` : ''}</div>`;
 		}
+		case 'media': return mediaField(this.app, p, v);
 		case 'widget': {
 			const s = this.app.screen(), list = s.widgets.filter((x) => canLink(p.from, x.type)), bad = linkProblem(s, this.app.selected()[0] || {});
 			return `<div class="f">${lab}<select data-key="${k}"><option value="">(nothing)</option>${p.from === 'keyboard' ? `<option value="*"${v === '*' ? ' selected' : ''}>The text area you tap</option>` : ''}${list.map((x) => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}>${esc(x.id)}</option>`).join('')}</select></div>${list.length ? '' : `<p class="hint">Put a ${p.from === 'keyboard' ? 'text area' : 'list, menu, window or container'} on this screen first.</p>`}${bad ? `<p class="hint bad">${esc(bad)}.</p>` : ''}`;

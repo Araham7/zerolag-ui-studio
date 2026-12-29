@@ -108,6 +108,28 @@ const zl_ui_image_dsc *zs_own_image(const char *id, int *n, const uint16_t **ms)
 	return NULL;
 }
 
+/* ---- memory for the pictures zerolag-ui makes, as malloc on a board: blocks one after another */
+static uint8_t big[ZS_BIG] __attribute__((aligned(16)));
+typedef struct { size_t n; size_t used; } blk;       /* n: bytes after this head */
+static bool big_on;
+static void *big_get(size_t n)
+{
+	n = (n + 15) & ~(size_t)15;
+	for (size_t o = 0; o + sizeof(blk) <= ZS_BIG;) {
+		blk *b = (blk *)(void *)(big + o);
+		while (!b->used && o + sizeof *b + b->n + sizeof *b <= ZS_BIG) { blk *q = (blk *)(void *)(big + o + sizeof *b + b->n); if (q->used) break; b->n += sizeof *b + q->n; }
+		if (!b->used && b->n >= n) {
+			if (b->n >= n + 2 * sizeof *b) { blk *q = (blk *)(void *)(big + o + sizeof *b + n); q->n = b->n - n - sizeof *b; q->used = 0; b->n = n; }
+			b->used = 1;
+			return b + 1;
+		}
+		o += sizeof *b + b->n;
+	}
+	return NULL;
+}
+static void big_put(void *p) { if (p) ((blk *)p)[-1].used = 0; }
+void zs_big_reset(void) { blk *b = (blk *)(void *)big; b->n = ZS_BIG - sizeof *b; b->used = 0; big_on = true; zl_ui_pic_memory(big_get, big_put); }
+
 /* ------------------------------------------- own .ttf files (design.fonts.ttf)
  * The letters are made here by zerolag-ui's own zl_ui_ttf_make, as on the board. */
 #define TTF_ROOM (3 * 1024 * 1024)
@@ -125,13 +147,35 @@ static const zl_ui_font *ttf_font(const zl_ui_font *f)
 	zl_ui_pic_memory(ttf_get, ttf_put);
 	ttf_made[n_ttf].px = f->px;
 	ttf_made[n_ttf].f = zl_ui_ttf_make(ttf.d, ttf.n, f->px, *ttf.chars ? ttf.chars : NULL);
-	zl_ui_pic_memory(NULL, NULL);
+	if (big_on) zl_ui_pic_memory(big_get, big_put); else zl_ui_pic_memory(NULL, NULL);
 	return ttf_made[n_ttf].f ? ttf_made[n_ttf++].f : (n_ttf++, f);
 }
 
+/* ---- files of the design: SVG, Lottie, video, meshes (core/media.js) */
+#define FILE_MAX 32
+static struct { const char *id; const uint8_t *d; uint32_t n; zl_ui_mesh m; } filez[FILE_MAX];
+static int n_file;
+static int add_file(const own_head *h, const uint8_t *d)
+{
+	if (n_file == FILE_MAX) return 0;
+	filez[n_file].id = h->id; filez[n_file].d = d; filez[n_file].n = h->bytes;
+	memset(&filez[n_file].m, 0, sizeof(zl_ui_mesh));
+	if (h->count == 3) {
+		const uint16_t *k = (const uint16_t *)d;
+		if (h->bytes < 8 || 8u + k[0] * 6u + k[1] * 6u + (k[2] ? k[1] * 2u : 0) > h->bytes) return 0;
+		zl_ui_mesh *m = &filez[n_file].m;
+		m->nv = k[0]; m->nf = k[1]; m->solid = k[3] != 0; m->v = (const int16_t *)(d + 8); m->f = (const uint16_t *)(d + 8 + k[0] * 6u); m->c = k[2] ? m->f + k[1] * 3u : NULL;
+		for (uint32_t i = 0; i < m->nf * 3u; i++) if (m->f[i] >= m->nv) return 0;
+	}
+	n_file++;
+	return 1;
+}
+const uint8_t *zs_own_file(const char *id, uint32_t *n) { for (int i = 0; id && *id && i < n_file; i++) if (!strcmp(filez[i].id, id)) { *n = filez[i].n; return filez[i].d; } return NULL; }
+const zl_ui_mesh *zs_own_mesh(const char *id) { for (int i = 0; id && *id && i < n_file; i++) if (!strcmp(filez[i].id, id) && filez[i].m.nv) return &filez[i].m; return NULL; }
+
 int zs_assets_load(int len)
 {
-	n_own = 0; n_img = 0;
+	n_own = 0; n_img = 0; n_file = 0;
 	ttf.id = NULL; n_ttf = 0; ttf_used = 0;
 	if (len <= 0) return 0;
 	if (len < 8 || len > ZS_ASSETS_MAX || own_buf[0] != 0x3141535Au) return -1;
@@ -144,6 +188,11 @@ int zs_assets_load(int len)
 		if (h->icons == 3) {                /* a .ttf: its letters as text, 0 at the end, then the file from byte `count` on */
 			if (h->bytes > end - o - sizeof *h || h->id[31] || !h->count || h->count >= h->bytes || d[h->count - 1]) return -6;
 			ttf.id = h->id; ttf.chars = (const char *)d; ttf.d = d + h->count; ttf.n = h->bytes - h->count;
+			o += (uint32_t)sizeof *h + ((h->bytes + 3) & ~3u);
+			continue;
+		}
+		if (h->icons == 4) {                /* a file: count = its kind */
+			if (h->bytes > end - o - sizeof *h || h->id[31] || !add_file(h, d)) return -7;
 			o += (uint32_t)sizeof *h + ((h->bytes + 3) & ~3u);
 			continue;
 		}

@@ -34,7 +34,7 @@ Put widgets on a screen, set their properties, switch boards and themes, and see
 ## What you can do now
 
 1. Pick a board: ESP32, ESP32-S3, ESP32 + GC9A01 round, RP2040, STM32F429, Raspberry Pi, Linux framebuffer, ZeroLag OS phone, Arduino Uno / Nano / Mega, or any custom size. Uno, Nano and Mega switch to zerolag-ui lite and show the 1-bit OLED look.
-2. Drag widgets from the list onto the screen (or tap one to add it on a phone): all 89 zerolag-ui widgets, or the 52 of zerolag-ui lite.
+2. Drag widgets from the list onto the screen (or tap one to add it on a phone): all 93 zerolag-ui widgets, or the 52 of zerolag-ui lite.
 3. Move and resize them with snap to grid, select several with a box, align them, change the order in the layers list.
 4. Set each widget's C name, position, size and its own settings (text, min / max / value, items, kind, color...).
 5. Add screens, try the 20 zerolag-ui themes, switch the editor between light and dark.
@@ -51,11 +51,12 @@ Put widgets on a screen, set their properties, switch boards and themes, and see
 16. **Two or three displays on one board:** each with its own screens and theme, one variable for all of them. The export has the pins and the code that switches between them. Try it: https://araham7.github.io/zerolag-ui-studio/editor/?example=two-displays ([docs/editor.md](docs/editor.md#more-than-one-display)).
 17. **Widgets in widgets, and live data without code:** fifteen boxes hold other widgets: tabs, drawer, bottom sheet, popup, split view, grid, carousel, steps (try `editor/?example=boxes`); drag a chart onto a tab; a variable then fills the chart, writes the log and raises the alarm above 80; one keyboard types into the text area you tap; a PIN entry with a ✓ button that knows its PIN. Try it (PIN 2580): https://araham7.github.io/zerolag-ui-studio/editor/?example=live-tabs ([docs/editor.md](docs/editor.md#widgets-inside-widgets)).
 18. **Paint your own pictures:** 11 brushes, 27 shapes, fill, text in any language, free selection and layers ([docs/images.md](docs/images.md#paint)).
-19. **Let an AI design it:** an MCP server (`tools/mcp/server.mjs`) gives Claude or any MCP client Studio's commands: list boards and widgets, add and change widgets, add React icons, Google Fonts and pictures, look at the real pixels (`renderPreview`), export the code. With the **AI live link** the AI works in your open tab and you can undo every change. No API key is stored anywhere. Details: [docs/mcp.md](docs/mcp.md), [docs/api.md](docs/api.md). Example made this way: https://araham7.github.io/zerolag-ui-studio/editor/?example=ai-fan
-20. **Icons, languages, fonts:** a keyboard can have up to 16 of 77 languages (try `editor/?example=keyboards`). pick from zerolag-ui's 194 icons, or write `:save: Save` in any text. Write Hindi, Urdu, Bangla or 20+ other languages in any text and the export adds the fonts. The **Icons** panel also takes [React Icons](https://react-icons.github.io/react-icons/) by name (`LuHouse`, or paste the import line) and your own SVG; the **Fonts** panel shows all Google Fonts in their own letters and takes font files. Details: [docs/fonts-and-icons.md](docs/fonts-and-icons.md). Example: https://araham7.github.io/zerolag-ui-studio/editor/?example=pump-hindi
-21. **Pictures:** open a JPG, PNG, WebP, HEIC, AVIF, GIF, SVG, PDF page, BMP, TIFF, PSD and more (file, drag and drop, or paste) in the **image editor**: resize, crop, flip, turn to any angle with a gauge, enhance, edge detection, negative, remove background, 30 effects, drawing, copy and paste. Put it on the screen as RGB565, RGB332, a palette of 2 to 256 colours, gray or 1 bit (also on an Uno's OLED), play a GIF, or save it as one of 12 file types or as C code for TFT_eSPI, Adafruit GFX, U8g2, LVGL and zerolag-ui. The **Icon Maker** draws your own icons pixel by pixel, at 8 to 48 pixels or any size of your own up to 256 x 256. Details: [docs/images.md](docs/images.md).
-22. **A colour for every part:** knob, filled and empty part, background, frame, header, lines, text... of every widget, or your own theme for the whole app: [docs/editor.md](docs/editor.md#colours-of-the-parts).
-23. **Colours, the same in every browser:** one colour wheel everywhere, with every HTML / CSS colour code, all 148 names, RGB565 for C code and the colour your board really shows ([docs/editor.md](docs/editor.md#colours)). Dropdowns, sliders, fonts, pictures and saved files are Studio's own, so Chrome, Firefox and Safari give the same result, checked byte by byte in all three engines.
+19. **SVG, Lottie, video, 3D and effects:** drop a file, or let Studio make any video ready for the board; turn, blend, blur, mask and fade any widget ([docs/editor.md](docs/editor.md#svg-lottie-video-and-3d)).
+20. **Let an AI design it:** an MCP server (`tools/mcp/server.mjs`) gives Claude or any MCP client Studio's commands: list boards and widgets, add and change widgets, add React icons, Google Fonts and pictures, look at the real pixels (`renderPreview`), export the code. With the **AI live link** the AI works in your open tab and you can undo every change. No API key is stored anywhere. Details: [docs/mcp.md](docs/mcp.md), [docs/api.md](docs/api.md). Example made this way: https://araham7.github.io/zerolag-ui-studio/editor/?example=ai-fan
+21. **Icons, languages, fonts:** a keyboard can have up to 16 of 77 languages (try `editor/?example=keyboards`). pick from zerolag-ui's 194 icons, or write `:save: Save` in any text. Write Hindi, Urdu, Bangla or 20+ other languages in any text and the export adds the fonts. The **Icons** panel also takes [React Icons](https://react-icons.github.io/react-icons/) by name (`LuHouse`, or paste the import line) and your own SVG; the **Fonts** panel shows all Google Fonts in their own letters and takes font files. Details: [docs/fonts-and-icons.md](docs/fonts-and-icons.md). Example: https://araham7.github.io/zerolag-ui-studio/editor/?example=pump-hindi
+22. **Pictures:** open a JPG, PNG, WebP, HEIC, AVIF, GIF, SVG, PDF page, BMP, TIFF, PSD and more (file, drag and drop, or paste) in the **image editor**: resize, crop, flip, turn to any angle with a gauge, enhance, edge detection, negative, remove background, 30 effects, drawing, copy and paste. Put it on the screen as RGB565, RGB332, a palette of 2 to 256 colours, gray or 1 bit (also on an Uno's OLED), play a GIF, or save it as one of 12 file types or as C code for TFT_eSPI, Adafruit GFX, U8g2, LVGL and zerolag-ui. The **Icon Maker** draws your own icons pixel by pixel, at 8 to 48 pixels or any size of your own up to 256 x 256. Details: [docs/images.md](docs/images.md).
+23. **A colour for every part:** knob, filled and empty part, background, frame, header, lines, text... of every widget, or your own theme for the whole app: [docs/editor.md](docs/editor.md#colours-of-the-parts).
+24. **Colours, the same in every browser:** one colour wheel everywhere, with every HTML / CSS colour code, all 148 names, RGB565 for C code and the colour your board really shows ([docs/editor.md](docs/editor.md#colours)). Dropdowns, sliders, fonts, pictures and saved files are Studio's own, so Chrome, Firefox and Safari give the same result, checked byte by byte in all three engines.
 
 Full guide with all keys and touch gestures: [docs/editor.md](docs/editor.md).
 
@@ -70,7 +71,7 @@ flowchart LR
         L["Plugin loader"]
     end
     subgraph PLUG["Plugins"]
-        T1["zerolag-ui<br/>89 widgets, 20 themes"]
+        T1["zerolag-ui<br/>93 widgets, 20 themes"]
         T2["zerolag-ui lite<br/>52 widgets, OLED"]
         B["Boards"]
         GS["Grid styles<br/>lines, dots, crosses,<br/>major + minor"]
@@ -165,7 +166,7 @@ zerolag-ui Studio is © 2026 Araham Abeddin and licensed under the **Apache Lice
 
 ## Related
 
-- [zerolag-ui](https://github.com/Araham7/zerolag-ui): the UI toolkit itself (C99, 89 widgets, 20 themes, no malloc, lite edition for Uno / Nano / Mega).
+- [zerolag-ui](https://github.com/Araham7/zerolag-ui): the UI toolkit itself (C99, 93 widgets, 20 themes, no malloc, lite edition for Uno / Nano / Mega).
 - [ZeroLag OS](https://github.com/Araham7/zerolag-os): the phone OS that zerolag-ui was made for.
 
 ---

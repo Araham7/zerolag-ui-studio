@@ -8,6 +8,7 @@
  * objects). Checked against real builds in tests/export.test.mjs. */
 
 import { varsIn, textKey } from '../core/data.js';
+import { findMedia, mediaBytes } from '../core/media.js';
 import { findImage, imageBytes } from '../image/store.js';
 import SIZES from './sizes.js';
 import { ownSets, findTtf, ttfRam } from '../core/text.js';
@@ -54,6 +55,10 @@ export function estimate(ir) {
 		for (const s of ownSets(ir.design, ir.fonts)) if (!s.name || sizes.has(s.px)) flash += Math.floor(s.set.data.length * 3 / 4);
 		const T = findTtf(ir.design); if (T) { flash += 9000 + (T.from === 'file' ? 0 : Math.floor(T.data.length * 3 / 4)); ram += ttfRam(T, sizes); }
 		for (const id of ir.fonts.images) { const r = findImage(ir.design, id); flash += imageBytes(r) + 12 * r.frames.length; }
+		for (const id of ir.fonts.media || []) if (all.some((w) => w.p.src === id && (w.type === 'model3d' ? w.p.shape === 'file' : !w.p.file))) flash += mediaBytes(findMedia(ir.design, id));
+		/* memory beside the pool (UI_MALLOC): 4 bytes for each pixel; the screen that needs most */
+		ram += Math.max(0, ...ir.screens.map((s) => s.widgets.reduce((a, w) => a + (['svg', 'lottie', 'model3d'].includes(w.type) ? 4 * w.w * w.h : w.type === 'video' ? 4 * (findMedia(ir.design, w.p.src)?.w || w.w) * (findMedia(ir.design, w.p.src)?.h || w.h) : 0) + (w.fx ? 4 * w.w * w.h : 0), 0)));
+		if (all.some((w) => w.fx)) flash += 5500;
 	}
 	if (ir.edition !== 'full') for (const p of new Set(all.filter((w) => w.type === 'image' && w.p.src).map((w) => w.p.src))) flash += (p.length - 5) / 2;
 	if (ir.edition === 'full' && all.some((w) => w.look)) flash += 7000;   /* w_look.c and the gradients */

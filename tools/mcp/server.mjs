@@ -119,6 +119,16 @@ const EXTRA = {
 			return run('addImage', { name: basename(f), ...a, data: (await readFile(f)).toString('base64') });
 		},
 	},
+	addMediaFile: {
+		description: 'addMedia for a file on this computer (needs --allow-read; only files inside that folder): path instead of data, everything else the same.',
+		inputSchema: (({ data, code, ...p }) => ({ type: 'object', properties: { path: { type: 'string', description: 'for example art/fan.json' }, ...p }, required: ['path'], additionalProperties: false }))(COMMANDS.addMedia.input.properties),
+		async run({ path, ...a }) {
+			if (typeof path !== 'string') throw new ApiError('addMediaFile: arguments.path is missing.');
+			const f = await readable(path);
+			if ((await stat(f)).size > 12e6) throw new ApiError('The file is bigger than 12 MB.');
+			return run('addMedia', { name: basename(f), ...a, data: (await readFile(f)).toString('base64') });
+		},
+	},
 	setBoardFontFile: {
 		description: 'setBoardFont for a .ttf file on this computer (needs --allow-read; only files inside that folder): file instead of data, everything else the same.',
 		inputSchema: (({ data, remove, ...p }) => ({ type: 'object', properties: { file: { type: 'string', description: 'for example fonts/Roboto.ttf' }, ...p }, required: ['file'], additionalProperties: false }))(COMMANDS.setBoardFont.input.properties),
@@ -151,7 +161,7 @@ const EXTRA = {
 				const f = inside(join(a.folder, p));
 				if (/(^|\/)ui_user\.c$/.test(p) && await exists(f)) { kept.push(p); continue; }
 				await mkdir(dirname(f), { recursive: true });
-				await writeFile(f, text);
+				await writeFile(f, typeof text === 'string' ? text : Buffer.from(text.base64, 'base64'));
 				written.push(p);
 			}
 			return { folder: root, written, keptYourFile: kept, estimate: r.estimate };

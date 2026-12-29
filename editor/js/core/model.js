@@ -3,6 +3,7 @@
  * It has a format name and a version number. migrate() brings older files
  * up to the current version, so old designs always open. */
 
+import { cleanFx } from './fx.js';
 import { isTeam } from './team.js';
 import { dataProblem } from './data.js';
 import { cleanLook } from './look.js';
@@ -231,6 +232,7 @@ export function validate(d, sub = false) {
 			if (w.bind !== undefined && (!w.bind || typeof w.bind !== 'object')) err.push(`Widget "${w.id}": bind must be an object.`);
 			if (w.look !== undefined) { try { cleanLook(w.look, null, (m) => { throw new Error(m); }); } catch (e) { err.push(`Widget "${w.id}": ${e.message}`); } }
 			if (w.style !== undefined && typeof w.style !== 'string') err.push(`Widget "${w.id}": style must be the id of a style.`);
+			if (w.fx !== undefined) { try { cleanFx(w.fx, null, (m) => { throw new Error(m); }); } catch (e) { err.push(`Widget "${w.id}": ${e.message}`); } }
 			if (w.space !== undefined) { const p = spaceProblem(w.space); if (p) err.push(`Widget "${w.id}": ${p}.`); }
 			if (w.page !== undefined && !(Number.isInteger(w.page) && w.page >= 0)) err.push(`Widget "${w.id}": page must be 0 or more.`);
 			if (w.parent !== undefined) { const p = parentProblem(s, w, w.parent, 0); if (p && !/pages/.test(p)) err.push(`Widget "${w.id}", parent: ${p}.`); }

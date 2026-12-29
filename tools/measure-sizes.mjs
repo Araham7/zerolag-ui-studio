@@ -26,7 +26,7 @@ const ARCH = {
 	full: { cc: 'arm-none-eabi-gcc', size: 'arm-none-eabi-size', name: 'Cortex-M4F (STM32F4), arm-none-eabi-gcc -Os',
 		flags: ['-mcpu=cortex-m4', '-mthumb', '-mfpu=fpv4-sp-d16', '-mfloat-abi=hard', '-Os', '-ffunction-sections', '-fdata-sections', '-std=c99', '-w'],
 		link: ['-Wl,--gc-sections', '--specs=nano.specs', '--specs=nosys.specs', '-lm'],
-		src: [...ls(join(ZL, 'src'), /^zl_ui_(core|draw|mem|shape|text|theme|thai|thai_words|unidata|webp)\.c$|^w_.*\.c$/), ...ls(join(ZL, 'src/fonts'), /\.c$/)], inc: ['-I' + join(ZL, 'src')],
+		src: [...ls(join(ZL, 'src'), /^zl_ui_(core|draw|mem|shape|text|theme|thai|thai_words|unidata|webp|pic|ttf|time)\.c$|^w_.*\.c$/), ...ls(join(ZL, 'src/fonts'), /\.c$/)], inc: ['-I' + join(ZL, 'src')],
 		main: '#include "ui_gen.h"\nstatic uint8_t pool[4096]; static uint16_t ln[240 * 8]; static zl_ui_display d;\nstatic void fl(zl_ui_display *x, const zl_ui_area *a, const void *p) { (void)x; (void)a; (void)p; }\nint main(void) { d.w = UI_SCREEN_W; d.h = UI_SCREEN_H; d.buf = ln; d.buf_px = 240 * 8; d.flush = fl; zl_ui_init(&d, pool, sizeof pool); ui_init(); for (;;) zl_ui_tick(0); }\n' },
 	lite: { cc: 'avr-gcc', size: 'avr-size', name: 'ATmega328P (Arduino Uno), avr-gcc -Os',
 		flags: ['-mmcu=atmega328p', '-Os', '-ffunction-sections', '-fdata-sections', '-std=gnu99', '-w', '-DF_CPU=16000000UL'],

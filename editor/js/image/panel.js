@@ -2,6 +2,7 @@
 /* The Images panel: open a picture (file, drag and drop, paste, PDF page),
  * draw an icon, and the pictures of this design. */
 
+import { isMediaFile, addMediaFile } from '../ui/media.js';
 import { Paint } from '../paint/app.js';
 import { dragOut } from '../ui/dragout.js';
 import { updateWidgets } from '../core/commands.js';
@@ -118,6 +119,8 @@ export class ImagesPanel {
 			document.body.classList.remove('dropping');
 			if (!has(e)) return; e.preventDefault();
 			const f = e.dataTransfer.files[0]; if (!f) return;
+			if (isMediaFile(f.name)) return addMediaFile(this.app, f);
+			if (/\.json$/i.test(f.name) && /"layers"\s*:/.test(await f.text())) return addMediaFile(this.app, f);
 			if (/\.json$/i.test(f.name)) { try { const d = await this.app.storage.openFile(f); if (await this.app.confirm('Open this design?', 'It replaces the design that is open now.', 'Open')) this.app.load(d); } catch (x) { this.app.toast('Could not open: ' + x.message, true); } return; }
 			this.openFile(f);
 		});

@@ -24,10 +24,10 @@ wasm() {   # wasm <name> <flags and more files>
 	out=editor/wasm/$1.wasm; shift
 	if [ -n "$ZIG" ]; then
 		$ZIG cc -target wasm32-wasi -mexec-model=reactor -O2 $W $NOFILES $INC $FULL $LITE $ENG engine/wasm.c "$@" -o "$out" \
-			-Wl,--gc-sections -Wl,--export-dynamic -Wl,--initial-memory=46137344 -Wl,-z,stack-size=262144 -s
+			-Wl,--gc-sections -Wl,--export-dynamic -Wl,--initial-memory=75497472 -Wl,-z,stack-size=262144 -s
 	else
 		emcc -O2 $W $NOFILES $INC $FULL $LITE $ENG engine/wasm.c "$@" -o "$out" \
-			--no-entry -sSTANDALONE_WASM=1 -sINITIAL_MEMORY=46137344 -sALLOW_MEMORY_GROWTH=0 \
+			--no-entry -sSTANDALONE_WASM=1 -sINITIAL_MEMORY=75497472 -sALLOW_MEMORY_GROWTH=0 \
 			-sSTACK_SIZE=262144 -Wl,--gc-sections
 	fi
 	ls -l "$out"

@@ -56,6 +56,7 @@ static int full_display(void)
 	disp.w = (zl_coord)scene.w; disp.h = (zl_coord)scene.h;
 	disp.fmt = (uint8_t)(scene.fmt == ZL_UI_FMT_XRGB8888 ? ZL_UI_FMT_XRGB8888 : ZL_UI_FMT_RGB565);
 	disp.buf = line_buf; disp.buf_px = (uint32_t)scene.w * ZS_ROWS; disp.flush = flush;
+	zs_big_reset();
 	return zl_ui_init(&disp, pool, sizeof pool) ? -12 : 0;
 }
 

@@ -44,7 +44,7 @@ export function bindSpace(app, el, w, put) {
 }
 
 /* ------------------------------------------------- animations of a screen */
-const START = { x: [-100, 0], y: [-60, 0], opacity: [0, 100], angle: [0, 360], zoom: [50, 100] };
+const START = { x: [-100, 0], y: [-60, 0], opacity: [0, 100], angle: [0, 360], zoom: [50, 100], turn: [0, 360], grow: [0, 100], blur: [20, 0] };
 export function filmsForm(app, s) {
 	if (app.toolkit().mono) return '';
 	const F = s.films || [], num = (k, v, label, min, max) => `<input type="number" data-q="${k}" value="${v}" min="${min}" max="${max}" aria-label="${label}">`;

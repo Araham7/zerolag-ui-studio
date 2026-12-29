@@ -3,6 +3,8 @@
 // (blocks and lines, so no other font is copied into this repo).
 import { packImage } from '../../editor/js/image/store.js';
 import { ZL_FORMATS } from '../../editor/js/image/formats.js';
+import { encodeJPG } from '../../editor/js/image/codecs.js';
+import { readMedia, packMedia, makeAvi } from '../../editor/js/core/media.js';
 import { image, mapPixels, turn } from '../../editor/js/image/ops.js';
 import { packGlyphs, pack4, b64, FONT_SIZES, OWN_SIZES } from '../../editor/js/core/text.js';
 
@@ -23,6 +25,21 @@ export const ownImages = () => [...ZL_FORMATS.map((f) => packImage('img_' + f, '
 	packImage('img_mono', 'Test 1 bit', 'mono', [{ img: testPicture(45, 30), ms: 100 }], { dither: 'floyd', bg: '#000000' })];
 /* one screen with every format */
 export const imageWidgets = () => [...ZL_FORMATS, 'anim'].map((f, i) => ({ id: 'p_' + f, type: 'image', x: 4 + (i % 4) * 58, y: 4 + Math.floor(i / 4) * 50, w: i % 2 ? 37 : 50, h: 40, props: { src: 'img_' + f } }));
+
+/* files that the board draws or plays itself: an SVG, a Lottie box that moves, a film of two JPEGs, a mesh */
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g"><stop offset="0" stop-color="#ff8800"/><stop offset="1" stop-color="#8800ff"/></linearGradient></defs><circle cx="50" cy="50" r="45" fill="url(#g)"/><path d="M30 50l15 15 28-32" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg>';
+const LOTTIE = JSON.stringify({ w: 100, h: 100, fr: 10, ip: 0, op: 20, layers: [{ ind: 1, ty: 4, ip: 0, op: 20, st: 0, ks: { o: { k: 100 }, r: { a: 1, k: [{ t: 0, s: [0], o: { x: 0.3, y: 0 }, i: { x: 0.7, y: 1 } }, { t: 20, s: [360] }] }, p: { k: [50, 50] }, a: { k: [0, 0] }, s: { k: [100, 100] } }, shapes: [{ ty: 'gr', it: [{ ty: 'rc', p: { k: [0, 0] }, s: { k: [50, 50] }, r: { k: 8 } }, { ty: 'fl', c: { k: [0.1, 0.7, 0.4, 1] }, o: { k: 100 } }, { ty: 'st', c: { k: [0, 0, 0, 1] }, o: { k: 60 }, w: { k: 5 }, lc: 2, lj: 2 }, { ty: 'tr', p: { k: [0, 0] }, a: { k: [0, 0] }, s: { k: [100, 100] }, r: { k: 0 }, o: { k: 100 } }] }] }] });
+export const OBJ = 'v 0 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nv 0 0 2\nv 2 0 2\nv 2 2 2\nv 0 2 2\nusemtl red\nf 5 6 7 8\nf 2 1 4 3\nusemtl blue\nf 6 2 3 7\nf 1 5 8 4\nf 8 7 3 4\nf 1 2 6 5\n';
+export async function ownMedia() {
+	const enc = (s) => new TextEncoder().encode(s), out = [], add = (name, u) => out.push(packMedia({ assets: { media: out } }, name, readMedia(u, name)));
+	add('mark.svg', enc(SVG)); add('box.json', enc(LOTTIE)); add('part.obj', enc(OBJ));
+	const jpg = (c) => encodeJPG(mapPixels(image(48, 32), () => c), 70);
+	add('film.avi', makeAvi({ w: 48, h: 32, fps: 5, frames: [await jpg([220, 40, 40, 255]), await jpg([40, 90, 220, 255])], pcm: new Int16Array(6400).fill(900) }));
+	return out;
+}
+export const MEDIA_FILES = await ownMedia();
+export const mediaWidgets = () => [['svg', 'mark', { colour: '#ffffff' }], ['lottie', 'box', {}], ['video', 'film', {}], ['model3d', 'part', { shape: 'file' }], ['model3d', '', { shape: 'sphere', colour: '#22aa66' }], ['model3d', '', { shape: 'ring', yaw: 60, zoom: 80 }], ['svg', '', {}], ['lottie', 'box', { play: false, speed: 50 }]]
+	.map(([type, src, props], i) => ({ id: 'md' + i, type, x: 5 + (i % 3) * 78, y: 5 + Math.floor(i / 3) * 78, w: 74, h: 72, props: { src, ...props } }));
 
 export function ownAssets() {
 	const sizes = {};

@@ -70,6 +70,8 @@ All [Command API](api.md#commands) commands are tools, with the same names, desc
 | `convertColor` | one colour in every notation, with RGB565 for C code |
 | `bringInside` | after a change of board: brings widgets back onto the screen |
 | `setStyle` | one look for many widgets: make it, change it for all, give it to widgets |
+| `setEffects` | turn, size, blend, mask, fading edges, out of focus, glass on a widget with all that is in it |
+| `addMedia`, `listMedia`, `removeMedia` | SVG, Lottie, video and 3D files, with their widgets |
 | `setLook` | gradients, shadows, outlines, borders and corners of one widget, also for pressed, checked, focused and disabled |
 | `paint` | draws a picture with 11 brushes, 27 shapes, fill, gradient, text in any language and layers, and shows it |
 | `groupWidgets`, `moveGroup` | several widgets as one: group them, move them together |
@@ -93,6 +95,7 @@ And five that only the server has:
 |---|---|
 | `liveLink` | `{ "action": "start" }` starts the live link and returns the port and a 6-digit code to tell you; `status`, `stop` |
 | `addImageFile` | `{ "path": "photos/logo.png" }`: `addImage` for a file on your computer (needs `--allow-read` or `--allow-write`) |
+| `addMediaFile` | `{ "path": "art/fan.json" }`: `addMedia` for a file on your computer (needs `--allow-read` or `--allow-write`) |
 | `setBoardFontFile` | `{ "file": "fonts/Roboto.ttf" }`: `setBoardFont` for a file on your computer (needs `--allow-read` or `--allow-write`) |
 | `saveDesign` | `{ "path": "fan.design.json" }`: saves the design (needs `--allow-write`) |
 | `exportToFolder` | `{ "target": "esp-idf", "folder": "fan" }`: writes the project; an existing `ui_user.c` is kept and reported (needs `--allow-write`) |

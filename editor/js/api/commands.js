@@ -30,6 +30,7 @@ import { filmsProblem, filmLength, MOVES, EASES } from '../core/films.js';
 import { cleanLook } from '../core/look.js';
 import { Player, KEYS } from '../render/player.js';
 import { WHEN, SCREEN_WHEN, DO, ANIMS, TO_TYPES, LOG_KINDS, ALARM_LEVELS, actionProblem, setKind, TWO } from '../core/actions.js';
+import { isTeam, newTeam, teamChanges, teamsOf } from '../core/team.js';
 import { HOLDS, holds, pagesOf, parentOf, parentProblem, family, roots, moveChanges, flows, roomOf, pagesFor, edgeBox, isBox } from '../core/nest.js';
 import { LINKS, linkProblem } from '../core/links.js';
 import { encodePNG, toBase64 } from './png.js';
@@ -98,7 +99,7 @@ function placeNote(c, s, w) {
 		: w.y + w.h > y1 ? { note: `It goes below the end of "${p.id}" (y ${y1}), so that page scrolls.` } : {};
 }
 function outside(d, w) { return w.x < 0 || w.y < 0 || w.x + w.w > d.display.w || w.y + w.h > d.display.h; }
-const brief = (w) => ({ id: w.id, type: w.type, ...(w.parent ? { parent: w.parent, page: w.page || 0 } : {}), x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.bind ? { bind: w.bind } : {}), ...(w.actions?.length ? { actions: w.actions } : {}), ...(w.space ? { space: w.space } : {}), ...(w.group ? { group: w.group } : {}) });
+const brief = (w) => ({ id: w.id, type: w.type, ...(w.parent ? { parent: w.parent, page: w.page || 0 } : {}), x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.bind ? { bind: w.bind } : {}), ...(w.actions?.length ? { actions: w.actions } : {}), ...(w.space ? { space: w.space } : {}), ...(w.group ? { group: w.group } : {}), ...(w.team ? { team: w.team } : {}) });
 
 /* ------------------------------------------------ icons and fonts */
 const FONT_KINDS = { sans: 's', serif: 'e', display: 'd', handwriting: 'h', code: 'm' };
@@ -380,6 +381,32 @@ export const COMMANDS = {
 			const ch = moveChanges(s, new Map([[w.id, [Math.round(a.x) - w.x, Math.round(a.y) - w.y]]]));
 			if (ch.length) c.cmds.run(updateWidgets(s.id, ch, 'Move'));
 			return { ...brief(w), ...placeNote(c, s, w), ...(ch.length > 1 ? { alongWithIt: ch.map((q) => q.id).filter((id) => id !== w.id) } : {}) };
+		},
+	},
+	groupWidgets: {
+		description: 'Make widgets of one screen a group (team): in the editor one click chooses all of them and they move together. group: a name, else group_1, group_2...; group: "" takes them out of their group. It changes nothing on the board (setGroup is something else: the focus of rotary knobs; setParent puts widgets into a container).',
+		input: obj({ ids: { type: 'array', items: { type: 'string' } }, group: { type: 'string' } }, ['ids']),
+		run(c, a) {
+			const s = findWidget(c, a.ids[0] || fail('Give ids.')).s;
+			for (const id of a.ids) if (findWidget(c, id).s !== s) fail('Widgets of one screen at a time.');
+			if (a.group === undefined && new Set(a.ids).size < 2) fail('A group needs two or more widgets.');
+			const t = a.group === '' ? undefined : a.group ?? newTeam(s); if (t !== undefined && !isTeam(t)) fail('group: letters, digits, space, _ and -, up to 40.');
+			const ch = teamChanges(s, a.ids, t); if (ch.length) c.cmds.run(updateWidgets(s.id, ch, t ? 'Group' : 'Ungroup'));
+			return { group: t || null, groups: teamsOf(s) };
+		},
+	},
+	moveGroup: {
+		description: 'Move many widgets together, in one undo step: a group (its name) or a list of ids. dx, dy: how far; or x, y: the new top left corner of all of them together. keep: false lets them go over the edge of the screen.',
+		input: obj({ group: { type: 'string' }, ids: { type: 'array', items: { type: 'string' } }, screen: SCREEN, dx: { type: 'number' }, dy: { type: 'number' }, x: { type: 'number' }, y: { type: 'number' }, keep: { type: 'boolean' } }),
+		run(c, a) {
+			const s = a.ids?.length ? findWidget(c, a.ids[0]).s : a.screen ? screenOf(c, a.screen) : c.model.design.screens.find((q) => q.widgets.some((w) => w.team === a.group)) || fail(`There is no group "${a.group ?? ''}". Give group or ids.`);
+			for (const id of a.ids || []) if (findWidget(c, id).s !== s) fail('Widgets of one screen at a time.');
+			const ids = a.ids?.length ? a.ids : s.widgets.filter((w) => w.team === a.group).map((w) => w.id); if (!ids.length) fail(`There is no group "${a.group}" on screen "${s.id}".`);
+			const top = roots(s, ids), L = s.widgets.filter((w) => top.includes(w.id)), x0 = Math.min(...L.map((w) => w.x)), y0 = Math.min(...L.map((w) => w.y)), x1 = Math.max(...L.map((w) => w.x + w.w)), y1 = Math.max(...L.map((w) => w.y + w.h)), D = c.model.design.display;
+			let dx = Math.round(a.x !== undefined ? a.x - x0 : a.dx || 0), dy = Math.round(a.y !== undefined ? a.y - y0 : a.dy || 0);
+			if (a.keep !== false) { dx = Math.max(-x0, Math.min(D.w - x1, dx)); dy = Math.max(-y0, Math.min(D.h - y1, dy)); }
+			const ch = moveChanges(s, new Map(top.map((id) => [id, [dx, dy]]))); if (ch.length) c.cmds.run(updateWidgets(s.id, ch, 'Move'));
+			return { screen: s.id, moved: [dx, dy], box: { x: x0 + dx, y: y0 + dy, w: x1 - x0, h: y1 - y0 }, widgets: ch.map((q) => q.id) };
 		},
 	},
 	setParent: {

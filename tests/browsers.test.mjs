@@ -137,6 +137,19 @@ async function work(name, page, shot, phone) {
 		await st((n) => { while (zlStudio.cmds.undoList.length > n) zlStudio.cmds.undo(); }, n1); assert.deepEqual(JSON.parse(await D()), JSON.parse(was), 'spacing, animations and displays are undone'); assert.equal(await st(() => zlStudio.model.at), 0); await wait(200);
 		for (const k of ['films', 'displays']) if (await page.locator(`[data-fm=${k}][open]`).count()) await page.locator(`[data-fm=${k}] > summary`).click();
 	}
+	/* several at once: the right button draws a box, a click takes them along, a click puts them down; Ctrl+G; from the list onto the screen */
+	{
+		const n1 = await st(() => zlStudio.cmds.undoList.length); if (phone) await st(() => zlStudio.sheetOpen?.('props', false));
+		await st(() => { const s = zlStudio; s.addScreen(); s.addWidget('button', { x: 60, y: 60 }); s.addWidget('switch', { x: 60, y: 110 }); s.addWidget('knob', { x: 180, y: 200 }); s.select([]); s.canvas.fit = true; s.canvas.render(); }); await wait(400);
+		const box = await page.locator('#frame').boundingBox(), Z = await st(() => zlStudio.canvas.zoom), p = (x, y) => [box.x + x * Z, box.y + y * Z], pos = () => st(() => zlStudio.screen().widgets.map((w) => [w.x, w.y])), a = await pos();
+		await page.mouse.move(...p(3, 10)); await page.mouse.down({ button: 'right' }); await page.mouse.move(...p(130, 140), { steps: 5 }); await page.mouse.up({ button: 'right' }); assert.equal(await st(() => zlStudio.state.sel.length), 2, 'the box takes two');
+		await page.mouse.click(...p(60, 60)); await page.mouse.move(...p(76, 156), { steps: 4 }); await page.mouse.click(...p(76, 156)); await page.mouse.move(...p(20, 20)); const c = await pos();
+		assert.ok(c[0][1] > a[0][1] + 60 && c[0][0] - a[0][0] === c[1][0] - a[1][0] && c[0][1] - a[0][1] === c[1][1] - a[1][1] && c[2][1] === a[2][1], 'both went along');
+		await page.mouse.click(...p(76, 156)); await page.mouse.move(...p(60, 60), { steps: 3 }); await page.keyboard.press('Escape'); assert.deepEqual(await pos(), c, 'Escape takes them back');
+		await page.keyboard.press('Control+g'); await st(() => zlStudio.select([])); await page.mouse.click(...p(76, 156)); await page.keyboard.press('Escape'); assert.equal(await st(() => zlStudio.state.sel.length), 2, 'one click takes the group');
+		if (!phone) { await st(() => zlStudio.select([])); const it = page.locator('#palette .item[data-type=button]'); await it.scrollIntoViewIfNeeded(); const q = await it.boundingBox(); await page.mouse.move(q.x + 20, q.y + 20); await page.mouse.down(); await page.mouse.move(...p(120, 30), { steps: 4 }); await page.mouse.up(); assert.deepEqual(await st(() => { const w = zlStudio.screen().widgets.at(-1); return [w.type, zlStudio.screen().widgets.length, Math.abs(w.x + w.w / 2 - 120) < 9]; }), ['button', 4, true], 'dragged out of the list'); }
+		while (await st(() => zlStudio.cmds.undoList.length) > n1) await st(() => zlStudio.cmds.undo()); await wait(150);
+	}
 	/* containers: drop into a tab, a row changes the order, out again, layers, keyboard target, live data; then all undone */
 	{
 		const D = () => st(() => JSON.stringify(zlStudio.model.root, (k, v) => (k === 'modified' ? undefined : v))), was = await D(), n1 = await st(() => zlStudio.cmds.undoList.length), W = (id) => st((i) => { const w = zlStudio.widget(i); return w && { x: w.x, y: w.y, parent: w.parent, page: w.page }; }, id);

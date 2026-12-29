@@ -8,6 +8,7 @@
 
 import { icon } from './icons.js';
 import { updateWidgets, updateDesign, setWidgets } from '../core/commands.js';
+import { withTeam } from '../core/team.js';
 import { buildOrder, isSeen, parentOf, family, roots, containerAt, canBeInside, pops, flows, headOf, pagesOf, childrenOf, moveChanges } from '../core/nest.js';
 import { gridBackground, snapTo } from '../core/grid.js';
 import { outlineOf, outsideWidgets, isRect, svgPath, toFraction, fromFraction } from '../core/shape.js';
@@ -224,6 +225,7 @@ export class CanvasView {
 		const box = (w, cls) => `<div class="${cls}" style="left:${w.x * z}px;top:${w.y * z}px;width:${w.w * z}px;height:${w.h * z}px"></div>`;
 		/* what it is in, and where it would go when you let go now */
 		const into = this.drag?.moved && this.drag.mode === 'move' ? this.drag.into : undefined, me = one && !this.shapeEdit && this.app.widget(sel[0]), home = me ? parentOf(this.s, me) : null;
+		if (this.hint && this.app.widget(this.hint.parent)) html += box(this.app.widget(this.hint.parent), 'nest drop');
 		if (into) { const p = this.app.widget(into.parent); if (p) html += box(p, 'nest drop'); } else if (home && into === undefined) html += box(home, 'nest');
 		for (const w of this.s.widgets) {
 			if (this.shapeEdit || !sel.includes(w.id)) continue;
@@ -305,6 +307,7 @@ export class CanvasView {
 
 	bind() {
 		const ov = this.ov;
+		ov.addEventListener('contextmenu', (e) => e.preventDefault());
 		ov.addEventListener('pointerdown', (e) => this.down(e));
 		ov.addEventListener('pointermove', (e) => this.move(e));
 		ov.addEventListener('pointerup', (e) => this.up(e));
@@ -336,8 +339,19 @@ export class CanvasView {
 	}
 
 	down(e) {
-		if (e.button > 0) return;
+		if (this.drag?.carry) {                     /* the group is on the mouse: a click puts it down, the right button takes it back */
+			e.preventDefault(); this.placed = true;
+			if (e.button > 0) this.cancelDrag(); else { this.move(e); this.drag.carry = false; this.drag.moved = true; this.up(e); }
+			return;
+		}
+		if (e.button > 0 && !(e.button === 2 && !this.shapeEdit)) return;
 		this.ov.focus({ preventScroll: true });
+		if (e.button === 2) {                       /* the right button draws a box, over widgets too */
+			e.preventDefault();
+			this.ov.setPointerCapture(e.pointerId);
+			this.drag = { mode: 'marquee', right: true, p0: this.toDesign(e.clientX, e.clientY), base: e.shiftKey ? [...this.app.state.sel] : [], box: null };
+			return;
+		}
 		if (e.pointerType === 'touch') {
 			this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
 			if (this.touches.size === 2) {
@@ -373,15 +387,16 @@ export class CanvasView {
 		if (id) {
 			let sel = app.state.sel;
 			if (e.shiftKey || e.ctrlKey || e.metaKey || this.multi) {
-				sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];
+				const all = e.altKey ? [id] : withTeam(this.s, [id]);
+				sel = sel.includes(id) ? sel.filter((x) => !all.includes(x)) : [...new Set([...sel, ...all])];
 				app.select(sel);
 				if (!sel.includes(id)) return;
 			} else if (!sel.includes(id)) {
-				app.select([id]);
-				sel = [id];
+				sel = e.altKey ? [id] : withTeam(this.s, [id]);
+				app.select(sel);
 			}
 			const orig = new Map(family(this.s, sel).map((w) => [w.id, { x: w.x, y: w.y, w: w.w, h: w.h }]));
-			this.drag = { mode: 'move', p0: p, lead: id, orig, moved: false, before: JSON.parse(JSON.stringify(this.s.widgets)), roots: roots(this.s, sel), flow: this.s.widgets.some((w) => w.parent && sel.includes(w.id)), tab: this.tabAt(this.app.widget(id), p) };
+			this.drag = { mode: 'move', p0: p, lead: id, orig, moved: false, before: JSON.parse(JSON.stringify(this.s.widgets)), roots: roots(this.s, sel), flow: this.s.widgets.some((w) => w.parent && sel.includes(w.id)), tab: this.tabAt(this.app.widget(id), p), mouse: e.pointerType === 'mouse' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !this.multi && sel.length > 1 };
 			e.preventDefault();
 			return;
 		}
@@ -390,7 +405,9 @@ export class CanvasView {
 			if (!e.shiftKey) app.select([]);
 			this.drag = { mode: 'marquee', p0: p, base: e.shiftKey ? [...app.state.sel] : [], box: null };
 		} else {
-			this.drag = { mode: 'pan', c0: { x: e.clientX, y: e.clientY }, s0: { x: this.vp.scrollLeft, y: this.vp.scrollTop }, moved: false };
+			const pan = this.drag = { mode: 'pan', c0: { x: e.clientX, y: e.clientY }, s0: { x: this.vp.scrollLeft, y: this.vp.scrollTop }, moved: false };
+			/* a finger that stays on an empty place, then moves: a box around widgets */
+			setTimeout(() => { if (this.drag === pan && !pan.moved) { navigator.vibrate?.(8); this.app.select([]); this.drag = { mode: 'marquee', p0: p, base: [], box: null }; } }, 350);
 		}
 	}
 
@@ -429,8 +446,10 @@ export class CanvasView {
 		if (dr.mode === 'marquee') {
 			const x = Math.min(dr.p0.x, p.x), y = Math.min(dr.p0.y, p.y);
 			dr.box = { x, y, w: Math.abs(p.x - dr.p0.x), h: Math.abs(p.y - dr.p0.y) };
-			const hits = this.s.widgets.filter((w) => isSeen(this.s, w, this.app.state.pages) && w.x < x + dr.box.w && w.x + w.w > x && w.y < y + dr.box.h && w.y + w.h > y).map((w) => w.id);
-			this.app.select([...new Set([...dr.base, ...hits])], true);
+			if (dr.right && !dr.box.w && !dr.box.h) return;
+			const covers = (w) => w.x <= x && w.y <= y && w.x + w.w >= x + dr.box.w && w.y + w.h >= y + dr.box.h;      /* the box is drawn inside a big widget: not that one */
+			const hits = this.s.widgets.filter((w) => !covers(w) && isSeen(this.s, w, this.app.state.pages) && w.x < x + dr.box.w && w.x + w.w > x && w.y < y + dr.box.h && w.y + w.h > y).map((w) => w.id);
+			this.app.select(withTeam(this.s, [...new Set([...dr.base, ...hits])]), true);
 			this.drawSel();
 			return;
 		}
@@ -485,7 +504,20 @@ export class CanvasView {
 			return;
 		}
 		if (dr.mode === 'pan') { if (!dr.moved) this.app.select([]); return; }
-		if (dr.mode === 'marquee') { this.drawSel(); this.app.select(this.app.state.sel); return; }
+		if (dr.mode === 'marquee') {
+			const n = dr.box && (dr.box.w > 2 || dr.box.h > 2);
+			if (dr.right && !n) { const id = this.hit(dr.p0); this.app.select(id ? withTeam(this.s, [id]) : []); return; }
+			this.drawSel(); this.app.select(this.app.state.sel);
+			const k = this.app.state.sel.length;
+			if (n && k > 1) this.app.toast(matchMedia('(pointer: coarse)').matches ? `${k} widgets chosen: drag one, all go along` : `${k} widgets chosen: click one and they follow the mouse, click again to put them down`);
+			return;
+		}
+		if (!dr.moved && dr.mouse && !cancel && dr.tab < 0) {      /* a click on several chosen ones: they follow the mouse */
+			this.drag = { ...dr, carry: true, p0: this.toDesign(e.clientX, e.clientY) };
+			this.ov.classList.add('carry');
+			return;
+		}
+		this.ov.classList.remove('carry');
 		if (!dr.moved) {
 			/* a tap on a tab shows that tab */
 			if (dr.mode === 'move' && dr.tab >= 0 && !cancel) { this.app.state.pages[dr.lead] = dr.tab; this.render(); this.app.bus.emit('selection:changed', this.app.state.sel); }
@@ -520,7 +552,14 @@ export class CanvasView {
 		if (dr.mode === 'move') for (const [id, o] of dr.orig) Object.assign(this.app.widget(id), o);
 		if (dr.mode === 'resize') Object.assign(this.app.widget(dr.id), dr.o);
 		this.drag = null;
+		this.ov.classList.remove('carry');
+		this.tip(null, '');
 		this.render();
+	}
+	/* a widget from the list is over p: show the container it would go into */
+	dropHint(p, size) {
+		const into = p && !this.app.toolkit().mono ? containerAt(this.s, p.x, p.y, { pages: this.app.state.pages, metrics: this.metrics, size }) : null;
+		if (into?.parent !== this.hint?.parent) { this.hint = into; this.drawSel(); }
 	}
 
 	/* ------------------------------------------- into and out of containers */

@@ -204,6 +204,21 @@ More things an event can do: play an animation (also backwards) or stop it; sele
 
 **Take a picture** writes a `.bmp` on the board's SD card (`/sdcard/shot{n}.bmp`, `{n}` counts 1, 2, 3...) and calls `ui_on_picture(px, w, h)` in your code. It needs 2 bytes of heap for each pixel, 150 KB for 240 x 320. In Play you get a PNG download.
 
+## Several widgets at once
+
+![Three widgets in a box, drawn with the right mouse button](screens/group.png)
+
+| To do this | Do that |
+|---|---|
+| choose several | hold the **right mouse button** and draw a box around them (also when you start on a widget). With the left button it works from an empty place. On a phone: keep a finger on an empty place for a moment, then draw |
+| move them | **click one of them: they all follow the mouse. Click again to put them down**; Esc or the right button takes them back. Dragging works too |
+| keep them together | **Group** in Properties (Ctrl + G): from then on one click chooses all of them. Alt + click takes a single one. **Ungroup**: Ctrl + Shift + G |
+| add or take away one | Shift + click |
+
+A group is only for the editor; the board does not know it. For an AI: `groupWidgets`, `moveGroup`.
+
+**From the lists:** drag a widget, an icon or a picture onto the screen, you see it in its real size on the way, and the container it would go into lights up. Or just tap it. On a phone hold it for a moment, or pull it sideways; the list goes down and the screen is free.
+
 ## Widgets inside widgets
 
 ![A chart in a card, the card in a tab](screens/containers.png)

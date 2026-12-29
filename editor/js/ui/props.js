@@ -269,6 +269,7 @@ export class Props {
 
 	multiForm(list) {
 		const app = this.app;
+		const team = list[0].team && list.every((w) => w.team === list[0].team);
 		this.el.innerHTML = `<div class="ptitle"><b>${list.length} widgets</b><code>${list.map((w) => esc(w.id)).join(', ')}</code></div>
 			<h3>Align</h3>
 			<div class="row-btns">
@@ -280,6 +281,7 @@ export class Props {
 				<button class="btn" data-al="b" title="Align bottom">${icon('ab')}</button>
 			</div>
 			<div class="row-btns">
+				<button class="btn" data-act="team" title="${team ? 'Ctrl + Shift + G' : 'Ctrl + G'}">${icon(team ? 'widgets' : 'front')} ${team ? 'Ungroup' : 'Group'}</button>
 				<button class="btn" data-act="dup">${icon('copy')} Duplicate</button>
 				<button class="btn danger" data-act="del">${icon('trash')} Delete</button>
 			</div>
@@ -289,6 +291,7 @@ export class Props {
 		this.bindCells(list);
 		this.bindCircle(list);
 		for (const b of this.el.querySelectorAll('[data-al]')) b.onclick = () => app.align(b.dataset.al);
+		this.el.querySelector('[data-act="team"]').onclick = () => app.setTeam(!team);
 		this.el.querySelector('[data-act="dup"]').onclick = () => app.duplicate();
 		this.el.querySelector('[data-act="del"]').onclick = () => app.deleteSelected();
 	}

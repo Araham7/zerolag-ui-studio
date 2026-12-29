@@ -4,6 +4,8 @@
  * drag (a quick swipe scrolls the list). Each item shows a small picture
  * drawn by the same renderer as the canvas. */
 
+import { dragOut } from './dragout.js';
+
 const $ = (id) => document.getElementById(id);
 
 /* a box with nothing in it is an empty picture: show some widgets in it */
@@ -23,6 +25,7 @@ export class Palette {
 		this.app = app;
 		this.el = $('palette');
 		this.query = '';
+		this.crop = new Map();                 /* type -> where the widget is in its small picture */
 		this.open = new Set(['Hold other widgets', 'Basic', 'Values', 'Text and basics', 'Choices']);
 		app.bus.on('design:loaded', () => this.build());
 		app.bus.on('toolkit:changed', () => this.build());
@@ -32,7 +35,7 @@ export class Palette {
 	build() {
 		const tk = this.app.toolkit();
 		$('palette-count').textContent = tk.widgets.length + ' in ' + tk.name;
-		this.el.innerHTML = `<input class="search" type="search" placeholder="Search ${tk.widgets.length} widgets" aria-label="Search widgets" value="${this.query.replace(/"/g, '&quot;')}">`;
+		this.el.innerHTML = `<input class="search" type="search" placeholder="Search ${tk.widgets.length} widgets" aria-label="Search widgets" value="${this.query.replace(/"/g, '&quot;')}"><p class="hint drag-hint">Drag a widget onto the screen, or tap it.</p>`;
 		const search = this.el.firstChild;
 		search.oninput = () => { this.query = search.value; this.filter(); };
 		for (const g of tk.groups) {
@@ -85,6 +88,7 @@ export class Palette {
 			const W = c.width, H = c.height;
 			ctx.setTransform(1, 0, 0, 1, 0, 0);
 			const s = Math.min((W - 12) / def.w, (H - 12) / def.h, mono ? 3 : 2);
+			this.crop.set(def.type, [Math.round((W - def.w * s) / 2), Math.round((H - def.h * s) / 2), Math.max(1, Math.round(def.w * s)), Math.max(1, Math.round(def.h * s))]);
 			const fake = { ...d, display: mono ? { w: Math.ceil(W / s), h: Math.ceil(H / s) } : d.display };
 			const scr = { widgets: [{ id: 't', type: def.type, x: 0, y: 0, w: def.w, h: def.h, props: def.props?.some((p) => p.key === 'open') ? { open: true } : {} }, ...sample(def)] };
 			if (mono) {
@@ -110,59 +114,12 @@ export class Palette {
 
 	bindItem(b, def) {
 		const app = this.app;
-		let st = null;
-		const clear = () => { if (st) { clearTimeout(st.timer); st.ghost?.remove(); app.canvas.vp.classList.remove('drop'); } st = null; };
-
-		b.addEventListener('pointerdown', (e) => {
-			if (e.button > 0) return;
-			clear();
-			st = { x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType !== 'mouse', dragging: false, armed: e.pointerType === 'mouse' };
-			if (st.touch) st.timer = setTimeout(() => { if (st) { st.armed = true; navigator.vibrate?.(8); start(e); } }, 280);
+		dragOut(app, b, {
+			name: def.name,
+			size: () => app.newSize(def),
+			picture: () => { const c = b.querySelector('canvas'), o = document.createElement('canvas'), k = this.crop.get(def.type); if (!k) return null; o.width = k[2]; o.height = k[3]; o.getContext('2d').drawImage(c, ...k, 0, 0, k[2], k[3]); return o; },
+			tap: () => app.addWidget(def.type),
+			drop: (at) => app.addWidget(def.type, at),
 		});
-
-		const start = (e) => {
-			st.dragging = true;
-			try { b.setPointerCapture(st.id); } catch { /* pointer already gone */ }
-			st.ghost = document.createElement('div');
-			st.ghost.className = 'ghost';
-			st.ghost.textContent = def.name;
-			document.body.append(st.ghost);
-			place(e);
-		};
-		const place = (e) => {
-			st.ghost.style.left = e.clientX + 'px';
-			st.ghost.style.top = e.clientY + 'px';
-			app.canvas.vp.classList.toggle('drop', app.canvas.isOverFrame(e.clientX, e.clientY));
-			app.sheetPeek?.(e.clientY);
-		};
-
-		b.addEventListener('pointermove', (e) => {
-			if (!st || e.pointerId !== st.id) return;
-			const far = Math.hypot(e.clientX - st.x, e.clientY - st.y) > 8;
-			if (!st.dragging) {
-				if (!far) return;
-				if (!st.armed) { clear(); return; } /* touch moved before the press: it is a scroll */
-				start(e);
-			}
-			e.preventDefault();
-			place(e);
-		});
-
-		b.addEventListener('pointerup', (e) => {
-			if (!st || e.pointerId !== st.id) return;
-			const s = st;
-			clear();
-			if (s.dragging) {
-				if (app.canvas.isOverFrame(e.clientX, e.clientY)) app.addWidget(def.type, app.canvas.toDesign(e.clientX, e.clientY));
-			} else {
-				app.addWidget(def.type);
-			}
-		});
-		b.addEventListener('pointercancel', clear);
-		/* after the long press, stop the list from scrolling under the finger */
-		b.addEventListener('touchmove', (e) => { if (st?.armed) e.preventDefault(); }, { passive: false });
-		b.addEventListener('contextmenu', (e) => e.preventDefault());
-		b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); app.addWidget(def.type); } });
-		b.addEventListener('click', (e) => e.preventDefault());
 	}
 }

@@ -73,6 +73,8 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `renameScreen` | `screen`, `name`?, `id`? | Change a screen's name (and optionally its C id). |
 | `deleteScreen` | `screen` | Delete a screen and its widgets (undo brings it back). The last screen can't be deleted. |
 | `addWidget` | `type`, `x`, `y`, `parent`?, `page`?, `w`?, `h`?, `id`?, `screen`?, `props`?, `hidden`?, `disabled`? | Add a widget to a screen. Leave out w / h for the default size and id for an automatic one. props: the widget's settings (listWidgetTypes shows them); missing ones keep their defaults. |
+| `groupWidgets` | `ids`, `group`? | Make widgets a group that is chosen and moved together in the editor; `group: ""` ends it. |
+| `moveGroup` | `group` or `ids`, `dx`, `dy` or `x`, `y`, `keep`? | Move all of them in one step; they stay on the screen unless `keep: false`. |
 | `setParent` | `ids`, `parent`, `page`?, `x`?, `y`? | Widgets into a container or out of it (`parent: ""`). Containers: container, card, window, accordion, tabview, tileview, menu, groupbox, gridbox, splitview, drawer, popup, carousel, wizard, sidetabs; a chart, gauge or picture can hold a button too. `page`: tab, tile, step, side or menu link. |
 | `setProps` | `id`, `props` | Change settings of a widget. Only the keys you give change. |
 | `move` | `id`, `x`, `y` | Move a widget to x, y (pixels, top left corner). |

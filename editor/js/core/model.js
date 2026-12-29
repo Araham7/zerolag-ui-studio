@@ -3,6 +3,7 @@
  * It has a format name and a version number. migrate() brings older files
  * up to the current version, so old designs always open. */
 
+import { isTeam } from './team.js';
 import { dataProblem } from './data.js';
 import { cleanLook } from './look.js';
 import { spaceProblem } from './space.js';
@@ -232,6 +233,7 @@ export function validate(d, sub = false) {
 			if (w.space !== undefined) { const p = spaceProblem(w.space); if (p) err.push(`Widget "${w.id}": ${p}.`); }
 			if (w.page !== undefined && !(Number.isInteger(w.page) && w.page >= 0)) err.push(`Widget "${w.id}": page must be 0 or more.`);
 			if (w.parent !== undefined) { const p = parentProblem(s, w, w.parent, 0); if (p && !/pages/.test(p)) err.push(`Widget "${w.id}", parent: ${p}.`); }
+			if (w.team !== undefined && !isTeam(w.team)) err.push(`Widget "${w.id}": team must be the name of a group.`);
 			if (w.group !== undefined && !(Number.isInteger(w.group) && w.group >= 1 && w.group <= 9)) err.push(`Widget "${w.id}": group must be 1 to 9.`);
 			if (w.props && typeof w.props !== 'object') err.push('Widget "' + w.id + '" props must be an object.');
 		}

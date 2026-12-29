@@ -7,6 +7,7 @@
  * it the app's font, or the font of the selected text.
  * Only the word or the font names you look at go to Iconify / Google. */
 
+import { dragOut } from './dragout.js';
 import { ICONS, LITE8, LITE16 } from '../core/icon-names.js';
 import { reactIconsIn } from '../core/react-icons.js';
 import { updateDesign, updateWidgets } from '../core/commands.js';
@@ -28,11 +29,11 @@ function iconTarget(app, set) {
 	return p ? { w, p } : null;
 }
 
-function useIcon(app, name, set) {
-	const t = iconTarget(app, set);
+function useIcon(app, name, set, at = null) {
+	const t = at ? null : iconTarget(app, set);
 	if (!t) {
 		const lite = app.toolkit().mono;
-		return app.addWidget('icon', null, { symbol: name, ...(lite ? { px: set === 'lite8' ? '8' : '16' } : {}) }, set === 'lite8' ? 8 : 0);
+		return app.addWidget('icon', at, { symbol: name, ...(lite ? { px: set === 'lite8' ? '8' : '16' } : {}) }, set === 'lite8' ? 8 : 0);
 	}
 	const { w, p } = t, old = w.props[p.key] ?? p.default, v = p.kind === 'icon' ? name : old ? old + '\n' + name : name;
 	app.run(updateWidgets(app.state.screen, [{ id: w.id, before: { ['props.' + p.key]: old }, after: { ['props.' + p.key]: v } }], 'Icon'));
@@ -76,7 +77,7 @@ export class IconsPanel {
 		const el = $('icons-hint');
 		if (!el) return;
 		const app = this.app, mono = app.toolkit().mono, t = iconTarget(app, mono ? 'lite16' : '') || (mono && iconTarget(app, 'lite8'));
-		el.textContent = t ? `Tap an icon: it goes into "${t.w.id}".` : this.tab === 'react' ? '' : 'Tap an icon to put it on the screen.';
+		el.textContent = t ? `Tap an icon: it goes into "${t.w.id}".` : this.tab === 'react' ? '' : 'Drag an icon onto the screen, or tap it.';
 		el.hidden = !el.textContent;
 	}
 
@@ -87,7 +88,8 @@ export class IconsPanel {
 			const b = document.createElement('button');
 			b.type = 'button'; b.dataset.n = n; b.title = n;
 			b.append(iconPicture(this.app, n, set) || document.createElement('i'), Object.assign(document.createElement('small'), { textContent: n.replace(/_/g, ' ') }));
-			b.onclick = () => useIcon(this.app, n, set);
+			dragOut(this.app, b, { name: n.replace(/_/g, ' '), tap: () => useIcon(this.app, n, set), drop: (at) => useIcon(this.app, n, set, at), size: () => (this.app.toolkit().mono ? (set === 'lite8' ? [8, 8] : [16, 16]) : this.app.newSize(this.app.def('icon'))),
+				picture: () => { const c = b.querySelector('canvas'); if (!c) return null; const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); return o; } });
 			if (mine) {
 				const box = document.createElement('div'), x = document.createElement('button');
 				box.className = 'mine'; x.type = 'button'; x.className = 'x'; x.title = 'Remove ' + n; x.innerHTML = icon('trash');

@@ -20,6 +20,7 @@ import { Layers } from './ui/layers.js';
 import { Props } from './ui/props.js';
 import { PlayMode } from './ui/play.js';
 import { icon } from './ui/icons.js';
+import { newTeam, teamChanges } from './core/team.js';
 import { canBeInside, containerAt, childrenOf, pagesOf, shownPage, parentOf, isSeen, pagesFor, openChosen, pops, isBox, roomOf, family, roots, moveChanges, pointTo, edgeBox } from './core/nest.js';
 import { startControls, setBoardFormat } from './ui/controls.js';
 import { exportDialog, liveDialog } from './ui/export.js';
@@ -184,15 +185,16 @@ class App {
 	/* --------------------------------------------------------- actions */
 
 	/* set: settings other than the defaults, size: other than the default size */
+	newSize(def, set = {}) {
+		const { w: W, h: H } = this.model.design.display, k = def.scales ? this.toolkit().metrics(W, H).scale : 1;
+		if (def.atEdge) return edgeBox(set.edge || 'left', W, H).slice(2);
+		return [def.fullWidth || def.fullScreen ? W : Math.min(Math.round(def.w * k), W), def.fullScreen ? H : Math.min(Math.round(def.h * k), H)];
+	}
 	addWidget(type, at, set = {}, size = 0) {
 		const def = this.def(type);
 		if (!def) return;
 		const d = this.model.design, { w: W, h: H } = d.display, g = d.grid.snap ? this.gridStep() : 1;
-		const k = def.scales ? this.toolkit().metrics(W, H).scale : 1;
-		let w = Math.min(Math.round(def.w * k), W), h = Math.min(Math.round(def.h * k), H);
-		if (def.fullWidth || def.fullScreen) w = W;
-		if (def.fullScreen) h = H;
-		if (def.atEdge) [w, h] = edgeBox(set.edge || 'left', W, H).slice(2);
+		let [w, h] = this.newSize(def, set);
 		if (size) { w = size.w || size; h = size.h || size; }
 		let c = at || this.canvas.visibleCenter();
 		if (!at) {
@@ -250,9 +252,21 @@ class App {
 			return c;
 		});
 		pointTo(copies, ids);
+		const teams = new Map();                      /* copies are a group of their own */
+		for (const c of copies) if (c.team) { if (!teams.has(c.team)) teams.set(c.team, newTeam({ widgets: [...this.screen().widgets, ...[...teams.values()].map((team) => ({ team }))] })); c.team = teams.get(c.team); }
 		const have = new Set([...this.screen().widgets.map((w) => w.id), ...ids.values()]);
 		for (const c of copies) if (c.parent && !have.has(c.parent)) { delete c.parent; delete c.page; }
 		this.run(addWidgets(this.state.screen, copies));
+	}
+
+	/* on: the chosen widgets are one group from now on; off: they are not any more */
+	setTeam(on) {
+		const s = this.screen(), ids = this.state.sel;
+		if (on && ids.length < 2) return this.toast('Choose two or more widgets first: hold the right mouse button and draw a box around them');
+		const ch = teamChanges(s, ids, on ? newTeam(s) : undefined);
+		if (!ch.length) return;
+		this.run(updateWidgets(s.id, ch, on ? 'Group' : 'Ungroup'));
+		this.toast(on ? `${ids.length} widgets are a group now: one click chooses all of them` : 'They are single widgets again');
 	}
 
 	toFront() {
@@ -568,6 +582,8 @@ class App {
 			else if (mode === 'tablet') { this.active.right = n; show(right, ['props', 'layers'], 'right'); }
 		};
 		this.sheetOpen = (n, open = true) => mode === 'phone' && sheetShow(n, open);
+		/* while something is dragged out of the sheet it goes down, so that the screen is free; y < 0: back */
+		this.sheetPeek = (y) => sheet.classList.toggle('peek', mode === 'phone' && y >= 0);
 		phoneQ.addEventListener('change', apply);
 		tabletQ.addEventListener('change', apply);
 		apply();
@@ -580,9 +596,11 @@ class App {
 			if (mod && k === 's') { e.preventDefault(); return this.save(); }
 			if (mod && k === 'o') { e.preventDefault(); return this.open(); }
 			if (typing || $('dlg').open) return;
+			if (this.canvas.drag?.carry && !['shift', 'control', 'alt', 'meta'].includes(k)) { this.canvas.cancelDrag(); if (k === 'escape') return; }
 			const g = e.shiftKey ? Math.max(1, Math.round(this.gridStep())) : 1;
 			if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? this.cmds.redo() : this.cmds.undo(); }
 			if (mod && k === 'y') { e.preventDefault(); return this.cmds.redo(); }
+			if (mod && k === 'g') { e.preventDefault(); return this.setTeam(!e.shiftKey); }
 			if (mod && k === 'd') { e.preventDefault(); return this.duplicate(); }
 			if (mod && k === 'a') { e.preventDefault(); return this.select(this.screen().widgets.map((w) => w.id)); }
 			if (mod && k === 'c') { this.clip = clone(family(this.screen(), this.state.sel)); return; }

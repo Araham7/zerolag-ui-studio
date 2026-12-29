@@ -2,6 +2,7 @@
 /* The Images panel: open a picture (file, drag and drop, paste, PDF page),
  * draw an icon, and the pictures of this design. */
 
+import { dragOut } from '../ui/dragout.js';
 import { updateWidgets } from '../core/commands.js';
 import { assetsOf as assets } from '../core/online.js';
 import { image, mapPixels } from './ops.js';
@@ -46,7 +47,7 @@ export class ImagesPanel {
 			const c = document.createElement('div'); c.className = 'im-card';
 			c.innerHTML = `<button type="button" class="im-pic" title="${esc(r.name)}"></button><div><b>${esc(r.id)}</b><small>${r.w} × ${r.h}, ${esc(pixelFormat(r.fmt).name)}, ${kb(imageBytes(r))}${r.frames.length > 1 ? `, ${r.frames.length} frames` : ''}</small></div><button type="button" class="mini" title="Edit">${icon('edit')}</button><button type="button" class="mini" title="Remove">${icon('trash')}</button>`;
 			const [pic, , ed, del] = c.children; pic.append(toCanvas(imageFrames(r)[0]));
-			pic.onclick = () => this.use(r.id); ed.onclick = () => this.edit(r.id); del.onclick = () => this.remove(r.id);
+			dragOut(this.app, pic, { name: r.id, tap: () => this.use(r.id), drop: (at) => this.use(r.id, at), size: () => [r.w, r.h], picture: () => { const c = pic.querySelector('canvas, img'); if (!c) return null; const o = document.createElement('canvas'); o.width = c.naturalWidth || c.width; o.height = c.naturalHeight || c.height; o.getContext('2d').drawImage(c, 0, 0); return o; } }); ed.onclick = () => this.edit(r.id); del.onclick = () => this.remove(r.id);
 			g.append(c);
 		}
 		this.hint();
@@ -139,9 +140,9 @@ export class ImagesPanel {
 		return nid;
 	}
 	/* on the screen, or into the selected Image widget */
-	use(id) {
-		const app = this.app, r = assets(app.model.design).images.find((x) => x.id === id), w = this.target();
-		if (!w) return app.addWidget('image', null, { src: id }, { w: r.w, h: r.h });
+	use(id, at = null) {
+		const app = this.app, r = assets(app.model.design).images.find((x) => x.id === id), w = at ? null : this.target();
+		if (!w) return app.addWidget('image', at, { src: id }, { w: r.w, h: r.h });
 		app.run(updateWidgets(app.state.screen, [{ id: w.id, before: { 'props.src': w.props.src, w: w.w, h: w.h }, after: { 'props.src': id, w: r.w, h: r.h } }], 'Picture'));
 		app.toast(`"${id}" is now in ${w.id}`);
 	}

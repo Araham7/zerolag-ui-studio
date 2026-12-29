@@ -101,6 +101,19 @@ async function work(name, page, shot, phone) {
 	const lay = await page.locator('.play-layer').boundingBox(), sl = await st(() => { const d = zlStudio.model.design, w = zlStudio.screen().widgets.find((x) => x.id === 'sli'); return [w.x / d.display.w, (w.y + w.h / 2) / d.display.h, w.w / d.display.w]; });
 	await page.mouse.move(lay.x + (sl[0] + sl[2] * 0.2) * lay.width, lay.y + sl[1] * lay.height); await page.mouse.down(); await page.mouse.move(lay.x + (sl[0] + sl[2] * 0.8) * lay.width, lay.y + sl[1] * lay.height, { steps: 6 }); await page.mouse.up(); await wait(400);
 	assert.match(await page.locator('.play-bar [role=status]').textContent(), /^sli: its value changes to \d+|^sli: /); assert.ok(await st(() => zlStudio.play.p.value('sli')) > 60, 'the slider follows the finger in Play'); await shot('3f-play');
+	/* what turns or slides under the finger is seen to move, while it is held */
+	{
+		const n0 = await st(() => zlStudio.cmds.undoList.length);
+		await page.locator('.play-bar .btn').click(); await wait(100);
+		for (const t of ['knob', 'joystick', 'colorpicker', 'arc', 'range']) {
+			const w = await st(async (t) => { zlStudio.addScreen(); zlStudio.addWidget(t); const w = zlStudio.selected()[0]; await zlStudio.play.start(); return [w.x, w.y, w.w, w.h, w.id]; }, t); await wait(250);
+			const f = await page.locator('.play-layer').boundingBox(), k = f.width / await st(() => zlStudio.model.design.display.w), at = (a, b) => [f.x + (w[0] + w[2] * a) * k, f.y + (w[1] + w[3] * b) * k], pic = () => st(() => zlStudio.canvas.cv.toDataURL());
+			const seen = [await pic()]; await page.mouse.move(...at(.85, .4)); await page.mouse.down(); await wait(80); seen.push(await pic()); await page.mouse.move(...at(.6, .85), { steps: 3 }); await wait(80); seen.push(await pic());
+			assert.equal(new Set(seen).size, 3, t + ' moves with the finger'); if (t === 'joystick') { assert.match(await page.locator('.play-bar [role=status]').textContent(), /to -?\d+, -?\d+$/); await shot('3p-joystick'); } await page.mouse.up(); await wait(200);
+			if (t === 'joystick') assert.deepEqual(await st((id) => zlStudio.play.p.two(id), w[4]), [0, 0], 'let go: 0, 0'); await st(() => zlStudio.play.stop());
+		}
+		await st((n) => { while (zlStudio.cmds.undoList.length > n) zlStudio.cmds.undo(); zlStudio.setScreen(zlStudio.model.design.screens[0].id); }, n0); await st(() => zlStudio.play.start()); await wait(200);
+	}
 	await page.locator('.play-bar .btn').click(); await wait(200); assert.equal(await st(() => zlStudio.play.on), false);
 	await st(() => { while (zlStudio.screen().widgets.find((w) => w.id === 'sli').actions?.length) zlStudio.cmds.undo(); }); assert.equal(await st(() => JSON.stringify(zlStudio.model.design.screens)), before, 'Play changes nothing'); if (phone) await st(() => zlStudio.openPanel?.('props')); await wait(200);
 	/* spacing, a knob group, an animation, the monitor, two displays; then all undone */

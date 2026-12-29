@@ -4,7 +4,7 @@
 import { icon } from './icons.js';
 import { isCName } from '../core/model.js';
 import { updateDesign } from '../core/commands.js';
-import { setKind, canText } from '../core/actions.js';
+import { setKind, canText, TWO } from '../core/actions.js';
 import { isRtl, OPS, languages, designTexts, printVar } from '../core/data.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -50,7 +50,7 @@ export function bindData(app, el) {
 				if (!isCName(id) || V.some((x) => x.id === id)) { f.classList.add('bad'); return app.toast(isCName(id) ? 'This name is already used' : 'Use letters, digits and _, not starting with a digit', true); }
 				/* everything that follows it follows the new name */
 				const scr = JSON.parse(JSON.stringify(d.screens).replaceAll(`{${v.id}}`, `{${id}}`)), T = d.languages && JSON.parse(JSON.stringify(d.languages).replaceAll(`{${v.id}}`, `{${id}}`));
-				for (const s of scr) for (const o of [s, ...s.widgets]) { for (const a of o.actions || []) if (['setvar', 'addvar'].includes(a.do) && a.to === v.id) a.to = id; const b = o.bind; if (b) { if (b.value === v.id) b.value = id; for (const c of [b.show, b.enable]) if (c?.var === v.id) c.var = id; } }
+				for (const s of scr) for (const o of [s, ...s.widgets]) { for (const a of o.actions || []) if (['setvar', 'addvar'].includes(a.do) && a.to === v.id) a.to = id; const b = o.bind; if (b) { if (b.value === v.id) b.value = id; if (b.value2 === v.id) b.value2 = id; for (const c of [b.show, b.enable]) if (c?.var === v.id) c.var = id; } }
 				return app.run(updateDesign({ variables: V, screens: d.screens, languages: d.languages }, { variables: V.map((x, n) => (n === i ? { ...v, id } : x)), screens: scr, languages: T }, 'Rename variable'));
 			}
 			if (k === 'type') return set({ id: v.id, type: f.value, value: f.value === 'text' ? String(v.value) : Math.round(Number(v.value) || 0) });
@@ -88,13 +88,14 @@ export function followForm(app, w) {
 	const V = (app.model.design.variables || []).filter((v) => v.type === 'number'), b = w.bind || {};
 	if (app.toolkit().mono || !(app.model.design.variables || []).length) return '';
 	const cond = (k, label) => `<div class="act-row"><span>${label}</span><select data-b="${k}.var" aria-label="${label}">${opt('', 'Always', b[k]?.var)}${V.map((v) => opt(v.id, v.id, b[k]?.var)).join('')}</select></div>${b[k] ? `<div class="act-row"><span></span><select data-b="${k}.op" aria-label="${label}: how">${Object.keys(OPS).map((o) => opt(o, OPN[o], b[k].op)).join('')}</select><input type="number" data-b="${k}.value" value="${b[k].value}" aria-label="${label}: value"></div>` : ''}`;
-	return `<h3>Variables</h3>${setKind(w.type) ? `<div class="act-row"><span>Its value</span><select data-b="value" aria-label="Its value">${opt('', 'Its own', b.value)}${V.map((v) => opt(v.id, v.id, b.value)).join('')}</select></div>` : ''}
+	const two = (TWO[w.type] || []).map((n, i) => { const k = i ? 'value2' : 'value'; return `<div class="act-row"><span>${n}</span><select data-b="${k}" aria-label="${n}">${opt('', '(no variable)', b[k])}${V.map((v) => opt(v.id, v.id, b[k])).join('')}</select></div>`; }).join('');
+	return `<h3>Variables</h3>${two}${setKind(w.type) ? `<div class="act-row"><span>Its value</span><select data-b="value" aria-label="Its value">${opt('', 'Its own', b.value)}${V.map((v) => opt(v.id, v.id, b.value)).join('')}</select></div>` : ''}
 		${canText(w.type) ? `<p class="hint">Show one in the text: ${(app.model.design.variables || []).map((v) => `<code>{${esc(v.id)}}</code>`).join(' ')}</p>` : ''}${cond('show', 'Shown')}${cond('enable', 'Enabled')}`;
 }
 export function bindFollow(app, el, w, put) {
 	for (const f of el.querySelectorAll('[data-b]')) f.onchange = () => {
 		const [k, s] = f.dataset.b.split('.'), b = JSON.parse(JSON.stringify(w.bind || {}));
-		if (!s) { if (f.value) b.value = f.value; else delete b.value; }
+		if (!s) { if (f.value) b[k] = f.value; else delete b[k]; }
 		else if (s === 'var') { if (f.value) b[k] = { op: '>', value: 0, ...b[k], var: f.value }; else delete b[k]; }
 		else b[k][s] = s === 'value' ? Math.round(+f.value || 0) : f.value;
 		put({ bind: w.bind }, { bind: Object.keys(b).length ? b : undefined });

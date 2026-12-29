@@ -11,7 +11,7 @@ import { toCName } from '../core/model.js';
 import { spaceCode, innerSize } from '../core/space.js';
 import { filmTables, MOVE_C, curves } from '../core/films.js';
 import { lookCode } from '../core/look.js';
-import { WHEN, TEXT, setKind, actionCode, tintC } from '../core/actions.js';
+import { WHEN, TEXT, TWO, setKind, actionCode, tintC } from '../core/actions.js';
 import { pageC } from '../core/nest.js';
 import { scrollC } from '../core/links.js';
 import { valText, cInt, cFixed, cColor, lines } from './ir.js';
@@ -138,7 +138,7 @@ function imageCode(ir, decl) {
 
 /* What the widget gives your code: a variable that follows it, and an event hook. */
 export const FULL_VARS = {
-	slider: 'value', arc: 'value', knob: 'value', spinbox: 'value', rating: 'value',
+	colorpicker: 'value', slider: 'value', arc: 'value', knob: 'value', spinbox: 'value', rating: 'value',
 	checkbox: 'checked', radio: 'checked', switch: 'checked',
 	segmented: 'selected', dropdown: 'selected', roller: 'selected', tabview: 'selected',
 	imgbutton: 'checked', range: 'range', scrollbar: 'value', bottomnav: 'value', drive: 'value', tile: 'checked', settings_row: 'checked',
@@ -159,7 +159,7 @@ const C_THEME = (key) => 'ZL_UI_THEME_' + key.toUpperCase();
 /* the start value of a widget's variable (same as the preview) */
 function varInit(w) {
 	const p = w.p, k = FULL_VARS[w.type];
-	if (k === 'value') return cInt(p.value, 0);
+	if (k === 'value') return w.type === 'colorpicker' ? cInt(p.hue, 200) : cInt(p.value, 0);
 	if (k === 'checked') return cInt(p.checked, ['switch', 'tile', 'settings_row'].includes(w.type) ? 1 : 0) ? 1 : 0;
 	if (k === 'selected') return cInt(p.selected, 0);
 	return 0;
@@ -281,7 +281,7 @@ function widget(w, use, ir) {
 		add(`zl_ui_set_selected(o, ${v}, false);`);
 		break;
 	case 'stepper': add(`o = zl_ui_stepper_create(scr, ${I('steps', 4)}, ${I('current', 1)});`); break;
-	case 'colorpicker': add(`o = zl_ui_colorpicker_create(scr, ${I('hue', 200) & 0xffff});`); break;
+	case 'colorpicker': add(`o = zl_ui_colorpicker_create(scr, (uint16_t)${v});`); break;
 	case 'joystick': add('o = zl_ui_joystick_create(scr);'); break;
 	case 'spinner': add('o = zl_ui_spinner_create(scr);'); break;
 	case 'level': {
@@ -738,12 +738,15 @@ export function emitFull(ir) {
 
 	const cbs = events.map((w) => {
 		const k = FULL_VARS[w.type];
-		const keep = k === 'value' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) ui_val_${w.id} = zl_ui_get_value(o);`
+		/* joystick x and y, range low and high -> their variables */
+		const B2 = TWO[w.type] ? [w.bind?.value, w.bind?.value2].map((id) => id && findVar(D, id) && 'ui_var_' + id) : [];
+		const both = B2.some(Boolean) ? ` if (e->code == ZL_UI_EV_VALUE_CHANGED) { ${w.type === 'range' ? 'int32_t a, b; zl_ui_range_get' : 'int a, b; zl_ui_joystick_get'}(o, &a, &b); ${B2.map((id, i) => (id ? `zl_ui_var_set(&${id}, ${'ab'[i]});` : `(void)${'ab'[i]};`)).join(' ')} }` : '';
+		const keep = both.trimStart() + (both && k ? ' ' : '') + (k === 'value' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) ui_val_${w.id} = zl_ui_get_value(o);`
 			: k === 'checked' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) ui_val_${w.id} = zl_ui_is_checked(o);`
 				: k === 'selected' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) ui_val_${w.id} = zl_ui_get_selected(o);`
 					: k === 'range' ? `if (e->code == ZL_UI_EV_VALUE_CHANGED) zl_ui_range_get(o, &ui_lo_${w.id}, &ui_hi_${w.id});`
 						: w.type === 'textarea' && kbAny.some((q) => q.screen === w.screen) ? `if (e->code == ZL_UI_EV_FOCUSED) { ${kbAny.filter((q) => q.screen === w.screen).map((q) => `if (ui_${q.id}) zl_ui_keyboard_set_target(ui_${q.id}, o);`).join(' ')} }`
-							: pins.includes(w) ? `if (e->code == ZL_UI_EV_READY) ui_pin_is_right = !strcmp(zl_ui_pin_get(o), "${w.p.code}");` : '', end = pins.includes(w) ? ' if (e->code == ZL_UI_EV_READY && o == ui_' + w.id + ') zl_ui_pin_result(o, ui_pin_is_right);' : '';
+							: pins.includes(w) ? `if (e->code == ZL_UI_EV_READY) ui_pin_is_right = !strcmp(zl_ui_pin_get(o), "${w.p.code}");` : ''), end = pins.includes(w) ? ' if (e->code == ZL_UI_EV_READY && o == ui_' + w.id + ') zl_ui_pin_result(o, ui_pin_is_right);' : '';
 		const act = !(use.actions || []).includes(w.id) ? '' : `\nUI_WEAK void ui_on_${w.id}_action(int button) { (void)button; }\n` +
 			`static void act_${w.id}(zl_ui_obj *o, zl_ui_event *e) { if (e->code == ZL_UI_EV_CLICKED) ui_on_${w.id}_action((int)(intptr_t)o->user); }`;
 		return `UI_WEAK void ui_on_${w.id}(zl_ui_obj *o, zl_ui_event *e) { (void)o; (void)e; }\n` +

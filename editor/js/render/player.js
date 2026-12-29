@@ -9,7 +9,7 @@ import { rtlLangs, findVar, languages, translate, fillVars, varsIn, textKey, hol
 import { fontPlan, expandIcons } from '../core/text.js';
 import { FULL_VARS } from '../gen/emit-full.js';
 import { steps, curves } from '../core/films.js';
-import { WHEN, DO, TO_TYPES, LOG_KINDS, ALARM_LEVELS, pushes, seriesOf, liveActions, animNumber, setKind } from '../core/actions.js';
+import { WHEN, DO, TO_TYPES, LOG_KINDS, ALARM_LEVELS, pushes, seriesOf, liveActions, animNumber, setKind, TWO } from '../core/actions.js';
 
 const NAME = Object.fromEntries(Object.entries(WHEN).map(([k, v]) => [v[2], k]));
 const OP = { show: 0, hide: 1, toggle: 2, set: 3, add: 4, text: 5, select: 8, copy: 9, cut: 10, paste: 11 };
@@ -133,7 +133,9 @@ export class Player {
 		for (let i; (i = this.x.zs_play_event()) > -2;) {
 			const w = i < 0 ? null : this.screen.widgets[i], when = NAME[this.x.zs_play_what()], value = this.x.zs_play_value();
 			if (i >= 0 && !w) continue;
-			this.onEvent?.({ screen: this.screen.id, widget: w?.id ?? null, when, value });
+			const two = when === 'change' && TWO[w?.type] ? [this.x.zs_play_two(i, 0), this.x.zs_play_two(i, 1)] : null;
+			this.onEvent?.({ screen: this.screen.id, widget: w?.id ?? null, when, value: two || value });
+			if (two) { [w.bind?.value, w.bind?.value2].forEach((id, k) => id && findVar(this.design, id) && this.setVar(id, two[k])); for (const a of liveActions(this.design, this.screen, w)) if (a.when === when) this.run(a); continue; }
 			if (when === 'change' && w?.bind?.value && findVar(this.design, w.bind.value)) this.setVar(w.bind.value, value);
 			for (const a of liveActions(this.design, this.screen, w)) if (a.when === when) this.run(a);
 		}
@@ -161,6 +163,7 @@ export class Player {
 	/* where widget i is now: [x0, y0, x1, y1] */
 	area(i) { return [0, 1, 2, 3].map((k) => this.x.zs_area(i, k)); }
 	value(id) { return this.x.zs_play_get(this.screen.widgets.findIndex((w) => w.id === id)); }
+	two(id) { const i = this.screen.widgets.findIndex((w) => w.id === id); return [0, 1].map((k) => this.x.zs_play_two(i, k)); }
 	moving() { return !!this.x.zs_play_moving(); }
 	pixels() { const { w, h } = this.design.display; return new Uint8ClampedArray(this.x.memory.buffer, this.x.zs_pixels(), w * h * 4); }
 }

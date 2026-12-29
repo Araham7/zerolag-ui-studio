@@ -100,7 +100,7 @@ EXPORT int zs_play_start(int len, int w, int h, int fmt)
 	return r ? r : zs_play_first(scene_buf, len);
 }
 EXPORT int zs_play_go(int len, int anim, int ms) { return len < 0 || len > ZS_SCENE_MAX ? -10 : zs_play_next(scene_buf, len, anim, (uint32_t)ms); }
-EXPORT int zs_play_tick(int now) { drawn = 0; zl_ui_tick((uint32_t)now); return drawn; }     /* > 0: there are new pixels */
+EXPORT int zs_play_tick(int now) { zl_ui_tick((uint32_t)now); int n = drawn; drawn = 0; return n; }     /* > 0: there are new pixels, also those that a touch or key drew since the last tick */
 EXPORT void zs_play_pointer(int x, int y, int down) { zl_ui_pointer((zl_coord)x, (zl_coord)y, down != 0); }
 EXPORT void zs_play_key(int k) { zl_ui_key((uint32_t)k); }
 EXPORT int zs_play_event(void) { return zs_play_pop(&ev_what, &ev_value); }
@@ -108,6 +108,7 @@ EXPORT int zs_play_what(void) { return ev_what; }
 EXPORT int zs_play_value(void) { return ev_value; }
 EXPORT int zs_play_act(int i, int op, int v) { return zs_play_do(i, op, v, scene_buf); }            /* text: in zs_scene_buf(), 0 at the end */
 EXPORT int zs_play_get(int i) { return zs_full_get(i); }
+EXPORT int zs_play_two(int i, int k) { return zs_full_two(i, k); }      /* joystick x, y; range low, high */
 EXPORT int zs_play_moving(void) { return zl_ui_screen_moving(); }
 EXPORT void zs_play_set_theme(int id, int own) { zs_play_theme(id, own); }
 EXPORT void zs_play_rtl(int on) { zs_play_mirror(on); }

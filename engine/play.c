@@ -39,7 +39,7 @@ static void on(zl_ui_obj *o, zl_ui_event *e)
 		return;
 	default: return;
 	}
-	put(i, w, zs_full_get(i));
+	put(i, w, w == 5 && !zs_full_kind(i) ? (int)e->param : zs_full_get(i));
 	if (w == 10 && i >= 0 && i < s->n && !strcmp(s->wd[i].type, "pin") && *zs_s(&s->wd[i], "code", "")) {   /* the right PIN is known */
 		bool ok = !strcmp(zl_ui_pin_get(o), zs_s(&s->wd[i], "code", ""));
 		put(i, ok ? 11 : 12, 0);

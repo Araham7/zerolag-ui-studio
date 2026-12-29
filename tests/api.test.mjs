@@ -324,6 +324,9 @@ await bad('loadDesign', { design: { format: 'x' } }, /not a zerolag-ui Studio de
 	await bad('setActions', { id: 'im', actions: [{ when: 'pin_right', do: 'back' }] }, /needs a PIN entry/);
 	const code = (await T('exportCode', { files: ['ui_gen.c'] })).files['ui_gen.c']; assert.match(code, /zl_ui_chart_push\(ui_ch, 0, \(int16_t\)\(ui_var_temp\.value\)\)/); assert.match(code, /zl_ui_keyboard_set_target\(ui_kb, ui_ta\)/); assert.match(code, /strcmp\(zl_ui_pin_get\(o\), "12"\)/);
 	const D = await T('getDesign', {}); await T('loadDesign', { design: JSON.parse(JSON.stringify(D)) }); D.screens[0].widgets.find((w) => w.id === 'tabs').parent = 'row'; await bad('loadDesign', { design: D }, /inside itself/);
+	await T('addScreen', { id: 'two' }); await T('addWidget', { type: 'joystick', id: 'jo', x: 0, y: 0, w: 100, h: 100 }); await T('setVariables', { variables: [{ id: 'temp', value: 20 }, { id: 'who', value: 'Fan' }, { id: 'jx', value: 0 }, { id: 'jy', value: 0 }] });
+	await T('bindWidget', { id: 'jo', value: 'jx', value2: 'jy' }); await bad('bindWidget', { id: 'ch', value2: 'jx' }, /second value: joystick, range/);
+	const j = await T('playSteps', { screen: 'two', steps: [{ drag: [50, 50, 90, 50], ms: 200 }] }); assert.ok(j.events.some((e) => e.when === 'change' && Array.isArray(e.value) && e.value[0] > 60)); assert.deepEqual([j.values.jo, j.variables.jx], [[0, 0], 0]);
 	console.log('ok widgets inside widgets, keyboard and scroll bar targets, live data, PIN');
 }
 for (const n of Object.keys(COMMANDS)) assert.ok(tried.has(n), 'no test for command ' + n);

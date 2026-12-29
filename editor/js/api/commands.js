@@ -29,7 +29,7 @@ import { SPACE, spaceProblem } from '../core/space.js';
 import { filmsProblem, filmLength, MOVES, EASES } from '../core/films.js';
 import { cleanLook } from '../core/look.js';
 import { Player, KEYS } from '../render/player.js';
-import { WHEN, SCREEN_WHEN, DO, ANIMS, TO_TYPES, LOG_KINDS, ALARM_LEVELS, actionProblem, setKind } from '../core/actions.js';
+import { WHEN, SCREEN_WHEN, DO, ANIMS, TO_TYPES, LOG_KINDS, ALARM_LEVELS, actionProblem, setKind, TWO } from '../core/actions.js';
 import { HOLDS, holds, pagesOf, parentOf, parentProblem, family, roots, moveChanges, flows, headOf, pagesFor } from '../core/nest.js';
 import { LINKS, linkProblem } from '../core/links.js';
 import { encodePNG, toBase64 } from './png.js';
@@ -552,11 +552,11 @@ export const COMMANDS = {
 		},
 	},
 	bindWidget: {
-		description: 'Let a widget follow variables (setVariables). value: id of a number variable that is the widget\'s value, on / off state or chosen item, both ways. show, enable: { var, op: "=" "!=" "<" ">" "<=" ">=", value }: only then the widget is shown or enabled. What you leave out is not bound; nothing given = no binding.',
-		input: obj({ id: { type: 'string' }, value: { type: 'string' }, show: { type: 'object' }, enable: { type: 'object' } }, ['id']),
+		description: 'Let a widget follow variables (setVariables). value: id of a number variable that is the widget\'s value, on / off state or chosen item, both ways; of a joystick its x, of a range slider its low end, and value2 is the y or the high end (the widget sets the variable). show, enable: { var, op: "=" "!=" "<" ">" "<=" ">=", value }: only then the widget is shown or enabled. What you leave out is not bound; nothing given = no binding.',
+		input: obj({ id: { type: 'string' }, value: { type: 'string' }, value2: { type: 'string' }, show: { type: 'object' }, enable: { type: 'object' } }, ['id']),
 		run(c, a) {
 			const { s, w } = findWidget(c, a.id), b = {};
-			for (const k of ['value', 'show', 'enable']) if (a[k]) b[k] = clone(a[k]);
+			for (const k of ['value', 'value2', 'show', 'enable']) if (a[k]) b[k] = clone(a[k]);
 			const bad = bindProblem(c.model.design, w, b); if (bad) fail(bad + '.');
 			c.cmds.run(updateWidgets(s.id, [{ id: w.id, before: { bind: w.bind }, after: { bind: Object.keys(b).length ? b : undefined } }], 'Data of ' + w.id));
 			return { id: w.id, bind: b };
@@ -633,7 +633,7 @@ export const COMMANDS = {
 			while (p.moving()) wait(50);
 			wait(300);
 			const vars = Object.fromEntries((p.design.variables || []).map((v) => [v.id, v.value]));
-			const values = Object.fromEntries(p.screen.widgets.filter((w) => setKind(w.type)).map((w) => [w.id, p.value(w.id)])), { w, h } = d.display;
+			const values = Object.fromEntries(p.screen.widgets.filter((w) => setKind(w.type) || TWO[w.type]).map((w) => [w.id, TWO[w.type] ? p.two(w.id) : p.value(w.id)])), { w, h } = d.display;
 			return { screen: p.screen.id, events: log, values, ...(Object.keys(vars).length ? { variables: vars } : {}), ...(shots.length ? { pictures: await Promise.all(shots.slice(0, 4).map(async (q) => ({ name: q.name, w: q.w, h: q.h, png: toBase64(await encodePNG(q.rgba, q.w, q.h, c.deflate)) }))) } : {}), ...(a.picture === false ? {} : { image: toBase64(await encodePNG(new Uint8Array(p.pixels()), w, h, c.deflate)), mimeType: 'image/png', w, h }) };
 		},
 	},

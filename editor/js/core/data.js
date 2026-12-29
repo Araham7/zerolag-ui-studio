@@ -6,7 +6,7 @@
  *   design.languages = { list: ['English', 'Hindi'], show: 0, texts: { 'Speed': [null, 'गति'] } }   (0 = the texts of the design)
  * dataProps() puts them into the settings of a widget; the preview, the Play mode and the
  * code generator all use it, so they start the same. */
-import { canText, setKind } from './actions.js';
+import { canText, setKind, TWO } from './actions.js';
 
 export const OPS = { '=': 'ZL_UI_IS', '!=': 'ZL_UI_IS_NOT', '<': 'ZL_UI_LESS', '>': 'ZL_UI_MORE', '<=': 'ZL_UI_AT_MOST', '>=': 'ZL_UI_AT_LEAST' };
 export const holds = (a, op, b) => ({ '=': a === b, '!=': a !== b, '<': a < b, '>': a > b, '<=': a <= b, '>=': a >= b })[op];
@@ -59,7 +59,7 @@ export function translations(d, tk) {
 /* the text setting that shows variables */
 const TEXTKEY = { appbar: 'title' };
 export const textKey = (type) => (canText(type) ? TEXTKEY[type] || 'text' : null);
-export const valueKey = (type) => ({ value: type === 'led' ? 'brightness' : 'value', led: 'brightness', checked: 'checked', selected: 'selected' })[setKind(type)];
+export const valueKey = (type) => ({ value: type === 'colorpicker' ? 'hue' : 'value', led: 'brightness', checked: 'checked', selected: 'selected' })[setKind(type)];
 
 /* props: the full settings (defaults filled in) -> { props, hidden, disabled } with variables and the language in */
 export function dataProps(d, w, def, props) {
@@ -113,9 +113,10 @@ export function dataProblem(d, isCName) {
 	return '';
 }
 export function bindProblem(d, w, b) {
-	for (const k of Object.keys(b)) if (!['value', 'show', 'enable'].includes(k)) return `no such binding "${k}": value, show, enable`;
+	for (const k of Object.keys(b)) if (!['value', 'value2', 'show', 'enable'].includes(k)) return `no such binding "${k}": value, value2 (joystick y, range high), show, enable`;
 	const v = (id) => findVar(d, id);
-	if (b.value) { if (!v(b.value)) return `no variable "${b.value}". Add it with setVariables`; if (v(b.value).type !== 'number') return 'a value needs a number variable'; if (!setKind(w.type)) return `a ${w.type} has no value; show a variable in a text as {${b.value}}`; }
+	if (b.value) { if (!v(b.value)) return `no variable "${b.value}". Add it with setVariables`; if (v(b.value).type !== 'number') return 'a value needs a number variable'; if (!setKind(w.type) && !TWO[w.type]) return `a ${w.type} has no value; show a variable in a text as {${b.value}}`; }
+	if (b.value2) { if (!TWO[w.type]) return `only these have a second value: ${Object.keys(TWO).join(', ')}`; if (v(b.value2)?.type !== 'number') return `value2: no number variable "${b.value2}"`; }
 	for (const k of ['show', 'enable']) if (b[k]) { const c = b[k]; if (!v(c.var)) return `${k}: no variable "${c.var}"`; if (v(c.var).type !== 'number') return `${k} needs a number variable`; if (!OPS[c.op]) return `${k}.op is one of ${Object.keys(OPS).join(' ')}`; if (!Number.isFinite(c.value)) return `${k}.value must be a number`; }
 	return '';
 }

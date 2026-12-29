@@ -49,8 +49,10 @@ export const ANIMS = { none: 'At once', fade: 'Fade', move_left: 'Move left', mo
 	away_left: 'Old one leaves left', away_right: 'Old one leaves right', away_up: 'Old one leaves up', away_down: 'Old one leaves down' };
 export const animNumber = (a) => Math.max(0, Object.keys(ANIMS).indexOf(a || 'none'));
 
-const VALUE = 'slider bar arc knob progress_ring spinbox rating level gauge thermometer tank bignum bottomnav drive'.split(' ');
+const VALUE = 'slider bar arc knob progress_ring spinbox rating level gauge thermometer tank bignum bottomnav drive colorpicker'.split(' ');
 const CHECKED = 'checkbox radio switch tile settings_row imgbutton'.split(' '), SELECTED = 'segmented dropdown roller tabview'.split(' ');
+/* widgets with two values: their names. They go into two variables: bind.value, bind.value2 */
+export const TWO = { joystick: ['X', 'Y'], range: ['Low', 'High'] };
 export const setKind = (type) => (VALUE.includes(type) ? 'value' : CHECKED.includes(type) ? 'checked' : SELECTED.includes(type) ? 'selected' : type === 'led' ? 'led' : null);
 export const TEXT = { label: 'zl_ui_label_set_text', textarea: 'zl_ui_textarea_set_text', marquee: 'zl_ui_marquee_set_text', segment_display: 'zl_ui_segment_display_set', appbar: 'zl_ui_appbar_set_title', qrcode: 'zl_ui_qrcode_set', arctext: 'zl_ui_arctext_set_text', button: 'button' };
 export const canText = (type) => type in TEXT;

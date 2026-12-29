@@ -60,6 +60,7 @@ void zs_full_theme(const zs_scene *s);
 void zs_full_widgets(const zs_scene *s, zl_ui_obj *scr);
 zl_ui_obj *zs_full_obj(int i);
 int  zs_full_kind(int i);                          /* what a value is: 0 none, 1 number, 2 on / off, 3 chosen item, 4 LED */
+int zs_full_two(int i, int k);        /* joystick x, y; range low, high */
 int  zs_full_get(int i);
 /* play.c */
 int  zs_play_first(const char *scene, int len);

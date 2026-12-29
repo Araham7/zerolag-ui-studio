@@ -86,7 +86,7 @@ export class PlayMode {
 		box.dataset.g = key; box.innerHTML = G.map((g) => `<span class="knob" role="group" aria-label="Knob ${g}"><small>Knob ${g}</small><button type="button" data-k="11" title="Knob ${g}: turn left (go back)">‹</button><button type="button" data-k="20" title="Knob ${g}: value down">−</button><button type="button" data-k="10" title="Knob ${g}: press">●</button><button type="button" data-k="19" title="Knob ${g}: value up">+</button><button type="button" data-k="9" title="Knob ${g}: turn right (go on)">›</button></span>`).join('');
 		for (const [i, s] of [...box.children].entries()) for (const b of s.querySelectorAll('button')) b.onclick = () => { this.knob = G[i]; this.p?.key(+b.dataset.k, G[i]); };
 	}
-	said(e) { this.last = `${e.widget || 'Screen'}: ${WHEN[e.when][0].split(' (')[0].toLowerCase()}${e.when === 'change' ? ' to ' + e.value : ''}`; this.label(); }
+	said(e) { if (e.when === 'held' || e.when === 'repeat') return; this.last = `${e.widget || 'Screen'}: ${WHEN[e.when][0].split(' (')[0].toLowerCase()}${e.when === 'change' ? (Array.isArray(e.value) ? ' to ' + e.value.join(', ') : ' to ' + e.value) : ''}`; this.label(); }
 	label() {
 		if (!this.p) return;
 		if (!this.bar.firstChild) { this.bar.innerHTML = `<b></b><span role="status"></span><span class="knobs"></span><button class="btn" type="button">${icon('stop')} Stop</button>`; this.bar.querySelector('.btn').onclick = () => this.stop(); }

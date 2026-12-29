@@ -231,6 +231,8 @@ Seven widgets hold other widgets: **container, card, window, accordion, tab view
 
 ## Live data without code
 
+A **joystick** puts its X and Y, a **range slider** its low and high end into two variables (*Variables* in Properties). The joystick is 0, 0 the moment it is let go.
+
 ![A chart, an alarm and a log that follow a variable](screens/live-play.png)
 
 Your code (or a button) changes a variable; the screen does the rest. Click beside all widgets, open **Events** of the screen:

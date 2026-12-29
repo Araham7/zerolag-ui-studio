@@ -463,6 +463,14 @@ int zs_full_kind(int i)
 	if (one_of(t, " segmented dropdown roller tabview ")) return 3;
 	return !strcmp(t, "led") ? 4 : 0;
 }
+int zs_full_two(int i, int k)
+{
+	const char *t = zs_full_obj(i) && shown && i < shown->n ? shown->wd[i].type : "";
+	int32_t a = 0, b = 0;
+	if (!strcmp(t, "range")) zl_ui_range_get(made[i], &a, &b);
+	else if (!strcmp(t, "joystick")) { int x, y; zl_ui_joystick_get(made[i], &x, &y); a = x; b = y; }
+	return (int)(k ? b : a);
+}
 int zs_full_get(int i)
 {
 	int k = zs_full_kind(i);

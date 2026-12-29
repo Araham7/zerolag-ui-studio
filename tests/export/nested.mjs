@@ -21,7 +21,8 @@ export const nested = () => base('Nested', [
 		W('lst', 'list', 5, 250, 200, 66, {}), W('sb', 'scrollbar', 215, 250, 12, 66, { target: 'lst' })]],
 	['data', [
 		W('c1', 'chart', 5, 5, 110, 80, { min: -10, max: 200, sample: false, series: 2 }), W('sp1', 'sparkline', 120, 5, 110, 40, { min: 0, max: 50, sample: false }), W('sc', 'scope', 5, 90, 230, 80, { sample: false }), W('pn', 'pin', 5, 175, 120, 140, { code: '1234', ok: false }), W('im', 'image', 140, 180, 64, 64, { tint: '#ff0000', file: '/no/such.gif' }), W('im2', 'image', 140, 250, 64, 64, { tint: '#000000' })]],
-]);
+	['two', [W('jo', 'joystick', 10, 10, 90, 90, {}, { bind: { value: 'jx', value2: 'jy' } }), W('ra', 'range', 10, 120, 200, 24, {}, { bind: { value2: 'jy' } }), W('hu', 'colorpicker', 120, 10, 100, 100, {}, { bind: { value: 'jh' } }), W('say', 'label', 10, 160, 200, 24, { text: '{jx} {jy} {jh}' })]],
+], { variables: ['jx', 'jy', 'jh'].map((id, i) => ({ id, type: 'number', value: i * 50 })) });
 
 /* used like a person does: tests/export/events_nest.c */
 export const nestedApp = () => base('Nested app', [

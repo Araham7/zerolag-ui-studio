@@ -20,7 +20,7 @@ export const nested = () => base('Nested', [
 		W('tl', 'tileview', 0, 165, 240, 80, { tiles: 2 }), W('t0', 'button', 20, 180, 90, 40, { text: 'Tile 1' }, { parent: 'tl', page: 0 }), W('t1', 'button', 60, 190, 90, 40, { text: 'Tile 2' }, { parent: 'tl', page: 1 }),
 		W('lst', 'list', 5, 250, 200, 66, {}), W('sb', 'scrollbar', 215, 250, 12, 66, { target: 'lst' })]],
 	['data', [
-		W('c1', 'chart', 5, 5, 110, 80, { min: -10, max: 200, sample: false, series: 2 }), W('sp1', 'sparkline', 120, 5, 110, 40, { min: 0, max: 50, sample: false }), W('sc', 'scope', 5, 90, 230, 80, { sample: false }), W('pn', 'pin', 5, 175, 120, 140, { code: '1234' }), W('im', 'image', 140, 180, 64, 64, { tint: '#ff0000', file: '/no/such.gif' }), W('im2', 'image', 140, 250, 64, 64, { tint: '#000000' })]],
+		W('c1', 'chart', 5, 5, 110, 80, { min: -10, max: 200, sample: false, series: 2 }), W('sp1', 'sparkline', 120, 5, 110, 40, { min: 0, max: 50, sample: false }), W('sc', 'scope', 5, 90, 230, 80, { sample: false }), W('pn', 'pin', 5, 175, 120, 140, { code: '1234', ok: false }), W('im', 'image', 140, 180, 64, 64, { tint: '#ff0000', file: '/no/such.gif' }), W('im2', 'image', 140, 250, 64, 64, { tint: '#000000' })]],
 ]);
 
 /* used like a person does: tests/export/events_nest.c */

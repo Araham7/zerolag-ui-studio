@@ -1,8 +1,8 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* MEASURED by tools/measure-sizes.mjs on 2026-12-28 with zerolag-ui 2fffe9d. Do not edit by hand. */
+/* MEASURED by tools/measure-sizes.mjs on 2026-12-29 with zerolag-ui bd8c4af. Do not edit by hand. */
 export default {
- "measured": "2026-12-28",
- "zerolagUi": "2fffe9d",
+ "measured": "2026-12-29",
+ "zerolagUi": "bd8c4af",
  "fonts": {
   "shaper": 28927,
   "thai_words": 135728,
@@ -61,7 +61,7 @@ export default {
  },
  "full": {
   "arch": "Cortex-M4F (STM32F4), arm-none-eabi-gcc -Os",
-  "measured": "2026-12-28",
+  "measured": "2026-12-29",
   "base": {
    "flash": 163593,
    "ram": 9932
@@ -89,7 +89,7 @@ export default {
     "alone": 6352
    },
    "radio": {
-    "flash": 0,
+    "flash": 4,
     "ram": 0,
     "alone": 6348
    },
@@ -119,7 +119,7 @@ export default {
     "alone": 5328
    },
    "card": {
-    "flash": 0,
+    "flash": 4,
     "ram": 0,
     "alone": 5196
    },
@@ -169,7 +169,7 @@ export default {
     "alone": 2464
    },
    "range": {
-    "flash": 0,
+    "flash": 64,
     "ram": 0,
     "alone": 2484
    },
@@ -249,7 +249,7 @@ export default {
     "alone": 11240
    },
    "list": {
-    "flash": 0,
+    "flash": 4,
     "ram": 0,
     "alone": 5916
    },
@@ -264,17 +264,17 @@ export default {
     "alone": 16660
    },
    "accordion": {
-    "flash": 316,
+    "flash": 380,
     "ram": 0,
     "alone": 7252
    },
    "tooltip": {
-    "flash": 440,
+    "flash": 504,
     "ram": 0,
     "alone": 5772
    },
    "tabview": {
-    "flash": 332,
+    "flash": 396,
     "ram": 0,
     "alone": 18244
    },
@@ -294,7 +294,7 @@ export default {
     "alone": 11856
    },
    "menu": {
-    "flash": 500,
+    "flash": 564,
     "ram": 0,
     "alone": 8456
    },
@@ -309,7 +309,7 @@ export default {
     "alone": 12848
    },
    "toast": {
-    "flash": 116,
+    "flash": 180,
     "ram": 0,
     "alone": 5584
    },
@@ -334,7 +334,7 @@ export default {
     "alone": 708
    },
    "table": {
-    "flash": 1092,
+    "flash": 1156,
     "ram": 0,
     "alone": 5688
    },
@@ -349,7 +349,7 @@ export default {
     "alone": 14492
    },
    "scale": {
-    "flash": 564,
+    "flash": 628,
     "ram": 0,
     "alone": 8884
    },
@@ -384,7 +384,7 @@ export default {
     "alone": 13396
    },
    "canvas": {
-    "flash": 256,
+    "flash": 320,
     "ram": 76800,
     "alone": 624
    },
@@ -394,7 +394,7 @@ export default {
     "alone": 6360
    },
    "bignum": {
-    "flash": 1016,
+    "flash": 1080,
     "ram": 0,
     "alone": 5608
    },
@@ -429,14 +429,14 @@ export default {
     "alone": 7220
    },
    "shade": {
-    "flash": 2700,
+    "flash": 2764,
     "ram": 0,
     "alone": 10128
    },
    "pin": {
-    "flash": 1396,
+    "flash": 1404,
     "ram": 0,
-    "alone": 5588
+    "alone": 5584
    },
    "swipe": {
     "flash": 1092,
@@ -464,7 +464,7 @@ export default {
     "alone": 11992
    },
    "drive": {
-    "flash": 2912,
+    "flash": 2976,
     "ram": 0,
     "alone": 16676
    }
@@ -763,7 +763,7 @@ export default {
     "ram": 4
    },
    "pin": {
-    "flash": 80,
+    "flash": 72,
     "ram": 4
    },
    "swipe": {
@@ -792,7 +792,7 @@ export default {
    }
   },
   "unknownType": {
-   "flash": 781
+   "flash": 790
   },
   "unknownEach": {
    "flash": 84,
@@ -882,7 +882,7 @@ export default {
   },
   "poolBase": 288,
   "shared": {
-   "flash": 37696,
+   "flash": 36916,
    "ram": 14316
   },
   "all": {
@@ -893,7 +893,7 @@ export default {
  },
  "lite": {
   "arch": "ATmega328P (Arduino Uno), avr-gcc -Os",
-  "measured": "2026-12-28",
+  "measured": "2026-12-29",
   "base": {
    "flash": 1368,
    "ram": 163

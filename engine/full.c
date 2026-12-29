@@ -390,7 +390,7 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 		if (I("open", 1)) zl_ui_shade_open(o, true);
 	}
 	/* 11. Machine panels */
-	else if (IS("pin")) { o = zl_ui_pin_create(scr, *S("code", "") ? (int)strlen(S("code", "")) : I("digits", 4)); if (I("ok", 1)) zl_ui_pin_set_ok(o, true); }
+	else if (IS("pin")) { o = zl_ui_pin_create(scr, *S("code", "") ? (int)strlen(S("code", "")) : I("digits", 4)); if (!I("ok", 1)) zl_ui_pin_set_ok(o, false); }
 	else if (IS("swipe")) o = zl_ui_swipe_create(scr, S("text", ""));
 	else if (IS("tank")) {
 		o = zl_ui_tank_create(scr, I("min", 0), I("max", 1000), I("value", 640), S("unit", ""));

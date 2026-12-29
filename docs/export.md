@@ -42,6 +42,7 @@ What your code gets:
 - Every `ui_on_...` has an empty default (a weak function) in `ui_gen.c`. So a widget that you add later works without touching `ui_user.c`; copy its line from `ui_gen.h` when you want to use it.
 - **Full edition: one screen at a time.** `ui_show()` deletes the shown screen's widgets and builds the new screen, so the object pool only holds one screen. Values are kept in `ui_val_...` and the new screen starts from them. A screen change asked for in a callback (`ui_show_<screen>()` or `ui_go()`) happens on the next `zl_ui_tick()`.
 - **Lite: every screen is built once** (22 bytes of RAM per widget) and `zll_show()` switches. Texts are in flash on AVR (`PSTR` + `ZLL_PGM`), so they cost no RAM.
+- **PIN entry:** it has its ✓ button by itself (zerolag-ui from 29 December 2026). With *OK button* off the code has `zl_ui_pin_set_ok(o, false)`.
 - **Containers:** a widget in a tab, window, card, menu... is made in that container, at the same place. `ui_<name>` works as for every widget.
 - **Live data:** the events *Variable changes* and *Every few ms* are written in `ui_gen.c`. Set the variable with `zl_ui_var_set()`, from the task that calls `zl_ui_tick()`.
 - Charts, sparklines, scopes (setting *Sample values*), heatmaps and canvas (and an Image widget without a picture) get the preview's sample data, so the board shows what Studio shows. Give them your data with `zl_ui_chart_set()` / `zll_chart_push()` in `ui_user.c`.

@@ -37,7 +37,7 @@ await bad('newDesign', { board: 'nope' }, /No board "nope"\. Boards: /);
 await T('newDesign', { name: 'Fan', board: 'esp32-ili9341-240x320' });
 assert.equal(design().display.w, 240);
 const types = await T('listWidgetTypes', {});
-assert.equal(types.widgets.length, 80);
+assert.equal(types.widgets.length, 88);
 assert.equal((await T('listWidgetTypes', { toolkit: 'zerolag-ui-lite' })).widgets.length, 52);
 
 /* schema errors say what to fix */

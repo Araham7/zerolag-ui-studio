@@ -1,5 +1,5 @@
 /* © 2026 Araham Abeddin. Licensed under the Apache License 2.0. */
-/* zerolag-ui toolkit plugin: the 80 widgets of zerolag-ui (names, groups,
+/* zerolag-ui toolkit plugin: the 88 widgets of zerolag-ui (names, groups,
  * create functions and main settings taken from zerolag-ui's docs/widgets.md)
  * and its 20 ready themes (colors from zerolag-ui's theme presets). */
 
@@ -22,8 +22,24 @@ const RANGE = (v = 50, lo = 0, hi = 100) => [N('min', 'Min', lo), N('max', 'Max'
 const W = (type, name, group, c, w, h, props = [], extra = {}) => ({ type, name, group, c, w, h, props, ...extra });
 
 const widgets = [
+	/* made to hold other widgets (core/nest.js) */
+	W('container', 'Container', 'Hold other widgets', 'zl_ui_obj_create', 120, 80, [S('layout', 'Layout of what is in it', 'none', ['none', 'row', 'column']), B('scroll', 'Row, column: scrolls when it is full', false)]),
+	W('card', 'Card', 'Hold other widgets', 'zl_ui_card_create', 160, 100, [T('title', 'Title', 'Card')]),
+	W('accordion', 'Accordion', 'Hold other widgets', 'zl_ui_accordion_create', 200, 80, [T('title', 'Title', 'Details'), B('open', 'Open', true)]),
+	W('tabview', 'Tab view', 'Hold other widgets', 'zl_ui_tabview_create', 220, 150, [L('tabs', 'Tabs', 'Home\nStats\nSetup'), N('selected', 'Selected', 0, 0)]),
+	W('tileview', 'Tile view', 'Hold other widgets', 'zl_ui_tileview_create', 200, 140, [N('tiles', 'Tiles', 3, 1, 9)]),
+	W('menu', 'Menu', 'Hold other widgets', 'zl_ui_menu_create', 200, 150, [T('title', 'Title', 'Settings'), L('items', 'Links', 'Network\nDisplay\nAbout')]),
+	W('window', 'Window', 'Hold other widgets', 'zl_ui_window_create', 220, 160, [T('title', 'Title', 'Window'), B('back', 'Back button', true)]),
+	W('groupbox', 'Group box', 'Hold other widgets', 'zl_ui_groupbox_create', 180, 110, [T('title', 'Title', 'Group')]),
+	W('gridbox', 'Grid box', 'Hold other widgets', 'zl_ui_gridbox_create', 200, 130, [N('cols', 'Columns', 3, 1, 12), N('gap', 'Space between them', 8, 0, 60), B('scroll', 'Scrolls when it is full', true)]),
+	W('splitview', 'Split view', 'Hold other widgets', 'zl_ui_split_create', 220, 140, [S('split', 'The two sides', 'left_right', ['left_right', 'top_bottom']), N('value', 'Divider (%)', 50, 10, 90)]),
+	W('drawer', 'Drawer / bottom sheet', 'Hold other widgets', 'zl_ui_drawer_create', 160, 320, [S('edge', 'Comes from', 'left', ['left', 'right', 'top', 'bottom']), B('open', 'Open at start', false)], { atEdge: true }),
+	W('popup', 'Popup box', 'Hold other widgets', 'zl_ui_popup_create', 200, 160, [T('title', 'Title', 'Popup'), B('open', 'Open at start', false)]),
+	W('carousel', 'Carousel', 'Hold other widgets', 'zl_ui_carousel_create', 220, 130, [N('pages', 'Pages', 3, 1, 8), N('value', 'Page at start (0 = the first)', 0, 0, 7), N('auto', 'Next page by itself after (ms, 0 = never)', 0, 0, 600000)]),
+	W('wizard', 'Step by step', 'Hold other widgets', 'zl_ui_wizard_create', 230, 220, [L('steps', 'Steps (up to 8)', 'Wi-Fi\nName\nReady'), N('value', 'Step at start (0 = the first)', 0, 0, 7), T('back', 'Back button', 'Back'), T('next', 'Next button', 'Next'), T('done', 'Last button', 'Done')]),
+	W('sidetabs', 'Side tabs', 'Hold other widgets', 'zl_ui_sidetabs_create', 230, 170, [L('tabs', 'Tabs (up to 8)', ':home: Home\n:gauge: Motor\n:gear: Setup'), N('value', 'Tab at start (0 = the first)', 0, 0, 7)]),
+
 	/* 1. Basic (19; zerolag-ui lists the two codes as their own group) */
-	W('container', 'Container', 'Basic', 'zl_ui_obj_create', 120, 80, [S('layout', 'Layout of what is in it', 'none', ['none', 'row', 'column']), B('scroll', 'Row, column: scrolls when it is full', false)]),
 	W('label', 'Label', 'Basic', 'zl_ui_label_create', 100, 24, [T('text', 'Text', 'Label'), S('align', 'Align', 'left', ['left', 'center', 'right']), S('size', 'Font', 'normal', ['small', 'normal', 'large', 'title', 'huge']), S('mode', 'Long text', 'wrap', ['wrap', 'clip', 'dots', 'scroll']), N('letter', 'Letter spacing (px)', 0, -10, 40), N('line', 'Line spacing (px)', 0, -20, 60), B('underline', 'Underline', false), B('strike', 'Line through', false), B('markup', 'Coloured pieces: [#ff8800]text[/]', false), F()]),
 	W('button', 'Button', 'Basic', 'zl_ui_button_create', 100, 40, [T('text', 'Text', 'Button'), S('kind', 'Kind', 'filled', ['filled', 'outline', 'text', 'danger', 'round'])]),
 	W('checkbox', 'Checkbox', 'Basic', 'zl_ui_checkbox_create', 120, 28, [T('text', 'Text', 'Wi-Fi'), B('checked', 'Checked', true)]),
@@ -33,7 +49,6 @@ const widgets = [
 	W('divider', 'Divider', 'Basic', 'zl_ui_divider_create', 160, 2, [B('vertical', 'Vertical', false)]),
 	W('badge', 'Badge', 'Basic', 'zl_ui_badge_create', 24, 20, [N('value', 'Number', 3, 0, 999)]),
 	W('chip', 'Chip', 'Basic', 'zl_ui_chip_create', 72, 28, [T('text', 'Text', 'Tag'), B('closable', 'Close mark', true)]),
-	W('card', 'Card', 'Basic', 'zl_ui_card_create', 160, 100, [T('title', 'Title', 'Card')]),
 	W('image', 'Image', 'Basic', 'zl_ui_image_create', 64, 64, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }, N('angle', 'Turn (degrees)', 0, -360, 360), N('zoom', 'Zoom (%)', 100, 10, 1000), B('fit', 'As big as the widget', false), B('pinch', 'Two fingers zoom and turn it', false), { key: 'tint', label: 'Colour over it', kind: 'color', default: '', optional: true, none: 'Its own' }, T('file', 'File on the board (/sd/photo.jpg; a .gif plays), empty = the picture above', '')]),
 	W('imgbutton', 'Picture button', 'Basic', 'zl_ui_imgbutton_create', 64, 64, [{ key: 'src', label: 'Picture', kind: 'image', default: '' }, { key: 'pressed', label: 'While pressed', kind: 'image', default: '' }, { key: 'checked', label: 'While on (stays on)', kind: 'image', default: '' }]),
 	W('arctext', 'Text on a circle', 'Basic', 'zl_ui_arctext_create', 120, 120, [T('text', 'Text', 'ZEROLAG UI'), N('mid', 'Middle of the text (0 right, 90 below, 270 top)', 270, 0, 359), B('inward', 'For the bottom: letters stand upright there', false), SIZE('normal'), F()]),
@@ -68,18 +83,13 @@ const widgets = [
 	W('list', 'List', 'Lists and choices', 'zl_ui_list_create', 200, 130, [L('items', 'Items', 'Wi-Fi\nBluetooth\nDisplay\nSound')]),
 	W('dropdown', 'Dropdown', 'Lists and choices', 'zl_ui_dropdown_create', 140, 36, [L('items', 'Items', 'Red\nGreen\nBlue'), N('selected', 'Selected', 0, 0)]),
 	W('roller', 'Roller', 'Lists and choices', 'zl_ui_roller_create', 100, 100, [L('items', 'Items', 'Mon\nTue\nWed\nThu\nFri'), N('selected', 'Selected', 2, 0), N('rows', 'Rows', 3, 1, 9)]),
-	W('accordion', 'Accordion', 'Lists and choices', 'zl_ui_accordion_create', 200, 80, [T('title', 'Title', 'Details'), B('open', 'Open', true)]),
 	W('tooltip', 'Tooltip', 'Lists and choices', 'zl_ui_tooltip_create', 90, 34, [T('text', 'Text', 'Help')]),
 
 	/* 5. Pages and navigation (5) */
-	W('tabview', 'Tab view', 'Pages and navigation', 'zl_ui_tabview_create', 220, 150, [L('tabs', 'Tabs', 'Home\nStats\nSetup'), N('selected', 'Selected', 0, 0)]),
-	W('tileview', 'Tile view', 'Pages and navigation', 'zl_ui_tileview_create', 200, 140, [N('tiles', 'Tiles', 3, 1, 9)]),
 	W('dots', 'Page dots', 'Pages and navigation', 'zl_ui_dots_create', 70, 14, [N('count', 'Count', 4, 1, 12), N('current', 'Current', 1, 0)]),
 	W('statusbar', 'Status bar', 'Pages and navigation', 'zl_ui_statusbar_create', 240, 24, [T('time', 'Time', '12:45'), N('wifi', 'Wi-Fi bars', 3, 0, 4), N('battery', 'Battery %', 80, 0, 100)], { fullWidth: true }),
-	W('menu', 'Menu', 'Pages and navigation', 'zl_ui_menu_create', 200, 150, [T('title', 'Title', 'Settings'), L('items', 'Links', 'Network\nDisplay\nAbout')]),
 
 	/* 6. Windows and popups (3) */
-	W('window', 'Window', 'Windows and popups', 'zl_ui_window_create', 220, 160, [T('title', 'Title', 'Window'), B('back', 'Back button', true)]),
 	W('msgbox', 'Message box', 'Windows and popups', 'zl_ui_msgbox_create', 200, 120, [T('title', 'Title', 'Delete?'), T('text', 'Text', 'This cannot be undone.'), L('buttons', 'Buttons', 'Cancel\nOK')]),
 	W('toast', 'Toast', 'Windows and popups', 'zl_ui_toast_show', 120, 32, [T('text', 'Text', 'Saved'), N('ms', 'Time (ms)', 2000, 100, 60000)]),
 
@@ -173,7 +183,7 @@ export function register(api) {
 		name: 'zerolag-ui',
 		edition: 'full',
 		mono: false,
-		groups: ['Basic', 'Values', 'Text input', 'Lists and choices', 'Pages and navigation', 'Windows and popups', 'Charts and data', 'Gauges and indicators', 'Readings and notices', 'App shell', 'Machine panels'],
+		groups: ['Hold other widgets', 'Basic', 'Values', 'Text input', 'Lists and choices', 'Pages and navigation', 'Windows and popups', 'Charts and data', 'Gauges and indicators', 'Readings and notices', 'App shell', 'Machine panels'],
 		widgets,
 		themes,
 		defaultTheme: 'dark',

@@ -218,6 +218,22 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 	else if (IS("roller")) o = zl_ui_roller_create(scr, S("items", "A"), I("selected", 0), I("rows", 3));
 	else if (IS("accordion")) o = zl_ui_accordion_create(scr, S("title", "Details"), I("open", 1) || I("edit", -1) >= 0);
 	else if (IS("tooltip")) o = zl_ui_tooltip_create(NULL, S("text", "Help"));
+	/* made to hold other widgets; drawers and popups are opened in links(), over all the others */
+	else if (IS("groupbox")) o = zl_ui_groupbox_create(scr, S("title", ""));
+	else if (IS("gridbox")) o = zl_ui_gridbox_create(scr, I("cols", 3), I("gap", 8));
+	else if (IS("splitview")) o = zl_ui_split_create(scr, !strcmp(S("split", ""), "top_bottom"), I("value", 50));
+	else if (IS("drawer")) { static const char *const E[] = { "left", "right", "top", "bottom" }; o = zl_ui_drawer_create(scr, (uint8_t)pick(S("edge", "left"), E, 4, 0), false); }
+	else if (IS("popup")) o = zl_ui_popup_create(scr, S("title", ""), false);
+	else if (IS("carousel")) { o = zl_ui_carousel_create(scr, (uint32_t)I("auto", 0)); for (int i = 0, n = I("pages", 3); i < n && i < 8; i++) zl_ui_hold_add(o, NULL, NULL); }
+	else if (IS("wizard")) {
+		o = zl_ui_wizard_create(scr, S("back", "Back"), S("next", "Next"), S("done", "Done"));
+		const char *it = S("steps", "");
+		for (int i = 0; zs_line(it, i, line, sizeof line) >= 0; i++) zl_ui_hold_add(o, NULL, line);
+	} else if (IS("sidetabs")) {
+		o = zl_ui_sidetabs_create(scr);
+		const char *it = S("tabs", "");
+		for (int i = 0; zs_line(it, i, line, sizeof line) >= 0; i++) { icon = lead_icon(line, ic, &rest); zl_ui_hold_add(o, icon, rest); }
+	}
 	/* 5. Pages and navigation */
 	else if (IS("tabview")) {
 		o = zl_ui_tabview_create(scr);
@@ -547,6 +563,7 @@ static void looks(zl_ui_obj *o, const char *p)
  * The exported code has the same helpers: ui_page, ui_in_x, ui_in_y (gen/emit-full.js). */
 static int pad_v(const zl_ui_obj *o) { return o->st.pad_v == 255 ? o->st.pad : o->st.pad_v; }
 static int head_h(zl_ui_obj *o) { const zl_ui_obj *h = zl_ui_child(o, 0); return !h ? 0 : h->h > 0 ? h->h : h->st.font->line_h + 2 * pad_v(h); }
+static bool rooms(const char *t) { return one_of(t, " groupbox splitview drawer popup carousel wizard sidetabs "); }
 static bool with_head(const char *t) { return one_of(t, " tabview window menu accordion "); }
 static zl_ui_obj *page_of(int i, int page)
 {
@@ -555,6 +572,7 @@ static zl_ui_obj *page_of(int i, int page)
 	const char *type = w->type;
 	if (!o) return NULL;
 	if (IS("tabview")) return zl_ui_child(zl_ui_child(o, 1), page);
+	if (rooms(type)) return zl_ui_hold_page(o, page);
 	if (IS("tileview")) return zl_ui_child(o, page);
 	if (IS("menu")) {
 		int k = 1;
@@ -576,13 +594,14 @@ static void holder(int i, int sw, int sh)              /* sw, sh: its size witho
 	const char *type = w->type, *h = S("holds", "");
 	zl_ui_obj *o = made[i];
 	int edit = I("edit", -1);
+	if (IS("carousel") || IS("wizard") || IS("sidetabs")) zl_ui_hold_show(o, edit >= 0 ? edit : I("value", 0), false);
 	if (!*h && edit < 0) return;
-	bool flow = IS("container") && strcmp(S("layout", "none"), "none");
+	bool flow = IS("gridbox") || (IS("container") && strcmp(S("layout", "none"), "none"));
 	while (*h) {
 		int page = num(&h);
 		bool scroll = num(&h);
 		if (flow) zl_ui_set_flag(o, ZL_UI_SCROLLABLE, scroll);
-		else page_ready(page_of(i, page), IS("container") || IS("card"), scroll);
+		else page_ready(page_of(i, page), page_of(i, page) == o, scroll);
 	}
 	if (IS("accordion")) {                                  /* closed: only its title is there */
 		zl_ui_accordion_content(o)->h = (zl_coord)(sh - head_h(o) - 2 * pad_v(o));
@@ -609,6 +628,7 @@ static void links(void)
 		const zs_widget *w = &shown->wd[i];
 		const char *type = w->type;
 		int to = I("to", -1);
+		if (made[i] && (IS("drawer") || IS("popup")) && (I("open", 0) || I("edit", -1) >= 0)) zl_ui_hold_show(made[i], 1, false);
 		if (!made[i] || to < 0 || to >= shown->n || !made[to]) continue;
 		if (IS("keyboard")) zl_ui_keyboard_set_target(made[i], made[to]);
 		if (IS("scrollbar")) zl_ui_scrollbar_attach(made[i], zs_full_scrolls(to));
@@ -643,6 +663,11 @@ static void build(int i, zl_ui_obj *scr)                /* a container before wh
 			zl_ui_obj *at = page_of(p, page);
 			if (at) {
 				scr = at;
+				if (rooms(shown->wd[p].type)) {
+					zl_ui_area r;
+					zl_ui_hold_room(made[p], page, &r);
+					dx -= r.x0; dy -= r.y0;
+				}
 				px = flow ? 0 : dx - made[p]->st.pad;
 				py = flow ? 0 : dy - pad_v(made[p]) - (with_head(shown->wd[p].type) ? head_h(made[p]) : 0);
 			}
@@ -692,6 +717,14 @@ static bool seen(const zl_ui_obj *o, int x, int y)
 }
 int zs_full_hit(int x, int y)
 {
-	for (int k = n_order - 1; k >= 0; k--) if (made[order[k]] && seen(made[order[k]], x, y)) return order[k];
-	return -1;
+	int best = -1;
+	bool over = false;                                  /* in an open drawer or popup: over all the others */
+	for (int k = n_order - 1; k >= 0; k--) {
+		zl_ui_obj *o = made[order[k]];
+		if (!o || !seen(o, x, y)) continue;
+		bool up = false;
+		for (const zl_ui_obj *q = o; q && !up; q = q->parent) up = (q->flags & ZL_UI_FLOATING) && q->cls->set;
+		if (best < 0 || (up && !over)) { best = order[k]; over = up; }
+	}
+	return best;
 }

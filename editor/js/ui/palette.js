@@ -6,12 +6,24 @@
 
 const $ = (id) => document.getElementById(id);
 
+/* a box with nothing in it is an empty picture: show some widgets in it */
+function sample(d) {
+	const put = (n, x, y, w, h, more) => ({ id: 't' + n, type: 'button', x, y, w, h, props: { text: '' }, parent: 't', ...more });
+	const { w, h } = d;
+	if (d.type === 'container') return [put(1, 10, 12, w - 50, 22), put(2, 10, 44, w - 20, 22)];
+	if (d.type === 'gridbox') return [0, 1, 2, 3, 4, 5].map((i) => put(i, 0, 0, 40, 34));
+	if (d.type === 'tileview' || d.type === 'carousel') return [put(1, 30, 24, w - 60, h - 70)];
+	if (d.type === 'splitview') return [put(1, 14, 20, w / 2 - 34, 40), put(2, w / 2 + 18, 20, w / 2 - 34, 90, { page: 1 })];
+	if (d.type === 'drawer') return [put(1, 14, 30, w - 28, 50), put(2, 14, 100, w - 28, 50)];
+	return [];
+}
+
 export class Palette {
 	constructor(app) {
 		this.app = app;
 		this.el = $('palette');
 		this.query = '';
-		this.open = new Set(['Basic', 'Values', 'Text and basics', 'Choices']);
+		this.open = new Set(['Hold other widgets', 'Basic', 'Values', 'Text and basics', 'Choices']);
 		app.bus.on('design:loaded', () => this.build());
 		app.bus.on('toolkit:changed', () => this.build());
 		app.bus.on('theme:changed', () => this.thumbs());
@@ -74,7 +86,7 @@ export class Palette {
 			ctx.setTransform(1, 0, 0, 1, 0, 0);
 			const s = Math.min((W - 12) / def.w, (H - 12) / def.h, mono ? 3 : 2);
 			const fake = { ...d, display: mono ? { w: Math.ceil(W / s), h: Math.ceil(H / s) } : d.display };
-			const scr = { widgets: [{ id: 't', type: def.type, x: 0, y: 0, w: def.w, h: def.h, props: {} }] };
+			const scr = { widgets: [{ id: 't', type: def.type, x: 0, y: 0, w: def.w, h: def.h, props: def.props?.some((p) => p.key === 'open') ? { open: true } : {} }, ...sample(def)] };
 			if (mono) {
 				/* draw at real pixels, then scale up without smoothing, like an OLED */
 				const off = new OffscreenCanvas(fake.display.w, fake.display.h);

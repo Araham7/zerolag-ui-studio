@@ -21,6 +21,17 @@ export const nested = () => base('Nested', [
 		W('lst', 'list', 5, 250, 200, 66, {}), W('sb', 'scrollbar', 215, 250, 12, 66, { target: 'lst' })]],
 	['data', [
 		W('c1', 'chart', 5, 5, 110, 80, { min: -10, max: 200, sample: false, series: 2 }), W('sp1', 'sparkline', 120, 5, 110, 40, { min: 0, max: 50, sample: false }), W('sc', 'scope', 5, 90, 230, 80, { sample: false }), W('pn', 'pin', 5, 175, 120, 140, { code: '1234', ok: false }), W('im', 'image', 140, 180, 64, 64, { tint: '#ff0000', file: '/no/such.gif' }), W('im2', 'image', 140, 250, 64, 64, { tint: '#000000' })]],
+	['hold', [
+		W('gr', 'groupbox', 5, 5, 110, 90, { title: 'Motor' }), W('gb', 'button', 15, 40, 80, 36, { text: 'Run' }, { parent: 'gr' }),
+		W('sp', 'splitview', 120, 5, 115, 90, { value: 40 }, { space: { left: 2, pad: 3 } }), W('s0', 'label', 125, 20, 30, 24, { text: 'L' }, { parent: 'sp', page: 0 }), W('s1', 'button', 180, 30, 50, 36, { text: 'R' }, { parent: 'sp', page: 1 }),
+		W('sv', 'splitview', 5, 100, 110, 90, { split: 'top_bottom', value: 60 }), W('s2', 'switch', 20, 160, 50, 26, {}, { parent: 'sv', page: 1 }),
+		W('ca', 'carousel', 120, 100, 115, 90, { pages: 3, value: 1 }), W('c0', 'button', 130, 110, 60, 36, { text: 'A' }, { parent: 'ca', page: 0 }), W('cc', 'button', 150, 110, 60, 36, { text: 'B' }, { parent: 'ca', page: 1 }),
+		W('gx', 'gridbox', 5, 195, 230, 60, { cols: 3, gap: 6 }), W('g1', 'button', 5, 195, 73, 26, { text: '1' }, { parent: 'gx' }), W('g2', 'button', 83, 195, 73, 26, { text: '2' }, { parent: 'gx' }), W('g3', 'button', 5, 227, 73, 26, { text: '3' }, { parent: 'gx' }), W('g4', 'button', 5, 227, 73, 26, { text: '4' }, { parent: 'gx' }),
+		W('cv', 'chart', 5, 258, 230, 58, {}), W('cb', 'button', 160, 262, 60, 28, { text: 'Zoom' }, { parent: 'cv' }), W('dr', 'drawer', 0, 190, 240, 130, { edge: 'bottom' }), W('db', 'button', 20, 230, 90, 40, { text: 'In it' }, { parent: 'dr' })]],
+	['hold2', [
+		W('wz', 'wizard', 0, 0, 240, 200, { steps: 'Wi-Fi\nName', value: 1, back: 'Zur\u00fcck' }), W('w0', 'switch', 20, 70, 50, 26, {}, { parent: 'wz', page: 0 }), W('w1', 'textarea', 20, 70, 180, 36, {}, { parent: 'wz', page: 1 }),
+		W('st', 'sidetabs', 0, 205, 240, 115, { tabs: ':home: Home\nMotor', value: 0 }), W('t9', 'button', 60, 220, 90, 40, { text: 'Go' }, { parent: 'st', page: 0 }), W('ta', 'knob', 80, 220, 80, 80, {}, { parent: 'st', page: 1 }),
+		W('po', 'popup', 20, 60, 200, 160, { title: 'Really?', open: true }), W('pb', 'button', 40, 130, 90, 40, { text: 'Yes' }, { parent: 'po' })]],
 	['two', [W('jo', 'joystick', 10, 10, 90, 90, {}, { bind: { value: 'jx', value2: 'jy' } }), W('ra', 'range', 10, 120, 200, 24, {}, { bind: { value2: 'jy' } }), W('hu', 'colorpicker', 120, 10, 100, 100, {}, { bind: { value: 'jh' } }), W('say', 'label', 10, 160, 200, 24, { text: '{jx} {jy} {jh}' })]],
 ], { variables: ['jx', 'jy', 'jh'].map((id, i) => ({ id, type: 'number', value: i * 50 })) });
 

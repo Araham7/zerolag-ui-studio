@@ -12,7 +12,7 @@ import { spaceCode, innerSize } from '../core/space.js';
 import { filmTables, MOVE_C, curves } from '../core/films.js';
 import { lookCode } from '../core/look.js';
 import { WHEN, TEXT, TWO, setKind, actionCode, tintC } from '../core/actions.js';
-import { pageC } from '../core/nest.js';
+import { pageC, pops, flows, pagesOf } from '../core/nest.js';
 import { scrollC } from '../core/links.js';
 import { valText, cInt, cFixed, cColor, lines } from './ir.js';
 import { PART_C } from '../../plugins/zerolag-ui/parts.js';
@@ -142,11 +142,12 @@ export const FULL_VARS = {
 	checkbox: 'checked', radio: 'checked', switch: 'checked',
 	segmented: 'selected', dropdown: 'selected', roller: 'selected', tabview: 'selected',
 	imgbutton: 'checked', range: 'range', scrollbar: 'value', bottomnav: 'value', drive: 'value', tile: 'checked', settings_row: 'checked',
+	splitview: 'value', drawer: 'value', popup: 'value', carousel: 'value', wizard: 'value', sidetabs: 'value',
 };
 export const FULL_EVENTS = new Set(['button', 'checkbox', 'radio', 'switch', 'chip', 'imgbutton', 'table', 'slider', 'range', 'arc', 'knob', 'spinbox', 'rating',
 	'segmented', 'colorpicker', 'joystick', 'textarea', 'keyboard', 'buttons', 'list', 'dropdown', 'roller', 'accordion', 'tabview',
 	'tileview', 'menu', 'window', 'msgbox', 'calendar', 'scrollbar', 'alert', 'appbar', 'bottomnav', 'settings_row', 'tile', 'shade',
-	'pin', 'swipe', 'alarms', 'scope', 'drive']);
+	'pin', 'swipe', 'alarms', 'scope', 'drive', 'splitview', 'drawer', 'popup', 'carousel', 'wizard', 'sidetabs']);
 
 /* the theme, with the design's own colours in it */
 function themeCode(ir) {
@@ -159,6 +160,7 @@ const C_THEME = (key) => 'ZL_UI_THEME_' + key.toUpperCase();
 /* the start value of a widget's variable (same as the preview) */
 function varInit(w) {
 	const p = w.p, k = FULL_VARS[w.type];
+	if (pops(w.type)) return cInt(p.open, 0) ? 1 : 0;
 	if (k === 'value') return w.type === 'colorpicker' ? cInt(p.hue, 200) : cInt(p.value, 0);
 	if (k === 'checked') return cInt(p.checked, ['switch', 'tile', 'settings_row'].includes(w.type) ? 1 : 0) ? 1 : 0;
 	if (k === 'selected') return cInt(p.selected, 0);
@@ -312,6 +314,24 @@ function widget(w, use, ir) {
 	case 'roller': add(`o = zl_ui_roller_create(scr, ${cstr(S('items', 'A'))}, ${v}, ${I('rows', 3)});`); break;
 	case 'accordion': add(`o = zl_ui_accordion_create(scr, ${cstr(S('title', 'Details'))}, ${I('open', 1) ? 'true' : 'false'});`); break;
 	case 'tooltip': add(`o = zl_ui_tooltip_create(NULL, ${cstr(S('text', 'Help'))});`); break;
+	/* made to hold other widgets */
+	case 'groupbox': add(`o = zl_ui_groupbox_create(scr, ${cstr(S('title', ''))});`); break;
+	case 'gridbox': add(`o = zl_ui_gridbox_create(scr, ${I('cols', 3)}, ${I('gap', 8)});`); break;
+	case 'splitview': add(`o = zl_ui_split_create(scr, ${p.split === 'top_bottom'}, ${v});`); break;
+	case 'drawer': add(`o = zl_ui_drawer_create(scr, ZL_UI_EDGE_${(['right', 'top', 'bottom'].includes(p.edge) ? p.edge : 'left').toUpperCase()}, false);`); break;
+	case 'popup': add(`o = zl_ui_popup_create(scr, ${cstr(S('title', ''))}, false);`); break;
+	case 'carousel':
+		add(`o = zl_ui_carousel_create(scr, ${I('auto', 0)});`);
+		for (let i = 0, n = I('pages', 3); i < n && i < 8; i++) add('zl_ui_hold_add(o, NULL, NULL);');
+		break;
+	case 'wizard':
+		add(`o = zl_ui_wizard_create(scr, ${cstr(S('back', 'Back'))}, ${cstr(S('next', 'Next'))}, ${cstr(S('done', 'Done'))});`);
+		for (const t of lines(S('steps', ''))) add(`zl_ui_hold_add(o, NULL, ${cstr(t)});`);
+		break;
+	case 'sidetabs':
+		add('o = zl_ui_sidetabs_create(scr);');
+		for (const it of lines(S('tabs', ''))) { const [ic, t] = lead(it); add(`zl_ui_hold_add(o, ${ic}, ${cstr(t)});`); }
+		break;
 	/* 5. Pages and navigation */
 	case 'tabview':
 		add('o = zl_ui_tabview_create(scr);');
@@ -553,12 +573,12 @@ function widget(w, use, ir) {
 
 /* a container with widgets in it: its pages (engine/full.c holder) */
 function holdCode(w, use) {
-	if (!w.holds.length) return [];
+	const start = ['carousel', 'wizard', 'sidetabs'].includes(w.type) ? [`zl_ui_hold_show(o, ui_val_${w.id}, false);`] : [];
+	if (!w.holds.length) return start;
 	use.inside = true;
-	const flow = w.type === 'container' && ['row', 'column'].includes(w.p.layout), [iw, ih] = innerSize(w);
+	const flow = flows({ type: w.type, props: w.p }), [iw, ih] = innerSize(w);
 	if (flow) return [`zl_ui_set_flag(o, ZL_UI_SCROLLABLE, ${!!w.holds[0][1]});`];
-	const keep = w.type === 'container' || w.type === 'card';
-	const L = w.holds.map(([k, scroll]) => `ui_make_page(${pageC(w.screen, w, k, 'o')}, ${keep}, ${scroll});`);
+	const L = [...start, ...w.holds.map(([k, scroll]) => { const c = pageC(w.screen, w, k, 'o'); return `ui_make_page(${c}, ${c === 'o'}, ${scroll});`; })];
 	if (w.type === 'accordion') L.push(`zl_ui_accordion_content(o)->h = (zl_coord)(${ih} - ui_head_height(o) - 2 * ui_pad_height(o));   ${ccom('closed: only its title is there')}`, 'o->h = ZL_UI_CONTENT;');
 	if (w.type === 'tabview') L.push(`zl_ui_child(o, 1)->scroll_x = (zl_coord)(ui_val_${w.id} * (${iw} - 2 * o->st.pad));`);
 	return L;
@@ -602,7 +622,8 @@ export function emitFull(ir) {
 			out.push(`\t/* ${w.id}: ${w.name} */`);
 			out.push('\t{');
 			const N = w.inside, n = N && !N.flow, box = N && `ui_${N.p.id}`;
-			if (N) out.push(`\t\tzl_ui_obj *in = ${box} ? ${pageC(w.screen, N.p, N.page, box)} : NULL;   ${ccom(`in ${N.p.id}${N.p.type === 'tabview' || N.p.type === 'tileview' || N.p.type === 'menu' ? ', page ' + N.page : ''}`)}`);
+			if (N?.rooms) use.rooms = true;
+			if (N) out.push(`\t\tzl_ui_obj *in = ${box} ? ${pageC(w.screen, N.p, N.page, box)} : NULL;   ${ccom(`in ${N.p.id}${pagesOf(N.p).length ? ', page ' + N.page : ''}`)}`);
 			for (const l of body) out.push('\t\t' + (N ? l.replace(/^(\t?o = zl_ui_\w+_create\()scr\b/, '$1in') : l));
 			const tc = cColor(w.p.text_color, null);   /* '' = the theme's */
 			if (tc !== null) out.push(`\t\t${w.type === 'segment_display' ? 'zl_ui_set_accent(o' : 'zl_ui_set_color(o, ZL_UI_C_TEXT'}, ${hex6(tc)});`);
@@ -610,7 +631,7 @@ export function emitFull(ir) {
 			if (w.look) for (const l of lookCode(w.look, ir.design)) out.push('\t\t' + l);
 			const [pads, outside] = w.space ? spaceCode(w.space, w.type !== 'shade') : [[], []];
 			for (const l of pads) out.push('\t\t' + l);
-			out.push(`\t\t${w.type === 'shade' ? 'ui_flags(o' : `ui_place(o, ${n ? `ui_inner_x(${box}, ${N.dx}), ui_inner_y(${box}, ${N.dy}, ${N.head})` : N ? '0, 0' : `${w.x}, ${w.y}`}, ${innerSize(w).join(', ')}`}, ${(w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)});`);
+			out.push(`\t\t${w.type === 'shade' ? 'ui_flags(o' : `ui_place(o, ${n && N.rooms ? `ui_room_x(${box}, ${N.page}, ${N.dx}), ui_room_y(${box}, ${N.page}, ${N.dy})` : n ? `ui_inner_x(${box}, ${N.dx}), ui_inner_y(${box}, ${N.dy}, ${N.head})` : N ? '0, 0' : `${w.x}, ${w.y}`}, ${innerSize(w).join(', ')}`}, ${(w.hidden ? 1 : 0) | (w.disabled ? 2 : 0)});`);
 			for (const l of outside) out.push('\t\t' + l);
 			for (const l of holdCode(w, use)) out.push('\t\t' + l);
 			if (w.type === 'scope' && acts.some((a) => a.do === 'push' && a.to === w.id)) out.push(`\t\tmemset(ui_scope_values_${w.id}, 0, sizeof ui_scope_values_${w.id});`);
@@ -627,6 +648,7 @@ export function emitFull(ir) {
 			out.push(`\t\tui_${w.id} = o;`);
 			out.push('\t}');
 		}
+		for (const w of s.widgets) if (w.known && pops(w.type)) out.push(`\tif (ui_${w.id} && ui_val_${w.id}) zl_ui_hold_show(ui_${w.id}, 1, false);   ${ccom('open, over all the others')}`);
 		for (const w of s.widgets) if (w.known && w.link) out.push(w.type === 'keyboard' ? `\tif (ui_${w.id}) zl_ui_keyboard_set_target(ui_${w.id}, ui_${w.link.w.id});` : `\tif (ui_${w.id} && ui_${w.link.w.id}) zl_ui_scrollbar_attach(ui_${w.id}, ${scrollC(w.link.w)});`);
 		for (const f of films.filter((q) => q.screen.id === s.id)) {
 			f.L.forEach((q, i) => out.push(`\tui_steps_${f.film.id}[${i}].o = ui_${q.id};${q.inside ? ` if (ui_${q.id}) { ui_steps_${f.film.id}[${i}].from = ui_${q.id}->${q.inside} + (${q.dx}); ui_steps_${f.film.id}[${i}].to = ui_${q.id}->${q.inside} + (${q.dy}); }` : ''}`));
@@ -792,6 +814,7 @@ export function emitFull(ir) {
 		'\tif (!o) return;', '\tzl_ui_set_pos(o, x, y);', '\tzl_ui_set_size(o, w, h);', '\tui_flags(o, flags);', '}', '',
 		...(use.inside ? ['/* a container for widgets with a place of their own */', 'static void ui_make_page(zl_ui_obj *p, bool keep_pad, bool scroll)', '{', '\tif (!p) return;', '\tzl_ui_set_layout(p, ZL_UI_LAYOUT_NONE, ZL_UI_PLACE_START, ZL_UI_PLACE_START, false);', '\tif (!keep_pad) zl_ui_set_pad(p, 0, 0);', '\tzl_ui_set_flag(p, ZL_UI_SCROLLABLE, scroll);', '}',
 			'static int ui_pad_height(const zl_ui_obj *o) { return o->st.pad_v == 255 ? o->st.pad : o->st.pad_v; }',
+			...(use.rooms ? ['/* x, y from the box\'s corner -> from the corner of the room of a page (zl_ui_hold_room) */', 'static zl_coord ui_room_x(zl_ui_obj *box, int page, int x) { zl_ui_area r; if (!box) return (zl_coord)x; zl_ui_hold_room(box, page, &r); return (zl_coord)(x - box->st.pad - r.x0); }', 'static zl_coord ui_room_y(zl_ui_obj *box, int page, int y) { zl_ui_area r; if (!box) return (zl_coord)y; zl_ui_hold_room(box, page, &r); return (zl_coord)(y - ui_pad_height(box) - r.y0); }'] : []),
 			'/* the height of its title or tabs */', 'static inline int ui_head_height(zl_ui_obj *box) { const zl_ui_obj *h = zl_ui_child(box, 0); return !h ? 0 : h->h > 0 ? h->h : h->st.font->line_h + 2 * ui_pad_height(h); }',
 			"/* x, y from the box's corner -> from the corner of the room in it */", 'static inline zl_coord ui_inner_x(zl_ui_obj *box, int x) { return (zl_coord)(box ? x - box->st.pad : x); }', 'static inline zl_coord ui_inner_y(zl_ui_obj *box, int y, bool head) { return (zl_coord)(box ? y - ui_pad_height(box) - (head ? ui_head_height(box) : 0) : y); }', ''] : []),
 		...builds.flatMap((b) => [b, '']),

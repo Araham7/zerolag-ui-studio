@@ -13,6 +13,14 @@ const PART_THEME = { c_back: 'bg', c_edge: 'border', c_primary: 'primary', c_on:
 
 const T = `
 container: back Background, edge Frame
+groupbox: border Frame, primary Title, back Background
+gridbox: back Background, edge Frame
+splitview: border Divider, muted Its dots, primary Divider while dragged, back Background, edge Frame
+drawer: back@surface Background, muted Grip, edge Frame
+popup: back@surface Background, muted Close mark, border Line, edge Frame
+carousel: primary Current dot, muted Other dots, back Background, edge Frame
+wizard: primary Steps done, border Steps to do, muted Number, back Background, edge Frame
+sidetabs: primary Chosen tab, surface Tab bar, muted Other tabs, border Line, back Page, edge Frame
 label: back Background, edge Frame
 button: back@primary Button, edge Frame
 checkbox: primary Box when on, on Check mark, surface Box when off, muted Its frame, back Background, edge Frame

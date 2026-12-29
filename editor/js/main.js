@@ -20,7 +20,7 @@ import { Layers } from './ui/layers.js';
 import { Props } from './ui/props.js';
 import { PlayMode } from './ui/play.js';
 import { icon } from './ui/icons.js';
-import { holds, canBeInside, containerAt, childrenOf, headOf, pagesOf, shownPage, parentOf, isSeen, pagesFor, family, roots, moveChanges, pointTo } from './core/nest.js';
+import { canBeInside, containerAt, childrenOf, pagesOf, shownPage, parentOf, isSeen, pagesFor, openChosen, pops, isBox, roomOf, family, roots, moveChanges, pointTo, edgeBox } from './core/nest.js';
 import { startControls, setBoardFormat } from './ui/controls.js';
 import { exportDialog, liveDialog } from './ui/export.js';
 
@@ -167,6 +167,7 @@ class App {
 		/* the tab, tile or menu page it is on comes to the front */
 		const w = next.length === 1 && this.widget(next[0]), open = w && w.parent && !isSeen(this.screen(), { ...w, hidden: false }, this.state.pages) && pagesFor(this.screen(), w);
 		if (open) { Object.assign(this.state.pages, open); this.canvas.render(); }
+		if (openChosen(this.screen(), next, this.state.pages)) this.canvas.render();
 		if (!same || !quiet) this.bus.emit('selection:changed', next);
 	}
 
@@ -191,6 +192,7 @@ class App {
 		let w = Math.min(Math.round(def.w * k), W), h = Math.min(Math.round(def.h * k), H);
 		if (def.fullWidth || def.fullScreen) w = W;
 		if (def.fullScreen) h = H;
+		if (def.atEdge) [w, h] = edgeBox(set.edge || 'left', W, H).slice(2);
 		if (size) { w = size.w || size; h = size.h || size; }
 		let c = at || this.canvas.visibleCenter();
 		if (!at) {
@@ -201,15 +203,16 @@ class App {
 		const snap = (v) => snapTo(v, g), S = this.screen();
 		/* dropped on a container, or tapped while one is chosen: it goes inside */
 		let into = null;
-		if (!this.toolkit().mono && canBeInside(type) && !def.fullScreen) {
-			const s1 = this.state.sel.length === 1 ? this.widget(this.state.sel[0]) : null, box = s1 && (holds(s1.type) ? s1 : parentOf(S, s1));
-			if (at) into = containerAt(S, at.x, at.y, { pages: this.state.pages, metrics: this.toolkit().metrics(W, H) });
+		if (!this.toolkit().mono && canBeInside(type) && !def.fullScreen && !pops(type)) {
+			const s1 = this.state.sel.length === 1 ? this.widget(this.state.sel[0]) : null, box = s1 && (isBox(s1.type) ? s1 : parentOf(S, s1));
+			if (at) into = containerAt(S, at.x, at.y, { pages: this.state.pages, metrics: this.toolkit().metrics(W, H), size: [w, h] });
 			else if (box && isSeen(S, box, this.state.pages)) { const page = pagesOf(box).length ? shownPage(box, this.state.pages) : 0; if (page >= 0) into = { parent: box.id, page }; }
 		}
 		let X0 = 0, Y0 = 0, X1 = W, Y1 = H;
 		if (into) {
 			const p = this.widget(into.parent), m = this.toolkit().metrics(W, H), n = childrenOf(S, p.id, into.page).length % 4;
-			X0 = p.x + 4; Y0 = p.y + headOf(p, m) + 4; X1 = p.x + p.w - 4; Y1 = p.y + p.h - 4;
+			const r = roomOf(p, m, into.page || 0);
+			X0 = p.x + r[0] + 4; Y0 = p.y + r[1] + 4; X1 = p.x + r[2] - 4; Y1 = p.y + r[3] - 4;
 			w = Math.max(8, Math.min(w, X1 - X0)); h = Math.max(8, Math.min(h, Y1 - Y0));
 			if (!at) c = { x: X0 + w / 2 + n * g * 2, y: Y0 + h / 2 + n * g * 3 };
 		}
@@ -218,7 +221,8 @@ class App {
 		const props = {};
 		for (const p of def.props || []) props[p.key] = p.default;
 		Object.assign(props, set);
-		const widget = { id: this.model.uniqueId(type), type, x, y, w, h, props, hidden: false, disabled: false, ...(into ? { parent: into.parent, ...(into.page ? { page: into.page } : {}) } : {}) };
+		const [ex, ey] = def.atEdge ? edgeBox(props.edge, W, H) : [x, y];
+		const widget = { id: this.model.uniqueId(type), type, x: ex, y: ey, w, h, props, hidden: false, disabled: false, ...(into ? { parent: into.parent, ...(into.page ? { page: into.page } : {}) } : {}) };
 		this.run(addWidgets(this.state.screen, [widget]));
 		/* on a phone, close the sheet so the new widget is seen at full size */
 		this.sheetOpen?.(this.active.sheet, false);

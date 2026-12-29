@@ -30,7 +30,7 @@ import { filmsProblem, filmLength, MOVES, EASES } from '../core/films.js';
 import { cleanLook } from '../core/look.js';
 import { Player, KEYS } from '../render/player.js';
 import { WHEN, SCREEN_WHEN, DO, ANIMS, TO_TYPES, LOG_KINDS, ALARM_LEVELS, actionProblem, setKind, TWO } from '../core/actions.js';
-import { HOLDS, holds, pagesOf, parentOf, parentProblem, family, roots, moveChanges, flows, headOf, pagesFor } from '../core/nest.js';
+import { HOLDS, holds, pagesOf, parentOf, parentProblem, family, roots, moveChanges, flows, roomOf, pagesFor, edgeBox, isBox } from '../core/nest.js';
 import { LINKS, linkProblem } from '../core/links.js';
 import { encodePNG, toBase64 } from './png.js';
 import { imageCommands } from './images.js';
@@ -92,10 +92,10 @@ function checkLink(s, w) { const p = linkProblem(s, w); if (p) fail(p + '.'); }
 /* what is not right about its place in its container, or nothing */
 function placeNote(c, s, w) {
 	const p = parentOf(s, w); if (!p) return outside(c.model.design, w) ? { warning: `"${w.id}" is partly outside the ${c.model.design.display.w} x ${c.model.design.display.h} screen.` } : {};
-	if (flows(p)) return { note: `"${p.id}" is a ${p.props.layout}: it puts its widgets itself, in their order (reorder); x and y are not used.` };
-	const top = p.y + headOf(p, tkOf(c).metrics(c.model.design.display.w, c.model.design.display.h));
-	return w.x < p.x || w.y < top || w.x + w.w > p.x + p.w ? { warning: `"${w.id}" is not all inside "${p.id}", whose room is x ${p.x} to ${p.x + p.w}, y ${top} to ${p.y + p.h}. x and y are places on the screen, not in the container.` }
-		: w.y + w.h > p.y + p.h ? { note: `It goes below the end of "${p.id}" (y ${p.y + p.h}), so that page scrolls.` } : {};
+	if (flows(p)) return { note: `"${p.id}" is a ${p.type === 'gridbox' ? 'grid' : p.props.layout}: it puts its widgets itself, in their order (reorder); x and y are not used.` };
+	const r = roomOf(p, tkOf(c).metrics(c.model.design.display.w, c.model.design.display.h), w.page || 0), [x0, top, x1, y1] = [p.x + r[0], p.y + r[1], p.x + r[2], p.y + r[3]];
+	return w.x < x0 || w.y < top || w.x + w.w > x1 ? { warning: `"${w.id}" is not all inside "${p.id}", whose room is x ${x0} to ${x1}, y ${top} to ${y1}. x and y are places on the screen, not in the container.` }
+		: w.y + w.h > y1 ? { note: `It goes below the end of "${p.id}" (y ${y1}), so that page scrolls.` } : {};
 }
 function outside(d, w) { return w.x < 0 || w.y < 0 || w.x + w.w > d.display.w || w.y + w.h > d.display.h; }
 const brief = (w) => ({ id: w.id, type: w.type, ...(w.parent ? { parent: w.parent, page: w.page || 0 } : {}), x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.bind ? { bind: w.bind } : {}), ...(w.actions?.length ? { actions: w.actions } : {}), ...(w.space ? { space: w.space } : {}), ...(w.group ? { group: w.group } : {}) });
@@ -346,7 +346,8 @@ export const COMMANDS = {
 			const id = a.id || c.model.uniqueId(a.type, taken);
 			if (taken.has(id)) fail(`The id "${id}" is already used. Pick another or leave id out.`);
 			const full = Object.fromEntries((def.props || []).map((p) => [p.key, p.default]));
-			const w = { id, type: a.type, x: Math.round(a.x), y: Math.round(a.y), w: Math.round(a.w ?? Math.min(def.w * k, d.display.w)), h: Math.round(a.h ?? Math.min(def.h * k, d.display.h)),
+			const e = def.atEdge && edgeBox(props.edge || 'left', d.display.w, d.display.h);
+			const w = { id, type: a.type, x: Math.round(a.x), y: Math.round(a.y), w: Math.round(a.w ?? (e ? e[2] : Math.min(def.w * k, d.display.w))), h: Math.round(a.h ?? (e ? e[3] : Math.min(def.h * k, d.display.h))),
 				props: { ...full, ...clone(props) }, hidden: !!a.hidden, disabled: !!a.disabled };
 			if (a.parent) {
 				if (tkOf(c).mono) fail('Containers are for zerolag-ui (color screens), not for zerolag-ui lite.');
@@ -382,7 +383,7 @@ export const COMMANDS = {
 		},
 	},
 	setParent: {
-		description: `Put widgets into a container, or take them out (parent: ""). Containers: ${Object.keys(HOLDS).join(', ')}. page: which tab of a tabview, tile of a tileview or link of a menu (0 = the first); the page of a menu opens from its link. ` +
+		description: `Put widgets into a container, or take them out (parent: ""). Containers: ${Object.keys(HOLDS).filter(isBox).join(', ')}; also ${Object.keys(HOLDS).filter((t) => !isBox(t)).join(', ')} (a button on a chart). page: which tab, tile, step, page of a carousel, side of a splitview or link of a menu (0 = the first). A drawer or popup is over the screen: open it with an action show, hide or toggle, or with a value 1 / 0. ` +
 			'The widgets keep their place on the screen; give x, y to move the first one there (the others go along). In a container with the layout row or column they stand in their order. Containers can be in containers. The preview shows the first page: renderPreview has pages for the others.',
 		input: obj({ ids: { type: 'array', items: { type: 'string' } }, parent: { type: 'string' }, page: { type: 'integer', minimum: 0 }, x: { type: 'number' }, y: { type: 'number' } }, ['ids', 'parent']),
 		run(c, a) {

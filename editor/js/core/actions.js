@@ -4,6 +4,7 @@
  * Play mode and the preview (render/player.js), by the C code generator
  * (actionCode) and by the Command API. zerolag-ui (full edition) only. */
 import { varsIn, numberVars } from './data.js';
+import { pops, hasRooms } from './nest.js';
 
 /* when -> [label, C test, number that the engine sends (engine/play.c)] */
 export const WHEN = {
@@ -49,7 +50,7 @@ export const ANIMS = { none: 'At once', fade: 'Fade', move_left: 'Move left', mo
 	away_left: 'Old one leaves left', away_right: 'Old one leaves right', away_up: 'Old one leaves up', away_down: 'Old one leaves down' };
 export const animNumber = (a) => Math.max(0, Object.keys(ANIMS).indexOf(a || 'none'));
 
-const VALUE = 'slider bar arc knob progress_ring spinbox rating level gauge thermometer tank bignum bottomnav drive colorpicker'.split(' ');
+const VALUE = 'slider bar arc knob progress_ring spinbox rating level gauge thermometer tank bignum bottomnav drive colorpicker splitview drawer popup carousel wizard sidetabs'.split(' ');
 const CHECKED = 'checkbox radio switch tile settings_row imgbutton'.split(' '), SELECTED = 'segmented dropdown roller tabview'.split(' ');
 /* widgets with two values: their names. They go into two variables: bind.value, bind.value2 */
 export const TWO = { joystick: ['X', 'Y'], range: ['Low', 'High'] };
@@ -127,6 +128,7 @@ export function actionCode(design, a, cstr) {
 	const SID = (id) => 'UI_SCREEN_' + id.toUpperCase(), o = 'ui_' + a.to, anim = 'ZL_UI_SCR_' + (a.anim || 'none').toUpperCase(), ms = Math.round(a.ms ?? 250);
 	if (a.do === 'screen') return `ui_go_anim(${SID(a.to)}, ${anim}, ${ms});`;
 	if (a.do === 'back') return `ui_previous_screen(${anim}, ${ms});`;
+	if (['show', 'hide', 'toggle'].includes(a.do) && pops(find(design, a.to)?.w.type)) return `if (${o}) { zl_ui_hold_show(${o}, ${a.do === 'toggle' ? `!zl_ui_get_value(${o})` : +(a.do === 'show')}, true); ui_val_${a.to} = zl_ui_get_value(${o}); }`;
 	if (a.do === 'show' || a.do === 'hide') return `if (${o}) zl_ui_set_hidden(${o}, ${a.do === 'hide'});`;
 	if (a.do === 'toggle') return `if (${o}) zl_ui_set_hidden(${o}, !(${o}->flags & ZL_UI_HIDDEN));`;
 	if (a.do === 'theme') return `ui_change_theme(ZL_UI_THEME_${a.to.toUpperCase()});`;
@@ -158,6 +160,7 @@ export function actionCode(design, a, cstr) {
 	const type = find(design, a.to).w.type;
 	if (a.do === 'text') return type === 'button' ? `if (${o}) zl_ui_label_set_text(zl_ui_child(${o}, 0), ${cstr(a.value)});` : `if (${o}) ${TEXT[type]}(${o}, ${cstr(a.value)});`;
 	const k = setKind(type), v = Math.round(a.value), n = (get) => (a.do === 'add' ? `${get}(${o}) + (${v})` : String(v));
+	if (hasRooms(type) && k === 'value') return `if (${o}) { zl_ui_hold_show(${o}, ${n('zl_ui_get_value')}, true); ui_val_${a.to} = zl_ui_get_value(${o}); }`;
 	const keep = { slider: 1, arc: 1, knob: 1, spinbox: 1, rating: 1, bottomnav: 1, drive: 1 }[type] ? ` ui_val_${a.to} = zl_ui_get_value(${o});` : '';
 	if (k === 'led') return `if (${o}) zl_ui_led_set(${o}, ${Math.max(0, Math.min(255, v))});`;
 	if (k === 'checked') return `if (${o}) { zl_ui_set_checked(${o}, ${!!v}); ui_val_${a.to} = ${v ? 1 : 0}; }`;

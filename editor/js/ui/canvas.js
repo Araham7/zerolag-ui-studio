@@ -8,7 +8,7 @@
 
 import { icon } from './icons.js';
 import { updateWidgets, updateDesign, setWidgets } from '../core/commands.js';
-import { buildOrder, isSeen, parentOf, family, roots, containerAt, canBeInside, flows, headOf, pagesOf, childrenOf, moveChanges } from '../core/nest.js';
+import { buildOrder, isSeen, parentOf, family, roots, containerAt, canBeInside, pops, flows, headOf, pagesOf, childrenOf, moveChanges } from '../core/nest.js';
 import { gridBackground, snapTo } from '../core/grid.js';
 import { outlineOf, outsideWidgets, isRect, svgPath, toFraction, fromFraction } from '../core/shape.js';
 
@@ -275,7 +275,7 @@ export class CanvasView {
 	}
 
 	hit(p) {
-		const list = buildOrder(this.s), pages = this.app.state.pages;
+		const pages = this.app.state.pages, list = buildOrder(this.s, pages);
 		for (let i = list.length - 1; i >= 0; i--) {
 			const w = list[i];
 			if (!isSeen(this.s, w, pages)) continue;
@@ -533,8 +533,8 @@ export class CanvasView {
 	dropPlace(dr) {
 		if (this.app.toolkit().mono) return null;
 		const w = this.app.widget(dr.lead), top = dr.roots.includes(dr.lead) ? w : this.app.widget(dr.roots[0]);
-		if (dr.roots.some((id) => !canBeInside(this.app.widget(id).type))) return null;
-		return containerAt(this.s, top.x + top.w / 2, top.y + top.h / 2, { pages: this.app.state.pages, metrics: this.metrics, not: new Set(dr.orig.keys()) });
+		if (dr.roots.some((id) => { const t = this.app.widget(id).type; return !canBeInside(t) || pops(t); })) return null;
+		return containerAt(this.s, top.x + top.w / 2, top.y + top.h / 2, { pages: this.app.state.pages, metrics: this.metrics, not: new Set(dr.orig.keys()), size: [top.w, top.h] });
 	}
 	/* true: it went into another container, out of one, or to another place in a row */
 	drop(dr) {
@@ -547,7 +547,8 @@ export class CanvasView {
 		if (flows(box)) {
 			/* before the first one whose middle is behind it */
 			const k = box.props.layout === 'row' ? ['x', 'w'] : ['y', 'h'], mid = (w) => w[k[0]] + w[k[1]] / 2;
-			const next = childrenOf(s, box.id).find((w) => !dr.roots.includes(w.id) && mid(w) > mid(first));
+			const behind = (w) => (box.type === 'gridbox' ? w.y > first.y + first.h / 2 || (w.y + w.h > first.y + first.h / 2 && w.x + w.w / 2 > first.x + first.w / 2) : mid(w) > mid(first));
+			const next = childrenOf(s, box.id).find((w) => !dr.roots.includes(w.id) && behind(w));
 			list = list.filter((w) => !dr.roots.includes(w.id));
 			const at = next ? list.findIndex((w) => w.id === next.id) : list.length;
 			list.splice(at, 0, ...moved);

@@ -214,7 +214,9 @@ int zs_play_do(int i, int op, int v, const char *txt)
 		else return -2;
 		return 0;
 	}
-	if (op == 0) zl_ui_set_hidden(o, false);
+	bool pops = !strcmp(t, "drawer") || !strcmp(t, "popup");
+	if (op <= 2 && pops) zl_ui_hold_show(o, op == 2 ? !zl_ui_get_value(o) : op == 0, true);
+	else if (op == 0) zl_ui_set_hidden(o, false);
 	else if (op == 1) zl_ui_set_hidden(o, true);
 	else if (op == 2) zl_ui_set_hidden(o, !(o->flags & ZL_UI_HIDDEN));
 	else if (op == 6 || op == 7) zl_ui_set_flag(o, ZL_UI_DISABLED, op == 7);
@@ -237,7 +239,7 @@ int zs_play_do(int i, int op, int v, const char *txt)
 	} else {
 		int k = zs_full_kind(i);
 		if (op == 4) v += zs_full_get(i);
-		if (k == 1) zl_ui_set_value(o, v, false);
+		if (k == 1) zl_ui_set_value(o, v, o->cls->set != NULL);     /* holders slide */
 		else if (k == 2) zl_ui_set_checked(o, v != 0);
 		else if (k == 3) zl_ui_set_selected(o, v, true);
 		else if (k == 4) zl_ui_led_set(o, (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v));

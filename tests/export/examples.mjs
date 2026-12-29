@@ -135,7 +135,7 @@ export function examples(reg) {
 	/* every text of every widget translated (into the same text with a mark), and shown in that language */
 	{ const d = base('zerolag-ui', 'custom', 480, 320, 'rgb565', 'ocean', pack(full, 480, 320, 6, 'lang'), 'All widgets in another language'); d.languages = { list: ['English', 'Hindi'], show: 1, texts: {} }; d.variables = [{ id: 'n', type: 'number', value: -235, dec: 1 }];
 		for (const { text } of designTexts(d, full)) d.languages.texts[text] = [null, text.split('\n').map((l) => l && l.split('|').map((x) => (/^(:|\d|on$|off$|info|warning|error|dim|ok|warn)/.test(x) ? x : 'क ' + x)).join('|')).join('\n')];
-		d.screens[0].widgets.find((w) => w.type === 'label').props.text = 'n = {n} {x}'; out.push({ name: 'language', design: d }); }
+		d.screens.flatMap((q) => q.widgets).find((w) => w.type === 'label').props.text = 'n = {n} {x}'; out.push({ name: 'language', design: d }); }
 	out.push({ name: 'nested', design: nested() });
 	return out;
 }

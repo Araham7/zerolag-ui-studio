@@ -208,7 +208,25 @@ More things an event can do: play an animation (also backwards) or stop it; sele
 
 ![A chart in a card, the card in a tab](screens/containers.png)
 
-Seven widgets hold other widgets: **container, card, window, accordion, tab view, tile view, menu**. They can be in each other: a button in a row, the row in a tab.
+![The group Hold other widgets](screens/boxes.png)
+
+The first group of the list, **Hold other widgets**, has the fifteen boxes for other widgets:
+
+| | |
+|---|---|
+| **Container, Card, Group box** | one room; the container can put them in a row or a column |
+| **Grid box** | columns; what you drop into it takes the next free place |
+| **Split view** | two sides and a divider that is dragged on the board |
+| **Tab view, Side tabs, Tile view, Carousel, Menu** | pages: choose the one you see with *Show here* |
+| **Step by step** | pages with Back, Next and Done; the event *Input finished* comes with Done |
+| **Drawer / bottom sheet, Popup box** | over the screen. Give a button the event *Tapped*, *Show a widget*, and the drawer slides in. While you design, it is open as long as it, or something in it, is chosen; find it in **Layers** |
+| **Window, Accordion** | a title and a room below it |
+
+A **chart, scope, gauge, tank, pie, heatmap, progress ring, clock, compass or sparkline** can hold a widget as well: drop a button all onto a chart and it belongs to the chart. For a picture or a canvas choose it at *Inside*. Try all: `editor/?example=boxes`.
+
+![Drawer, bottom sheet, split view, carousel, steps, side tabs in Play](screens/boxes-play.png)
+
+They can be in each other: a button in a row, the row in a tab.
 
 | To do this | Do that |
 |---|---|

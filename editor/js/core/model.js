@@ -230,6 +230,7 @@ export function validate(d, sub = false) {
 			err.push(...actionProblems(w.actions, `Widget "${w.id}"`));
 			if (w.bind !== undefined && (!w.bind || typeof w.bind !== 'object')) err.push(`Widget "${w.id}": bind must be an object.`);
 			if (w.look !== undefined) { try { cleanLook(w.look, null, (m) => { throw new Error(m); }); } catch (e) { err.push(`Widget "${w.id}": ${e.message}`); } }
+			if (w.style !== undefined && typeof w.style !== 'string') err.push(`Widget "${w.id}": style must be the id of a style.`);
 			if (w.space !== undefined) { const p = spaceProblem(w.space); if (p) err.push(`Widget "${w.id}": ${p}.`); }
 			if (w.page !== undefined && !(Number.isInteger(w.page) && w.page >= 0)) err.push(`Widget "${w.id}": page must be 0 or more.`);
 			if (w.parent !== undefined) { const p = parentProblem(s, w, w.parent, 0); if (p && !/pages/.test(p)) err.push(`Widget "${w.id}", parent: ${p}.`); }
@@ -237,6 +238,11 @@ export function validate(d, sub = false) {
 			if (w.group !== undefined && !(Number.isInteger(w.group) && w.group >= 1 && w.group <= 9)) err.push(`Widget "${w.id}": group must be 1 to 9.`);
 			if (w.props && typeof w.props !== 'object') err.push('Widget "' + w.id + '" props must be an object.');
 		}
+	}
+	if (d.styles !== undefined) {
+		const have = new Set();
+		if (!Array.isArray(d.styles)) err.push('styles must be a list.');
+		else for (const s of d.styles) { if (!s || !isCName(s.id) || have.has(s.id)) { err.push(`Style id "${s?.id}" is not usable.`); continue; } have.add(s.id); try { cleanLook(s.look, null, (m) => { throw new Error(m); }); } catch (e) { err.push(`Style "${s.id}": ${e.message}`); } }
 	}
 	return err;
 }

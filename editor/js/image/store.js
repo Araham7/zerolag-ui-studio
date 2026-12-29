@@ -18,7 +18,7 @@ const once = (map, k, make) => { let v = map.get(k); if (!v) map.set(k, (v = mak
 export const imageFrames = (rec) => once(views, rec, () => rec.frames.map((f) => readQOI(unb64(f))));
 /* the frames as the board's bytes */
 export const imageData = (rec) => once(data, rec, () => imageFrames(rec).map((m) => toPixels(m, rec.fmt).data));
-export const imageBytes = (rec) => byteSize(pixelFormat(rec.fmt), rec.w, rec.h) * rec.frames.length;
+export const imageBytes = (rec) => (pixelFormat(rec.fmt).rle ? imageData(rec).reduce((a, u) => a + u.length, 0) : 0) || byteSize(pixelFormat(rec.fmt), rec.w, rec.h) * rec.frames.length;
 export const findImage = (design, id) => (id && (design?.assets?.images || []).find((x) => x.id === id)) || null;
 
 /* zerolag-ui lite: "#" + width, height and the 1-bit pages of the first frame, as hex */

@@ -90,4 +90,22 @@ export function lookCode(look, design) {
 	if (S.length && look.ms) L.push(`zl_ui_look_transition(o, ${look.ms});`);
 	return L;
 }
+/* styles of the design: [{ id, name, look }], a widget has style: 'id'. What the widget has of its own
+ * goes over the style, piece by piece, as zl_ui_add_style does it */
+const PIECES = [['fill', 'colors', 'at', 'angle'], ['image', 'tile'], ['shadow', 'shadow_color', 'shadow_opa', 'shadow_x', 'shadow_y'], ['outline', 'outline_color', 'outline_gap'], ['border', 'border_color', 'sides'], ['radius'], ['text'], ['opacity']];
+export function mergeLook(base, own) {
+	if (!base) return own; if (!own) return base;
+	const o = {}, ms = own.ms || base.ms;
+	for (const st of Object.keys(STATES)) {
+		const a = base[st], b = own[st]; if (!a || !b) { if (a || b) o[st] = a || b; continue; }
+		const r = {};
+		for (const P of PIECES) { const from = b[P[0]] !== undefined ? b : a; for (const k of P) if (from[k] !== undefined && from[P[0]] !== undefined) r[k] = from[k]; }
+		if (b.fill && !b.image) { delete r.image; delete r.tile; }
+		o[st] = r;
+	}
+	if (ms) o.ms = ms;
+	return o;
+}
+export const styleOf = (design, w) => (w.style && (design.styles || []).find((s) => s.id === w.style)) || null;
+export const lookOf = (design, w) => mergeLook(styleOf(design, w)?.look, w.look);
 export const lookImages = (look) => Object.keys(STATES).map((k) => look?.[k]?.image).filter(Boolean);

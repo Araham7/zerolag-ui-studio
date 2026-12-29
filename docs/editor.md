@@ -166,6 +166,8 @@ The widget changes while you turn; **Done** makes one undo step, **Cancel** puts
 
 A label also has letter spacing, line spacing, underline, line through and coloured pieces: switch on **Coloured pieces** and write `Speed [#ff8800]1450[/] rpm`.
 
+**Style: one look for many widgets.** Give one widget a look, press **Save as new style** and a name. Then select other widgets and choose the style in **Style**. Changing one widget's own look changes only that one; **Change … for all** puts it into the style and every widget with it follows. In the exported code a style is `ui_style_<id>` (`zl_ui_style_create`, `zl_ui_add_style`), so your code can change all of them at once too.
+
 ## Arrange in a grid
 
 Select several widgets: **Arrange in a grid** puts them into equal cells, row by row in the order you selected them. Choose columns, the space between, the area, and whether they fill their cells.

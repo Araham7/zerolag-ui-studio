@@ -72,13 +72,14 @@ flowchart TD
 | `widgets[].props` | object | The widget's own settings (text, min, max, value, items...). Missing keys use the widget's default. `text_color` and the keys that start with `c_` (`c_primary`, `c_knob`...) are colours of its parts; `""` = the theme's. |
 | `widgets[].bind` | object | `{ "value": "speed", "show": { "var": "speed", "op": ">", "value": 80 }, "enable": {...} }`. May be missing. |
 | `widgets[].look` | object | The widget's own look: `normal`, `checked`, `focused`, `pressed`, `disabled`, and `ms`. All keys: [editor/js/core/look.js](../editor/js/core/look.js). May be missing. |
+| `styles`, `widgets[].style` | list, text | One look for many widgets: `[{ "id": "danger", "name": "Danger", "look": {...} }]`, and the id on each widget that has it. `look` of the widget goes over it. May be missing. |
 | `widgets[].actions`, `screens[].actions` | list | Events without code, for example `{ "when": "click", "do": "screen", "to": "settings", "anim": "move_left", "ms": 250 }`. All words: [editor/js/core/actions.js](../editor/js/core/actions.js). May be missing. |
 | `widgets[].parent`, `page` | text, number | The container it is in (same screen) and its tab, tile or menu link (0 = the first). `x` and `y` stay places on the screen. In a container with the layout `row` or `column` they are not used; the order of the list counts. May be missing. |
 | `widgets[].space` | object | Spacing in px: `pad`, `pad_v`, `gap`, `left`, `top`, `right`, `bottom`, `min_w`, `min_h`, `max_w`, `max_h`. May be missing. |
 | `widgets[].group` | number | Knob group, 1 to 9. May be missing. |
 | `screens[].films` | list | Animations: `{ "id": "intro", "repeat": true, "steps": [{ "widget": "title", "what": "x", "from": -200, "to": 0, "at": 0, "ms": 400, "ease": "out" }] }`. All words: [editor/js/core/films.js](../editor/js/core/films.js). May be missing. |
 | `monitor` | true | Show the speed monitor. May be missing. |
-| `fonts.ttf`, `assets.ttf` | object, list | A .ttf font the board reads itself: `{ "id": "mine", "from": "flash" or "file", "path": "/sdcard/font.ttf", "letters": "basic", "latin" or "own", "own": "0123" }`, and the file as base64. May be missing. |
+| `fonts.ttf`, `assets.ttf` | object, list | A .ttf or .otf font the board reads itself: `{ "id": "mine", "from": "flash" or "file", "path": "/sdcard/font.ttf", "letters": "basic", "latin" or "own", "own": "0123" }`, and the file as base64. May be missing. |
 | `displays` | list | Display 2 and 3: each is a whole design of its own, without `displays`. May be missing. |
 | `widgets[].hidden`, `disabled` | true / false | Start state of the widget. |
 

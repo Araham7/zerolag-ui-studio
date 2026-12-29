@@ -89,6 +89,7 @@ Undo and redo work for every step. An animated GIF shows its frames below the pi
 |---|---|---|
 | RGB565 | 20,000 bytes | photos |
 | RGB332 | 10,000 | photos, half the flash |
+| RGB565 / Palette 256 / ARGB8888, packed | depends on the picture; Studio shows it | drawings and screenshots: often 3 to 20 times smaller; not for photos |
 | Palette 256 / 16 / 4 / 2 | 11,024 / 5,064 / 2,516 / 1,308 | logos, drawings, screenshots |
 | Gray 256 | 10,000 | gray photos |
 | ARGB8888 | 40,000 | smooth see-through edges |
@@ -105,7 +106,7 @@ Undo and redo work for every step. An animated GIF shows its frames below the pi
 
 | Library | Formats |
 |---|---|
-| zerolag-ui | RGB565, ARGB8888, RGB888, RGB332, palettes, gray, one colour |
+| zerolag-ui | RGB565, ARGB8888, RGB888, RGB332, palettes, packed, gray, one colour |
 | zerolag-ui lite | 1 bit in OLED pages |
 | TFT_eSPI | RGB565, RGB332, 1 bit |
 | Adafruit GFX | RGB565, 1 bit (both bit orders), gray |

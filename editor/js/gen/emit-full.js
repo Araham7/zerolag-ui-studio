@@ -144,7 +144,7 @@ export const FULL_VARS = {
 	imgbutton: 'checked', range: 'range', scrollbar: 'value', bottomnav: 'value', drive: 'value', tile: 'checked', settings_row: 'checked',
 	splitview: 'value', drawer: 'value', popup: 'value', carousel: 'value', wizard: 'value', sidetabs: 'value',
 };
-export const FULL_EVENTS = new Set(['button', 'checkbox', 'radio', 'switch', 'chip', 'imgbutton', 'table', 'slider', 'range', 'arc', 'knob', 'spinbox', 'rating',
+export const FULL_EVENTS = new Set(['chart', 'button', 'checkbox', 'radio', 'switch', 'chip', 'imgbutton', 'table', 'slider', 'range', 'arc', 'knob', 'spinbox', 'rating',
 	'segmented', 'colorpicker', 'joystick', 'textarea', 'keyboard', 'buttons', 'list', 'dropdown', 'roller', 'accordion', 'tabview',
 	'tileview', 'menu', 'window', 'msgbox', 'calendar', 'scrollbar', 'alert', 'appbar', 'bottomnav', 'settings_row', 'tile', 'shade',
 	'pin', 'swipe', 'alarms', 'scope', 'drive', 'paint', 'splitview', 'drawer', 'popup', 'carousel', 'wizard', 'sidetabs']);
@@ -394,6 +394,7 @@ function widget(w, use, ir) {
 		add('  }');
 		add('}');
 		} else ['ZL_UI_COLOR_PRIMARY', 'th->success', 'th->warning', 'th->danger'].slice(0, ns).forEach((c) => add(`zl_ui_chart_series(o, ${c});`));
+		if (I('cursor', 0)) add('zl_ui_chart_set_cursor(o, true);');
 		break;
 	}
 	case 'sparkline': {
@@ -642,6 +643,7 @@ export function emitFull(ir) {
 			const tc = cColor(w.p.text_color, null);   /* '' = the theme's */
 			if (tc !== null) out.push(`\t\t${w.type === 'segment_display' ? 'zl_ui_set_accent(o' : 'zl_ui_set_color(o, ZL_UI_C_TEXT'}, ${hex6(tc)});`);
 			for (const [k, n] of Object.entries(PART_C)) { const c = cColor(w.p[k], null); if (c !== null) out.push(`\t\tzl_ui_set_color(o, ZL_UI_C_${n}, ${hex6(c)});`); }
+			if (w.style) out.push(`\t\tzl_ui_add_style(o, ui_style_${w.style});`);
 			if (w.look) for (const l of lookCode(w.look, ir.design)) out.push('\t\t' + l);
 			const [pads, outside] = w.space ? spaceCode(w.space, w.type !== 'shade') : [[], []];
 			for (const l of pads) out.push('\t\t' + l);
@@ -672,6 +674,9 @@ export function emitFull(ir) {
 		return out.join('\n');
 	});
 
+	/* looks that several widgets share: made once */
+	const styles = (D.styles || []).filter((s) => known.some((w) => w.style === s.id));
+	if (styles.length) extras.push('/* styles: one look for many widgets. Change one with the zl_ui_look_... functions and all follow */', ...styles.map((s) => `zl_ui_obj *ui_style_${s.id};${s.name !== s.id ? '   ' + ccom(s.name) : ''}`), 'static void ui_make_styles(void)', '{', '\tzl_ui_obj *o;', ...styles.flatMap((s) => [`\tif (!ui_style_${s.id} && (o = ui_style_${s.id} = zl_ui_style_create())) {`, ...lookCode(s.look, D).map((l) => '\t\t' + l), '\t}']), '}', '');
 	const big = known.some((w) => w.type === 'image' && w.p.file);
 	if (big || known.some((w) => w.type === 'paint')) extras.push('/* too big for the widgets\' pool: pictures from files, drawing pads. Other memory, such as PSRAM: define UI_MALLOC(n) for the build */', '#ifndef UI_MALLOC', '#define UI_MALLOC malloc', '#endif', '');
 	if (big) extras.push('static void *ui_file_memory(size_t n) { return UI_MALLOC(n); }', '');
@@ -703,6 +708,7 @@ export function emitFull(ir) {
 		...(VARS.length ? ['/* variables: change them with zl_ui_var_set(&ui_var_..., n) or zl_ui_var_set_text, the widgets follow */', ...VARS.map((v) => `extern zl_ui_var ui_var_${v.id};${v.dec ? `   /* ${v.dec} decimals: ${v.value} = ${printVar(v)} */` : ''}`), ''] : []),
 		...(ir.many ? ['void ui_shared_use(void);    /* ui_displays.c: this display works now */', ''] : []),
 		...(langs.length > 1 ? ['/* languages */', `enum { ${langs.map((l) => 'UI_LANG_' + toCName(l, 'x').toUpperCase()).join(', ')} };`, 'void ui_set_language(int language);   /* shows the screen again in that language */', ''] : []),
+		...(styles.length ? ['/* styles: zl_ui_look_fill(ui_style_..., ZL_UI_STATE_NORMAL, 0x22c55e) changes all widgets that have it */', ...styles.map((s) => `extern zl_ui_obj *ui_style_${s.id};`), ''] : []),
 		...(films.length ? ['/* animations: zl_ui_timeline_play(&ui_film_..., backwards, repeat), zl_ui_timeline_stop(...); only while their screen is shown */', ...films.map((f) => `extern zl_ui_timeline ui_film_${f.film.id};`), ''] : []),
 		...(knobs ? ['/* Several knobs (encoders) or key pads: each group of widgets has a focus of its own. Call this for every step',
 			' * of a knob: ui_key(1, ZL_UI_KEY_NEXT), ZL_UI_KEY_PREV, ZL_UI_KEY_ENTER, _LEFT, _RIGHT... Group 0: the group',
@@ -834,7 +840,7 @@ export function emitFull(ir) {
 			"/* x, y from the box's corner -> from the corner of the room in it */", 'static inline zl_coord ui_inner_x(zl_ui_obj *box, int x) { return (zl_coord)(box ? x - box->st.pad : x); }', 'static inline zl_coord ui_inner_y(zl_ui_obj *box, int y, bool head) { return (zl_coord)(box ? y - ui_pad_height(box) - (head ? ui_head_height(box) : 0) : y); }', ''] : []),
 		...builds.flatMap((b) => [b, '']),
 		'static void ui_forget(void)', '{', ...known.map((w) => `\tui_${w.id} = NULL;`), ...(knobs ? ['\tfor (int i = 0; i < 10; i++) ui_group_at[i] = NULL;'] : []), '}', '',
-		'static void ui_fill_screen(int screen, zl_ui_obj *scr)', '{', ...(films.length ? ['\tui_films_stop();'] : []), '\tzl_ui_obj_clean(zl_ui_top_layer());', ...(mon ? ['\tif (ui_monitor_on) zl_ui_monitor(true);'] : []), '\tui_forget();', ...fill, '\tui_cur = screen;', '\tswitch (screen) {',
+		'static void ui_fill_screen(int screen, zl_ui_obj *scr)', '{', ...(films.length ? ['\tui_films_stop();'] : []), '\tzl_ui_obj_clean(zl_ui_top_layer());', ...(mon ? ['\tif (ui_monitor_on) zl_ui_monitor(true);'] : []), '\tui_forget();', ...(styles.length ? ['\tui_make_styles();'] : []), ...fill, '\tui_cur = screen;', '\tswitch (screen) {',
 		...ir.screens.map((s) => `\tcase ${SID(s)}: build_${s.id}(scr); break;`), '\t}', ...opened, '\tui_on_screen(screen);', '}', '',
 		'void ui_show(int screen)', '{', '\tif (screen < 0 || screen >= UI_SCREEN_COUNT) return;', '\tzl_ui_obj *scr = zl_ui_screen();',
 		'\t/* inside a timer or an event zerolag-ui frees the old widgets after the callback */',
@@ -849,7 +855,7 @@ export function emitFull(ir) {
 		'void ui_go(int screen) { if (screen >= 0) ui_go_anim(screen, ZL_UI_SCR_NONE, 0); }', '',
 		'int ui_current(void) { return ui_cur; }', '',
 		...(ir.many ? ['void ui_shared_use(void)', '{', ...curveLines, ...(langs.length > 1 ? [`\tzl_ui_tr_table(ui_tr, ${table.size});`, '\tzl_ui_tr_use(ui_lang);'] : ['\tzl_ui_tr_use(0);']), '}', ''] : []),
-		'void ui_init(void)', '{', ...samples, ...curveLines, ...fonts.add, ...themeCode(ir), ...fonts.theme, ...(langs.length > 1 ? [`\tzl_ui_tr_table(ui_tr, ${table.size});`, `\tzl_ui_tr_use(${D.languages.show || 0});`] : []), ...(later.length ? [`\tfor (int i = 0; i < ${later.length}; i++) ui_after_open[i] = -1;`] : []), ...(every.length ? [`\tfor (int i = 0; i < ${every.length}; i++) ui_every_timer[i] = -1;`] : []), ...(big ? ['\tzl_ui_pic_memory(ui_file_memory, free);'] : []), '\tui_show(0);', '\tui_user_init();', '}', ''].join('\n');
+		'void ui_init(void)', '{', ...styles.map((s) => `\tui_style_${s.id} = NULL;`), ...(known.some((w) => /\.webp$/i.test(w.p.file || '')) ? ['\tzl_ui_use_webp();   ' + ccom('.webp pictures on the card')] : []), ...samples, ...curveLines, ...fonts.add, ...themeCode(ir), ...fonts.theme, ...(langs.length > 1 ? [`\tzl_ui_tr_table(ui_tr, ${table.size});`, `\tzl_ui_tr_use(${D.languages.show || 0});`] : []), ...(later.length ? [`\tfor (int i = 0; i < ${later.length}; i++) ui_after_open[i] = -1;`] : []), ...(every.length ? [`\tfor (int i = 0; i < ${every.length}; i++) ui_every_timer[i] = -1;`] : []), ...(big ? ['\tzl_ui_pic_memory(ui_file_memory, free);'] : []), '\tui_show(0);', '\tui_user_init();', '}', ''].join('\n');
 
 	/* ---- ui_user.c (written once) ---- */
 	const u = ['/* ui_user.c: YOUR code for the UI "' + String(ir.name).replace(/\*\//g, '* /') + '".',

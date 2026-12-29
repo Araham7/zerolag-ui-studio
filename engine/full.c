@@ -312,6 +312,7 @@ static zl_ui_obj *make(const zs_widget *w, zl_ui_obj *scr)
 			}
 			if (I("sample", 1)) for (int i = 0; i < pts; i++) zl_ui_chart_set(o, id, i, (int16_t)(wave[(i + s * 5) % 16] - s * 12));
 		}
+		if (I("cursor", 0)) zl_ui_chart_set_cursor(o, true);
 	} else if (IS("sparkline")) {
 		int pts = I("points", 16);
 		o = zl_ui_sparkline_create(scr, pts);

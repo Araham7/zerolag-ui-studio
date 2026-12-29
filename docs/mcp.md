@@ -69,6 +69,7 @@ All [Command API](api.md#commands) commands are tools, with the same names, desc
 | `setThemeColors` | an own theme: any of its 12 colours for the whole app |
 | `convertColor` | one colour in every notation, with RGB565 for C code |
 | `bringInside` | after a change of board: brings widgets back onto the screen |
+| `setStyle` | one look for many widgets: make it, change it for all, give it to widgets |
 | `setLook` | gradients, shadows, outlines, borders and corners of one widget, also for pressed, checked, focused and disabled |
 | `paint` | draws a picture with 11 brushes, 27 shapes, fill, gradient, text in any language and layers, and shows it |
 | `groupWidgets`, `moveGroup` | several widgets as one: group them, move them together |
@@ -78,7 +79,7 @@ All [Command API](api.md#commands) commands are tools, with the same names, desc
 | `setAnimations` | several widgets on one time line; `playSteps` shows the result |
 | `setSpacing` | padding, margins, size limits |
 | `setKeyGroup`, `setMonitor` | widgets for each knob; the speed monitor |
-| `setBoardFont` | a .ttf that the board reads itself |
+| `setBoardFont` | a .ttf or .otf that the board reads itself |
 | `listDisplays`, `addDisplay`, `openDisplay`, `deleteDisplay` | two or three displays on one board |
 | `setLanguages` | **the AI translates the app**: it gets the missing texts and gives them in every language |
 | `setActions` | events without code: a tap goes to a screen, a swipe goes back, a switch hides a widget; a variable goes into a chart, a log line, an alarm above 80 |

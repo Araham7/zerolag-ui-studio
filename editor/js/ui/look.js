@@ -2,7 +2,8 @@
 /* The Look part of the properties panel: background, shadow, outline, border, corners,
  * text and opacity of one widget, for each state. Shows live; one undo step per change. */
 import { icon } from './icons.js';
-import { STATES, FILLS, SIDES, LOOK, lookCode } from '../core/look.js';
+import { STATES, FILLS, SIDES, LOOK, lookCode, lookOf } from '../core/look.js';
+import { styleCommand, newStyleId, putStyle, usersOf } from '../core/styles.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const opt = (v, label, cur) => `<option value="${esc(v)}"${v === (cur ?? '') ? ' selected' : ''}>${esc(label)}</option>`;
@@ -21,6 +22,14 @@ const GROUPS = { shadow: ['Shadow', ['shadow', 'shadow_color', 'shadow_opa', 'sh
 	outline: ['Outline', ['outline', 'outline_color', 'outline_gap'], ['Width', 'Colour', 'Gap']], border: ['Border', ['border', 'border_color'], ['Width', 'Colour']],
 	radius: ['Corners', ['radius'], ['Radius (255 = round)']], text: ['Text colour', ['text'], ['Colour']], opacity: ['See-through', ['opacity'], ['Opacity (%)']] };
 
+/* one look for many widgets */
+function styleRow(app, w, own) {
+	const d = app.model.design, L = d.styles || [], s = L.find((x) => x.id === w.style), n = s ? usersOf(d, s.id).length : 0;
+	return `<div class="act-row"><span>Style</span><select data-l-style aria-label="Style">${opt('', '(none)', w.style)}${L.map((x) => opt(x.id, x.name, w.style)).join('')}</select></div>
+		<div class="row-btns">${own ? `<button class="btn" type="button" data-l-new>Save as new style</button>${s ? `<button class="btn" type="button" data-l-upd title="What this widget has of its own goes into the style">Change ${esc(s.name)} for all ${n}</button>` : ''}` : ''}${s ? `<button class="btn" type="button" data-l-del>Delete style</button>` : ''}</div>
+		${s ? `<p class="hint">${n} widget${n === 1 ? '' : 's'} with this style. What you change below is only for this one, until you press <b>Change ${esc(s.name)} for all</b>.</p>` : own ? '<p class="hint">Save this look as a style, then choose the style for other widgets.</p>' : ''}`;
+}
+
 export function lookForm(app, w) {
 	if (app.toolkit().mono) return '';
 	const look = w.look || {}, l = look[ui.state] || {}, used = Object.keys(STATES).filter((k) => look[k]);
@@ -31,6 +40,7 @@ export function lookForm(app, w) {
 	const g = Object.entries(GROUPS).map(([k, [name, keys, labels]]) => `<div class="act"><label class="act-on"><input type="checkbox" data-l-on="${k}"${l[k] !== undefined ? ' checked' : ''}> ${name}</label>${l[k] === undefined ? '' : keys.map((q, i) => row(labels[i], LOOK[q][0] === 'color' ? col(q, v(q)) : num(q))).join('') +
 		(k === 'border' ? row('Sides', `<div class="sides">${Object.keys(SIDES).map((s) => `<label><input type="checkbox" data-l-side="${s}"${(l.sides?.length ? l.sides : Object.keys(SIDES)).includes(s) ? ' checked' : ''}> ${s}</label>`).join('')}</div>`) : '')}</div>`).join('');
 	return `<details class="parts" data-fold-look${ui.open ? ' open' : ''}><summary>Look${used.length ? ` <small>${used.length} state${used.length > 1 ? 's' : ''}</small>` : ''}</summary>
+		${styleRow(app, w, used.length)}
 		${row('Ready looks', `<select data-l-ready aria-label="Ready looks">${opt('', 'Choose…', '')}${Object.entries(READY).map(([k, [n]]) => opt(k, n, '')).join('')}</select>`)}
 		${row('State', `<select data-l-state aria-label="State">${Object.entries(STATES).map(([k, n]) => opt(k, n + (look[k] ? ' •' : ''), ui.state)).join('')}</select>`)}
 		${ui.state === 'normal' ? '' : '<p class="hint">Only what is different in this state. The rest stays as in Normal. Try it with Play.</p>'}
@@ -71,6 +81,11 @@ export function bindLook(app, el, w, put) {
 	on('[data-l-state]', (e) => { ui.state = e.value; app.props.render(); }, 'onchange');
 	on('[data-l-ready]', (e) => { if (e.value) { const r = JSON.parse(JSON.stringify(READY[e.value][1])); w.look = was; put({ look: was }, { look: r }); } }, 'onchange');
 	on('[data-l-ms]', (e) => save((_, n) => { n.ms = val(e); }), 'onchange');
+	const D = app.model.design, done = (list, of, label) => app.run(styleCommand(D, list, new Map(Object.entries(of)), label));
+	on('[data-l-style]', (e) => { done(null, { [w.id]: { style: e.value || undefined } }, 'Style'); }, 'onchange');
+	on('[data-l-new]', async () => { const r = await app.dialog('New style', `<div class="f"><span>Name</span><input name="n" value="Style ${(D.styles || []).length + 1}" maxlength="30"></div>`, [['cancel', 'Cancel'], ['ok', 'Save', 'primary']]); if (r.button !== 'ok' || !r.data.n.trim()) return; const id = newStyleId(D, r.data.n); done(putStyle(D, id, r.data.n.trim(), lookOf(D, w)), { [w.id]: { style: id, look: undefined } }, 'New style'); });
+	on('[data-l-upd]', () => done(putStyle(D, w.style, null, lookOf(D, w)), { [w.id]: { look: undefined } }, 'Change style'));
+	on('[data-l-del]', () => done(D.styles.filter((s) => s.id !== w.style), Object.fromEntries(usersOf(D, w.style).map((id) => [id, { style: undefined }])), 'Delete style'));
 	on('[data-l-clear]', () => { w.look = was; put({ look: was }, { look: undefined }); });
 }
 export { READY, lookCode };

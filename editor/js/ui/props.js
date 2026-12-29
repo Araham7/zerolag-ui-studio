@@ -14,6 +14,7 @@ import { UNITS, GRID_DEFAULTS, clampSpacing, convertSpacing, dpiOf, gridStep } f
 import { outlineOf, place, isRect, withDefaults, simplifyClosed, toFraction, shapeCenter, arrangeOnCircle, arrangeInGrid } from '../core/shape.js';
 import { fontsForm, bindFonts, pickIcon, iconPicture } from './fonts.js';
 import { lookForm, bindLook } from './look.js';
+import { styleCommand } from '../core/styles.js';
 import { dataForm, bindData, followForm, bindFollow } from './data.js';
 import { spaceForm, bindSpace, filmsForm, bindFilms, runForm, bindRun, ttfForm, bindTtf } from './more.js';
 import { actionsForm, bindActions } from './actions.js';
@@ -276,6 +277,12 @@ export class Props {
 
 	/* --------------------------------------------------- many widgets */
 
+	/* one style for all the selected widgets */
+	stylesForm(list) {
+		const L = this.app.model.design.styles || []; if (!L.length || this.app.toolkit().mono) return '';
+		const same = list.every((w) => (w.style || '') === (list[0].style || '')), cur = same ? list[0].style || '' : '*', o = (v, t) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`;
+		return `<h3>Style</h3><div class="f"><span>One look for all</span><select data-l-many aria-label="Style">${same ? '' : o('*', '(different)')}${o('', '(none)')}${L.map((s) => o(s.id, s.name)).join('')}</select></div>`;
+	}
 	multiForm(list) {
 		const app = this.app;
 		const team = list[0].team && list.every((w) => w.team === list[0].team);
@@ -294,9 +301,11 @@ export class Props {
 				<button class="btn" data-act="dup">${icon('copy')} Duplicate</button>
 				<button class="btn danger" data-act="del">${icon('trash')} Delete</button>
 			</div>
+			${this.stylesForm(list)}
 			${this.cellsForm(list)}
 			${this.circleForm(list)}
 			<p class="hint">Shift + click (or Ctrl + click) adds or removes a widget. Drag on an empty spot to select with a box. On a touch screen, turn on "Select several" in the bar above the screen.</p>`;
+		{ const e = this.el.querySelector('[data-l-many]'); if (e) e.onchange = () => { if (e.value !== '*') app.run(styleCommand(app.model.design, null, new Map(list.map((w) => [w.id, { style: e.value || undefined }])), 'Style')); }; }
 		this.bindCells(list);
 		this.bindCircle(list);
 		for (const b of this.el.querySelectorAll('[data-al]')) b.onclick = () => app.align(b.dataset.al);

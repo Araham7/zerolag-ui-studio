@@ -56,18 +56,45 @@ static uint32_t img_size(uint32_t fmt, uint32_t w, uint32_t h)
 	return pal + (w * bits[fmt] + 7) / 8 * h;
 }
 
+/* bytes of one packed picture at d (at most `room`), 0 = damaged */
+static uint32_t rle_size(uint32_t fmt, uint32_t w, uint32_t h, const uint8_t *d, uint32_t room)
+{
+	uint32_t b = fmt == ZL_UI_IMG_RLE565 ? 2 : fmt == ZL_UI_IMG_RLE_I8 ? 1 : 4, head = b == 1 ? 1024 : 0, end = head + h * 4;
+	if (end > room) return 0;
+	for (uint32_t y = 0; y < h; y++) {
+		const uint8_t *r = d + head + y * 4;
+		uint32_t p = (uint32_t)r[0] | (uint32_t)r[1] << 8 | (uint32_t)r[2] << 16 | (uint32_t)r[3] << 24, x = 0;
+		if (p != end) return 0;                      /* the rows follow each other */
+		while (x < w) {
+			if (p >= room) return 0;
+			uint32_t c = d[p++];
+			x += c < 128 ? c + 1 : c - 126; p += c < 128 ? (c + 1) * b : b;
+		}
+		if (x != w || p > room) return 0;
+		end = p;
+	}
+	return end;
+}
+
 static int add_image(const own_head *h, const uint8_t *d)
 {
 	uint32_t fmt = h->count, n = h->base, ms = (n * 2 + 3) & ~3u;
 	if (!n_img) n_frames = 0;
-	if (fmt > ZL_UI_IMG_A1 || !h->px || !h->line_h || h->px > 4096 || h->line_h > 4096 || !n || n > FRAMES_MAX || n_img == IMG_MAX || n_frames + (int)n > FRAMES_MAX) return 0;
-	uint32_t one = (img_size(fmt, h->px, h->line_h) + 3) & ~3u;
-	if (h->bytes != ms + one * n) return 0;
+	if (fmt > ZL_UI_IMG_RLE8888 || !h->px || !h->line_h || h->px > 4096 || h->line_h > 4096 || !n || n > FRAMES_MAX || n_img == IMG_MAX || n_frames + (int)n > FRAMES_MAX) return 0;
+	bool rle = fmt > ZL_UI_IMG_A1;
+	uint32_t one = rle ? 0 : (img_size(fmt, h->px, h->line_h) + 3) & ~3u, at = ms;
+	if (rle) for (uint32_t i = 0; i < n; i++) {
+		if (at >= h->bytes || !(one = rle_size(fmt, h->px, h->line_h, d + at, h->bytes - at))) return 0;
+		at += (one + 3) & ~3u;
+	} else at += one * n;
+	if (h->bytes != at) return 0;
+	at = ms;
 	imgs[n_img].id = h->id; imgs[n_img].ms = (const uint16_t *)d; imgs[n_img].first = n_frames; imgs[n_img].n = (int)n;
 	n_img++;
 	for (uint32_t i = 0; i < n; i++) {
 		zl_ui_image_dsc *q = &frames[n_frames++];
-		q->w = (uint16_t)h->px; q->h = (uint16_t)h->line_h; q->fmt = (uint8_t)fmt; q->data = d + ms + one * i;
+		q->w = (uint16_t)h->px; q->h = (uint16_t)h->line_h; q->fmt = (uint8_t)fmt; q->data = d + at;
+		at += rle ? (rle_size(fmt, h->px, h->line_h, d + at, h->bytes - at) + 3) & ~3u : one;
 	}
 	return 1;
 }

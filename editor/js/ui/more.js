@@ -137,7 +137,7 @@ export function bindRun(app, el) {
 export function ttfForm(app) {
 	const d = app.model.design, t = findTtf(d);
 	const ram = t && Math.ceil(ttfRam(t, Object.values(app.toolkit().metrics(d.display.w, d.display.h).font)) / 1024);
-	return fold('ttf', 'Font file on the board (.ttf)', t?.name || '', `<p class="hint">The board makes the letters itself, from flash or the SD card. For small boards the fonts above are better: they need no RAM.</p>${t ? `
+	return fold('ttf', 'Font file on the board (.ttf, .otf)', t?.name || '', `<p class="hint">The board makes the letters itself, from flash or the SD card. For small boards the fonts above are better: they need no RAM.</p>${t ? `
 		${row('Font', `<b class="grow">${esc(t.name)}</b><button class="mini" type="button" data-t-del title="Take it away">${icon('trash')}</button>`)}
 		${row('Read from', `<select data-t="from" aria-label="Read from">${opt('flash', 'The program (flash)', t.from)}${opt('file', 'A file (SD card)', t.from)}</select>`)}
 		${t.from === 'file' ? row('File', `<input type="text" data-t="path" value="${esc(t.path)}" maxlength="80" spellcheck="false" aria-label="File">`) + '<p class="hint">Copy the font there. When it is missing, zerolag-ui\'s font stays.</p>' : ''}
@@ -149,7 +149,7 @@ export function bindTtf(app, el) {
 	const pick = el.querySelector('[data-t-pick]'); if (!pick) return;
 	const d = app.model.design, F = { ...FONTS_DEFAULT, ...d.fonts }, put = (ttf, list) => { const { ttf: _, ...rest } = F; app.run(updateDesign({ 'assets.ttf': d.assets.ttf, fonts: d.fonts }, { 'assets.ttf': list, fonts: ttf ? { ...rest, ttf } : rest }, 'Font of the board')); };
 	pick.onclick = () => {
-		const f = document.createElement('input'); f.type = 'file'; f.accept = '.ttf,font/ttf';
+		const f = document.createElement('input'); f.type = 'file'; f.accept = '.ttf,.otf,font/ttf,font/otf';
 		f.onchange = async () => {
 			const x = f.files[0]; if (!x) return;
 			const u = new Uint8Array(await x.arrayBuffer()), bad = ttfProblem(u); if (bad) return app.toast('Font not added: ' + bad, true);

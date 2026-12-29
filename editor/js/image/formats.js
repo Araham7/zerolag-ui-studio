@@ -24,12 +24,15 @@ export const PIXELS = [
 	{ id: 'l2', name: 'Gray 4', bits: 2, gray: 4, note: 'For 4-gray e-paper.' },
 	{ id: 'a8', name: 'One colour, smooth', bits: 8, zl: 'ZL_UI_IMG_A8', mask: true, alpha: true, note: 'A shape in the colour you give it.' },
 	{ id: 'a1', name: 'One colour, 1 bit', bits: 1, zl: 'ZL_UI_IMG_A1', mask: true, mono: true, alpha: true, note: 'The same with hard edges.' },
+	{ id: 'rle565', name: 'RGB565, packed', bits: 16, rle: 'rgb565', zl: 'ZL_UI_IMG_RLE565', note: 'The same pixels, smaller where neighbours are alike: drawings, screenshots. A photo can get bigger.' },
+	{ id: 'rle_i8', name: 'Palette 256, packed', bits: 8, pal: 256, rle: 'i8', zl: 'ZL_UI_IMG_RLE_I8', alpha: true, note: 'The smallest for drawings with see-through edges.' },
+	{ id: 'rle8888', name: 'ARGB8888, packed', bits: 32, rle: 'argb8888', zl: 'ZL_UI_IMG_RLE8888', alpha: true, note: 'Every colour, see-through, packed.' },
 	{ id: 'mono', name: '1 bit, rows', bits: 1, mono: true, note: 'Left pixel in the highest bit: Adafruit GFX drawBitmap(), e-paper.' },
 	{ id: 'mono_lsb', name: '1 bit, rows, low bit first (XBM)', bits: 1, mono: true, note: 'U8g2 drawXBMP(), Adafruit drawXBitmap().' },
 	{ id: 'mono_page', name: '1 bit, columns (SSD1306 pages)', bits: 1, mono: true, zll: true, note: 'The OLED\'s own memory order; zerolag-ui lite.' },
 ];
 /* in the order of zerolag-ui's ZL_UI_IMG_... numbers */
-export const ZL_FORMATS = ['argb8888', 'rgb565', 'a8', 'rgb888', 'rgb332', 'l8', 'i1', 'i2', 'i4', 'i8', 'a1'];
+export const ZL_FORMATS = ['argb8888', 'rgb565', 'a8', 'rgb888', 'rgb332', 'l8', 'i1', 'i2', 'i4', 'i8', 'a1', 'rle565', 'rle_i8', 'rle8888'];
 export const pixelFormat = (id) => PIXELS.find((p) => p.id === id);
 export const PALETTES = {
 	auto: null,
@@ -38,6 +41,8 @@ export const PALETTES = {
 	'4 greens': ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'], 'CGA 16': ['#000000', '#0000aa', '#00aa00', '#00aaaa', '#aa0000', '#aa00aa', '#aa5500', '#aaaaaa', '#555555', '#5555ff', '#55ff55', '#55ffff', '#ff5555', '#ff55ff', '#ffff55', '#ffffff'],
 };
 export const DITHER = { none: 'None', floyd: 'Smooth (Floyd-Steinberg)', atkinson: 'Light (Atkinson)', bayer: 'Pattern (Bayer)' };
+/* bytes of a picture in a format: a packed one has to be made to know it */
+export const realSize = (m, id, opts) => { const f = pixelFormat(id); return f.rle ? toPixels(m, id, opts).data.length : byteSize(f, m.w, m.h); };
 export const byteSize = (f, w, h) => (f.id === 'mono_page' ? w * Math.ceil(h / 8) : (f.pal ? f.pal * 4 : 0) + Math.ceil((w * f.bits) / 8) * h);
 
 /* the n best colours of a picture (median cut, then a few rounds of k-means) */
@@ -94,9 +99,30 @@ function pack(code, w, h, bits, lsb) {
 /* Turns a picture into a board format.
  * opts: { dither, level (0..255, for 1 bit), invert, palette (name), bg (colour under see-through parts), swap (RGB565 high byte first) }
  * -> { data: Uint8Array (little endian), view: the picture as the board shows it, pal, words } */
+/* rows of runs, as zl_ui_draw.c reads them: palette (i8), where each row starts, then n < 128: n + 1 pixels, else one pixel n - 126 times */
+function packRle(u, w, h, n, head) {
+	const o = new Out(); o.raw(u.subarray(0, head)); const rows = [], body = new Out(); let at = head + h * 4;
+	for (let y = 0; y < h; y++) {
+		rows.push(at); const r = u.subarray(head + y * w * n, head + (y + 1) * w * n), same = (a, b) => { for (let k = 0; k < n; k++) if (r[a * n + k] !== r[b * n + k]) return false; return true; };
+		for (let x = 0; x < w;) {
+			let run = 1; while (x + run < w && run < 129 && same(x, x + run)) run++;
+			if (run > 1) { body.b(run + 126).raw(r.subarray(x * n, (x + 1) * n)); at += 1 + n; x += run; continue; }
+			let lit = 1; while (x + lit < w && lit < 128 && (x + lit + 1 >= w || !same(x + lit, x + lit + 1))) lit++;
+			body.b(lit - 1).raw(r.subarray(x * n, (x + lit) * n)); at += 1 + lit * n; x += lit;
+		}
+	}
+	for (const v of rows) o.le(v, 4);
+	return o.raw(body.out).out;
+}
+function unpackRle(u, w, h, n, head) {
+	const o = new Uint8Array(head + w * h * n); o.set(u.subarray(0, head)); const v = new DataView(u.buffer, u.byteOffset, u.length);
+	for (let y = 0; y < h; y++) { let p = v.getUint32(head + y * 4, true), k = head + y * w * n; const e = k + w * n; while (k < e) { const c = u[p++]; if (c < 128) { o.set(u.subarray(p, p + (c + 1) * n), k); p += (c + 1) * n; k += (c + 1) * n; } else { for (let i = 0; i < c - 126; i++, k += n) o.set(u.subarray(p, p + n), k); p += n; } } }
+	return o;
+}
 export function toPixels(m, id, opts = {}) {
 	const f = pixelFormat(id);
 	if (!f) throw new Error('No pixel format "' + id + '".');
+	if (f.rle) { const r = toPixels(m, f.rle, opts); return { ...r, data: packRle(r.data, m.w, m.h, f.bits / 8, f.pal ? 1024 : 0) }; }
 	const dither = opts.dither || 'none', level = opts.level ?? 128, { w, h } = m;
 	if (!f.alpha) m = background(m, opts.bg || '#000000');
 	if (f.mono) {
@@ -142,7 +168,8 @@ export function toPixels(m, id, opts = {}) {
 }
 /* raw board pixels -> a picture (to open a .bin or a C array again) */
 export function fromPixels(u, id, w, h) {
-	const f = pixelFormat(id), o = image(w, h), row = Math.ceil((w * f.bits) / 8), base = f.pal ? f.pal * 4 : 0;
+	const f = pixelFormat(id); if (f.rle) return fromPixels(unpackRle(u, w, h, f.bits / 8, f.pal ? 1024 : 0), f.rle, w, h);
+	const o = image(w, h), row = Math.ceil((w * f.bits) / 8), base = f.pal ? f.pal * 4 : 0;
 	for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
 		const i = (y * w + x) * 4, k = y * w + x, bit = x * f.bits, sub = () => (u[base + y * row + (bit >> 3)] >> (8 - f.bits - (bit & 7))) & ((1 << f.bits) - 1);
 		let p;
@@ -512,7 +539,8 @@ export function readC(t) {
 	if (v.length === px && hi > 0xFFFF) { const u = new Uint8Array(px * 4); v.forEach((x, i) => u.set([x & 255, x >> 8 & 255, x >> 16 & 255, x >>> 24], i * 4)); return fromPixels(u, 'argb8888', w, h); }
 	if (v.length === px && (hi > 255 || /uint16_t|short/.test(t))) { const u = new Uint8Array(px * 2), sw = /high byte first/.test(t); v.forEach((x, i) => u.set(sw ? [x >> 8, x & 255] : [x & 255, x >> 8], i * 2)); return fromPixels(u, 'rgb565', w, h); }
 	const u = Uint8Array.from(v), n = u.length, is = (id) => new RegExp('\\b' + id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[,\\s(])').test(t.slice(0, 300));
-	for (const p of PIXELS) if (n === byteSize(p, w, h) && is(p.name) && !(p.id === 'mono' && t.includes('low bit'))) return fromPixels(u, p.id, w, h);
+	for (const p of PIXELS) if (p.rle && is(p.name) && !t.slice(0, 300).includes(p.name + ' (')) { try { return fromPixels(u, p.id, w, h); } catch { /* another format */ } }
+	for (const p of PIXELS) if (!p.rle && n === byteSize(p, w, h) && is(p.name) && !(p.id === 'mono' && t.includes('low bit'))) return fromPixels(u, p.id, w, h);
 	if (n === Math.ceil(w / 8) * h) return fromPixels(u, /_bits\b|xbm/i.test(t) ? 'mono_lsb' : 'mono', w, h);
 	if (n === w * Math.ceil(h / 8)) return fromPixels(u, 'mono_page', w, h);
 	for (const id of ['rgb565', 'rgb888', 'argb8888', 'rgb332', 'i4', 'i8']) if (n === byteSize(pixelFormat(id), w, h)) return fromPixels(u, id, w, h);

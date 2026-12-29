@@ -450,7 +450,7 @@ export class ImageEditor {
 		if (o.what === 'code') this.choice('Library', Object.entries(F.LIBS).map(([k, l]) => [k, l.name]), o.lib, (v) => { o.lib = v; this.setTool('save', true); });
 		const key = o.what + 'Fmt'; if (!list.includes(o[key])) o[key] = list.includes(this.best()) ? this.best() : list[0];
 		const id = o[key], f = F.pixelFormat(id), m = this.frame;
-		if (list.length > 1) this.choice('Format', list.map((x) => { const q = F.pixelFormat(x); return [x, `${q.name}, ${size(F.byteSize(q, m.w, m.h) * this.frames.length)}`]; }), id, (v) => { o[key] = v; this.setTool('save', true); });
+		if (list.length > 1) this.choice('Format', list.map((x) => { const q = F.pixelFormat(x); return [x, `${q.name}, ${size(F.realSize(m, x, this.options()) * this.frames.length)}`]; }), id, (v) => { o[key] = v; this.setTool('save', true); });
 		const live = () => { try { this.view = F.toPixels(this.frame, id, this.options()).view; if (f.mask) this.view = O.mapPixels(this.view, (r, g, b, a) => [255, 255, 255, a]); } catch (e) { this.view = null; } this.draw(); };
 		this.add(`<p class="hint">${esc(f.note)} The picture now shows the board's own pixels.</p>`);
 		if (!['argb8888', 'rgb888', 'a8', 'l8'].includes(id)) this.choice('Dithering', Object.entries(F.DITHER), o.dither || 'none', (v) => { o.dither = v; live(); });
@@ -459,7 +459,7 @@ export class ImageEditor {
 		if (f.mono || f.gray || f.mask) this.check_('Invert', o.invert, (v) => { o.invert = v; live(); });
 		if (!f.alpha && O.hasAlpha(m)) this.colourBox('Behind see-through', o.bg || '#000000', (v) => { o.bg = v; live(); });
 		if (id === 'rgb565' && o.what === 'code' && ['tft', 'gfx', 'plain'].includes(o.lib)) this.check_('High byte first', o.swap, (v) => { o.swap = v; });
-		const bytes = F.byteSize(f, m.w, m.h) * this.frames.length, board = app.reg.boards.get(app.model.design.board), D = app.model.design.display;
+		const bytes = F.realSize(m, id, this.options()) * this.frames.length, board = app.reg.boards.get(app.model.design.board), D = app.model.design.display;
 		const warn = [board?.flash && bytes > board.flash * 1024 * 0.5 ? `This picture alone takes ${size(bytes)} of the board's ${size(board.flash * 1024)} flash. Make it smaller or pick a smaller format.` : '', o.what === 'design' && (m.w > D.w || m.h > D.h) ? `The picture is bigger than the ${D.w} × ${D.h} screen. Use Size → Fit this screen.` : ''].filter(Boolean);
 		this.add(`<p class="ied-bytes"><b>${size(bytes)}</b> in flash${this.frames.length > 1 ? ` (${this.frames.length} frames)` : ''}</p>${warn.map((w) => `<div class="shape-warn">${icon('warn')} ${esc(w)}</div>`).join('')}`);
 		if (o.what === 'design') this.row([[this.id ? 'Update in the design' : 'Put on the screen', () => this.saveDesign(), 'primary']]);

@@ -28,7 +28,8 @@ import { buildScene } from '../render/scene.js';
 import { dataProblem, bindProblem, designTexts } from '../core/data.js';
 import { SPACE, spaceProblem } from '../core/space.js';
 import { filmsProblem, filmLength, MOVES, EASES } from '../core/films.js';
-import { cleanLook } from '../core/look.js';
+import { cleanLook, lookOf } from '../core/look.js';
+import { styleCommand, putStyle, usersOf } from '../core/styles.js';
 import { Player, KEYS } from '../render/player.js';
 import { WHEN, SCREEN_WHEN, DO, ANIMS, TO_TYPES, LOG_KINDS, ALARM_LEVELS, actionProblem, setKind, TWO } from '../core/actions.js';
 import { isTeam, newTeam, teamChanges, teamsOf } from '../core/team.js';
@@ -101,7 +102,7 @@ function placeNote(c, s, w) {
 		: w.y + w.h > y1 ? { note: `It goes below the end of "${p.id}" (y ${y1}), so that page scrolls.` } : {};
 }
 function outside(d, w) { return w.x < 0 || w.y < 0 || w.x + w.w > d.display.w || w.y + w.h > d.display.h; }
-const brief = (w) => ({ id: w.id, type: w.type, ...(w.parent ? { parent: w.parent, page: w.page || 0 } : {}), x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.bind ? { bind: w.bind } : {}), ...(w.actions?.length ? { actions: w.actions } : {}), ...(w.space ? { space: w.space } : {}), ...(w.group ? { group: w.group } : {}), ...(w.team ? { team: w.team } : {}) });
+const brief = (w) => ({ id: w.id, type: w.type, ...(w.parent ? { parent: w.parent, page: w.page || 0 } : {}), x: w.x, y: w.y, w: w.w, h: w.h, props: w.props, hidden: !!w.hidden, disabled: !!w.disabled, ...(w.look ? { look: w.look } : {}), ...(w.style ? { style: w.style } : {}), ...(w.bind ? { bind: w.bind } : {}), ...(w.actions?.length ? { actions: w.actions } : {}), ...(w.space ? { space: w.space } : {}), ...(w.group ? { group: w.group } : {}), ...(w.team ? { team: w.team } : {}) });
 
 /* ------------------------------------------------ icons and fonts */
 const FONT_KINDS = { sans: 's', serif: 'e', display: 'd', handwriting: 'h', code: 'm' };
@@ -459,6 +460,23 @@ export const COMMANDS = {
 			return { id: w.id, look: look || null };
 		},
 	},
+	setStyle: {
+		description: 'One look for many widgets. Make or change a style (id; look as in setLook, or from: id of a widget whose look it takes) and / or give it to widgets (widgets: ids; id "" takes their style away). A change of the style shows on all widgets that have it; what a widget has of its own (setLook) goes over the style. remove: true deletes the style. On the board: ui_style_<id>.',
+		input: obj({ id: { type: 'string' }, name: { type: 'string' }, look: { type: 'object' }, from: { type: 'string' }, widgets: { type: 'array', items: { type: 'string' } }, remove: { type: 'boolean' } }, ['id']),
+		run(c, a) {
+			if (tkOf(c).mono) fail('Styles are for zerolag-ui (color screens), not for zerolag-ui lite.');
+			const d = c.model.design, have = (d.styles || []).find((s) => s.id === a.id), of = new Map(); let list = null;
+			if (a.id && !/^[a-z][a-z0-9_]{0,30}$/.test(a.id)) fail('id: small letters, digits and _, starting with a letter.');
+			if (a.remove) { if (!have) fail(`There is no style "${a.id}".`); list = d.styles.filter((s) => s !== have); for (const id of usersOf(d, a.id)) of.set(id, { style: undefined }); }
+			else {
+				if (a.look || a.from) { const look = a.from ? lookOf(d, findWidget(c, a.from).w) : cleanLook(a.look, d, fail); if (!look) fail('A style needs a look.'); if (!a.id) fail('Give the style an id.'); list = putStyle(d, a.id, a.name, look); if (a.from) of.set(a.from, { style: a.id, look: undefined }); }
+				else if (a.id && !have) fail(`There is no style "${a.id}". Styles: ${(d.styles || []).map((s) => s.id).join(', ') || 'none'}. Give look to make it.`);
+				for (const id of a.widgets || []) { findWidget(c, id); of.set(id, { ...of.get(id), style: a.id || undefined }); }
+			}
+			if (list || of.size) c.cmds.run(styleCommand(d, list, of, a.remove ? 'Delete style' : 'Style'));
+			return { styles: (c.model.design.styles || []).map((s) => ({ ...s, widgets: usersOf(c.model.design, s.id) })) };
+		},
+	},
 	setSpacing: {
 		description: 'Padding, gap, margins and size limits of one widget, in px. Only what you give changes; null puts one back to the theme\'s; {} changes nothing. ' +
 			`Keys: ${Object.entries(SPACE).map(([k, v]) => k + ' (' + v[0].toLowerCase() + ')').join(', ')}. ` +
@@ -508,7 +526,7 @@ export const COMMANDS = {
 		},
 	},
 	setBoardFont: {
-		description: 'A .ttf font for the whole app that the board itself turns into letters (TrueType outlines; not .otf, .woff). data: the file as base64 (leave it out to change the other settings). from: "flash" (the file is in the program) or "file" (the board reads path from the SD card at the start; when it is not there zerolag-ui\'s font stays). letters: "basic" (A-Z, digits, signs), "latin" (also Western Europe), "own" with own: "0123456789:". It needs RAM on the board: about ramKB in the answer. For less RAM use addFont: it keeps ready pictures of the letters in flash. remove: true takes it away.',
+		description: 'A .ttf or .otf font for the whole app that the board itself turns into letters (.ttf or .otf; not .woff). data: the file as base64 (leave it out to change the other settings). from: "flash" (the file is in the program) or "file" (the board reads path from the SD card at the start; when it is not there zerolag-ui\'s font stays). letters: "basic" (A-Z, digits, signs), "latin" (also Western Europe), "own" with own: "0123456789:". It needs RAM on the board: about ramKB in the answer. For less RAM use addFont: it keeps ready pictures of the letters in flash. remove: true takes it away.',
 		input: obj({ name: { type: 'string' }, data: { type: 'string' }, license: { type: 'string', description: 'name of its license' }, from: { type: 'string', enum: ['flash', 'file'] }, path: { type: 'string', maxLength: 80 }, letters: { type: 'string', enum: ['basic', 'latin', 'own'] }, own: { type: 'string' }, remove: { type: 'boolean' } }),
 		run(c, a) {
 			if (tkOf(c).mono) fail('Fonts need zerolag-ui (color screens), not zerolag-ui lite.');

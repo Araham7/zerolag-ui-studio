@@ -34,10 +34,12 @@ export const nested = () => base('Nested', [
 		W('po', 'popup', 20, 60, 200, 160, { title: 'Really?', open: true }), W('pb', 'button', 40, 130, 90, 40, { text: 'Yes' }, { parent: 'po' })]],
 	['langs', [
 		W('kl1', 'keyboard', 0, 0, 240, 100, { langs: 'hi, bn, en' }), W('kl2', 'keyboard', 0, 105, 240, 100, { langs: 'ur' }), W('urd', 'textarea', 0, 210, 240, 40, { text: 'اردو' }), W('kl3', 'keyboard', 0, 255, 240, 65, { langs: 'fr,de' })]],
+	['styled', [W('q1', 'button', 5, 5, 100, 40, { text: 'A' }, { style: 'glow' }), W('q2', 'button', 120, 5, 100, 40, { text: 'B' }, { style: 'glow', look: { normal: { shadow: 0, radius: 2 }, pressed: { fill: 'color', colors: ['#ff0000'] } } }), W('q3', 'card', 5, 60, 230, 60, { title: 'Flat' }, { style: 'flat', look: { normal: { text: '#00ff00' } } }), W('q4', 'switch', 5, 130, 52, 28, {}, { style: 'gone' }),
+		W('stc', 'chart', 5, 170, 230, 100, { cursor: true, series: 2 })]],
 	['pads', [W('pd', 'paint', 0, 0, 240, 200, {}), W('pe', 'paint', 10, 205, 120, 100, { bar: false, undo: false, paper: '#223344', tool: 'line' }), W('pu', 'button', 140, 210, 90, 40, { text: 'Undo' }, { actions: [{ when: 'click', do: 'undo', to: 'pd' }, { when: 'click', do: 'clear', to: 'pe' }] })]],
 	['zh', [W('kl4', 'keyboard', 0, 0, 240, 150, { langs: 'zh, ko, ja' }), W('kl5', 'keyboard', 0, 160, 240, 150, { langs: 'ta, en', mode: 'symbols' })]],
 	['two', [W('jo', 'joystick', 10, 10, 90, 90, {}, { bind: { value: 'jx', value2: 'jy' } }), W('ra', 'range', 10, 120, 200, 24, {}, { bind: { value2: 'jy' } }), W('hu', 'colorpicker', 120, 10, 100, 100, {}, { bind: { value: 'jh' } }), W('say', 'label', 10, 160, 200, 24, { text: '{jx} {jy} {jh}' })]],
-], { variables: ['jx', 'jy', 'jh'].map((id, i) => ({ id, type: 'number', value: i * 50 })) });
+], { styles: [{ id: 'glow', name: 'Glow', look: { ms: 100, normal: { fill: 'linear', colors: ['#ff5f6d', '#ffc371'], angle: 20, shadow: 9, shadow_color: '#ff5f6d', outline: 2, outline_color: '#ffffff' } } }, { id: 'flat', name: 'Flat one', look: { normal: { fill: 'color', colors: ['#334455'], border: 3, border_color: '#ffffff', sides: ['left'] } } }], variables: ['jx', 'jy', 'jh'].map((id, i) => ({ id, type: 'number', value: i * 50 })) });
 
 /* used like a person does: tests/export/events_nest.c */
 export const nestedApp = () => base('Nested app', [

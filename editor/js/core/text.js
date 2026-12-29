@@ -12,7 +12,7 @@
  *   design.assets (docs/fonts-and-icons.md). */
 
 import { KB_LANGS } from './kb-langs.js';
-import { lookImages } from './look.js';
+import { lookImages, lookOf } from './look.js';
 import { findImage, imageData, liteImage, imageProblems } from '../image/store.js';
 import { ZL_FORMATS } from '../image/formats.js';
 import { ICONS } from './icon-names.js';
@@ -39,11 +39,11 @@ export const findTtf = (design) => { const t = design.fonts?.ttf, a = t && (desi
 export function ttfProblem(u) {
 	if (u.length < 100 || u.length > TTF_MAX) return u.length < 100 ? 'this is not a font file' : `the file is bigger than ${TTF_MAX / 1024} KB`;
 	const v = new DataView(u.buffer, u.byteOffset, u.length), k = v.getUint32(0);
-	if (k === 0x4f54544f) return 'this font has PostScript outlines (.otf); zerolag-ui reads TrueType outlines (.ttf)';
-	if (k !== 0x00010000 && k !== 0x74727565) return 'this is not a .ttf file (.woff and .woff2 do not work here)';
+	const otf = k === 0x4f54544f;
+	if (k !== 0x00010000 && k !== 0x74727565 && !otf) return 'this is not a .ttf or .otf file (.woff and .woff2 do not work here)';
 	const n = v.getUint16(4), have = new Set();
 	for (let i = 0; i < n && 28 + i * 16 <= u.length; i++) have.add(String.fromCharCode(...u.subarray(12 + i * 16, 16 + i * 16)));
-	const miss = ['head', 'hhea', 'maxp', 'cmap', 'glyf', 'loca', 'hmtx'].filter((x) => !have.has(x));
+	const miss = ['head', 'hhea', 'maxp', 'cmap', ...(otf ? ['CFF '] : ['glyf', 'loca']), 'hmtx'].filter((x) => !have.has(x));
 	return miss.length ? `the font has no "${miss[0]}" table` : '';
 }
 /* RAM the letters take on the board, about: 16 bytes and a fifth of the size's square for each letter */
@@ -141,7 +141,7 @@ export function fontPlan(design, tk, screen) {
 	const own = new Set(), pics = new Set(), keys = new Set();                 /* keys: scripts of the keyboards */
 	for (const s of screens) for (const w of s.widgets) {
 		const def = defs.get(w.type);
-		for (const v of lookImages(w.look)) if (findImage(design, v)) pics.add(v);
+		for (const v of lookImages(lookOf(design, w))) if (findImage(design, v)) pics.add(v);
 		for (const p of def?.props || []) {
 			const v = w.props?.[p.key] ?? p.default;
 			if (p.kind === 'font') { if (v) own.add(v); continue; }

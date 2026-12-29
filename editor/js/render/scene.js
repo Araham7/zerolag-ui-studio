@@ -5,7 +5,7 @@
 
 import { dataProps } from '../core/data.js';
 import { resolveProp, fontPlan } from '../core/text.js';
-import { lookScene } from '../core/look.js';
+import { lookScene, lookOf } from '../core/look.js';
 import { spaceScene } from '../core/space.js';
 import { THEME_COLOURS } from '../core/theme.js';
 import { inside, usedPages, holds, pagesOf } from '../core/nest.js';
@@ -36,7 +36,7 @@ export function buildScene(design, screen, tk, theme, allFonts = false, pages = 
 		const D = tk.mono ? { props, hidden: w.hidden, disabled: w.disabled } : dataProps(design, w, def, props);
 		const f = [clean(w.type), Math.round(w.x), Math.round(w.y), Math.round(w.w), Math.round(w.h), (D.hidden ? 1 : 0) | (D.disabled ? 2 : 0) | (w.actions?.length ? 4 : 0)];
 		for (const [k, v] of Object.entries(D.props)) if (v !== '' || !/^(c_|text_color)/.test(k)) f.push(clean(k), val(resolveProp(def?.props?.find((p) => p.key === k), v, design, tk.mono, D.props)));
-		if (!tk.mono && w.look) f.push('look', lookScene(w.look, design));
+		const lk = tk.mono ? null : lookOf(design, w); if (lk) f.push('look', lookScene(lk, design));
 		if (!tk.mono && w.space) f.push('space', spaceScene(w.space));
 		if (!tk.mono && w.group) f.push('group', w.group);
 		if (!tk.mono) {

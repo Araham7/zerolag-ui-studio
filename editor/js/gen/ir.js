@@ -6,6 +6,7 @@
  * them to the preview engine). So the exported code and the preview start
  * from the same values. No DOM here: it runs in the browser and in Node. */
 
+import { styleOf } from '../core/look.js';
 import { dataProps } from '../core/data.js';
 import { liveActions } from '../core/actions.js';
 import { visibleRows } from '../core/shape.js';
@@ -71,7 +72,7 @@ export function buildIR(design, reg) {
 				inside: tk.mono ? null : inside(s, w), holds: tk.mono || !holds(w.type) ? [] : usedPages(s, w), link: tk.mono ? null : linkIndex(s, w), screen: s,
 				id: w.id, type: w.type, known: known.has(w.type), name: def?.name || w.type,
 				x: Math.round(w.x), y: Math.round(w.y), w: Math.round(w.w), h: Math.round(w.h),
-				hidden: !!D.hidden, disabled: !!D.disabled, p: S, raw: p, vars: design.variables, bind: tk.mono ? null : w.bind, look: tk.mono ? null : w.look, space: tk.mono ? null : w.space, group: tk.mono ? 0 : w.group || 0, actions: tk.mono ? [] : liveActions(design, s, w),
+				hidden: !!D.hidden, disabled: !!D.disabled, p: S, raw: p, vars: design.variables, bind: tk.mono ? null : w.bind, look: tk.mono ? null : w.look, style: tk.mono ? null : styleOf(design, w)?.id || null, space: tk.mono ? null : w.space, group: tk.mono ? 0 : w.group || 0, actions: tk.mono ? [] : liveActions(design, s, w),
 			};
 		}),
 	}));

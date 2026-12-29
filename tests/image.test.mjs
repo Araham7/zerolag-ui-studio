@@ -60,7 +60,7 @@ await test('every effect and colour change keeps its promise', () => {
 await test('pixel formats: size, and the bytes read back give the picture on the screen', () => {
 	for (const m of [photo(), shape()]) for (const f of F.PIXELS) for (const dither of Object.keys(F.DITHER)) {
 		const r = F.toPixels(m, f.id, { dither });
-		assert.equal(r.data.length, F.byteSize(f, m.w, m.h), f.id);
+		assert.equal(r.data.length, f.rle ? F.realSize(m, f.id, { dither }) : F.byteSize(f, m.w, m.h), f.id);
 		if (!f.mask) same(F.fromPixels(r.data, f.id, m.w, m.h), r.view, f.id + ' ' + dither);
 	}
 	const p = F.toPixels(O.background(O.image(1, 1), '#ff8000'), 'rgb565').data; assert.deepEqual([...p], [0x00, 0xfc], 'RGB565, low byte first');
@@ -114,6 +114,10 @@ await test('phone photos (HEIC, AVIF, WebP), PDF, ICO, SVG and text without a br
 	const svg = await drawSvg('<svg viewBox="0 0 10 10"><rect width="5" height="10" fill="tomato"/></svg>', 20, 20); assert.deepEqual([...svg.d.slice(0, 4)], [255, 99, 71, 255]); assert.equal(svg.d[15 * 4 + 3], 0);
 	for (const k of ['jpg', 'webp', 'png']) { const u = new Uint8Array(await (await pictureFile(ref, k, 90)).arrayBuffer()), d = diff((await openBytes(u, 'x.' + k)).frames[0].img, ref); assert.ok(k === 'png' ? d === 0 : d < 4, `${k} ${d}`); }
 	assert.ok((await drawText('नमस्ते دنیا Hello', { size: 30, colour: '#ff0000' })).w > 100); await assert.rejects(async () => drawText('漢字', { size: 20, colour: '#000000' }));
+});
+await test('packed formats: the same pixels, smaller for drawings', () => {
+	const m = O.image(70, 20); for (let i = 0; i < 1400; i++) m.d.set(i % 70 < 40 ? [200, 30, 30, 255] : [(i * 37) & 255, i & 255, 9, i % 3 ? 255 : 120], i * 4);
+	for (const [k, plain] of [['rle565', 'rgb565'], ['rle_i8', 'i8'], ['rle8888', 'argb8888']]) { const a = F.toPixels(m, k), b = F.toPixels(m, plain); assert.deepEqual(F.fromPixels(a.data, k, 70, 20).d, F.fromPixels(b.data, plain, 70, 20).d, k); assert.deepEqual(a.view.d, b.view.d); assert.ok(a.data.length < b.data.length, k); }
 });
 await test('pen, eraser and shapes: the same pixels everywhere', () => {
 	const red = { r: 255, g: 0, b: 0, a: 1 }, on = (s) => { let n = 0; for (let i = 3; i < s.out.d.length; i += 4) n += s.out.d[i] > 127; return n; };

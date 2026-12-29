@@ -94,7 +94,7 @@ const widgets = [
 	W('toast', 'Toast', 'Windows and popups', 'zl_ui_toast_show', 120, 32, [T('text', 'Text', 'Saved'), N('ms', 'Time (ms)', 2000, 100, 60000)]),
 
 	/* 7. Charts and data (6) */
-	W('chart', 'Chart', 'Charts and data', 'zl_ui_chart_create', 200, 110, [S('kind', 'Kind', 'line', ['line', 'curve', 'area', 'bar', 'stacked', 'scatter']), N('points', 'Points', 12, 2, 256), N('series', 'Series', 1, 1, 4), N('min', 'Lowest value', 0, -32768, 32767), N('max', 'Highest value', 100, -32768, 32767), L('data', 'Values (one line for each series: 10, 25, 40)', ''), B('sample', 'Sample values when it has none', true)]),
+	W('chart', 'Chart', 'Charts and data', 'zl_ui_chart_create', 200, 110, [S('kind', 'Kind', 'line', ['line', 'curve', 'area', 'bar', 'stacked', 'scatter']), N('points', 'Points', 12, 2, 256), N('series', 'Series', 1, 1, 4), N('min', 'Lowest value', 0, -32768, 32767), N('max', 'Highest value', 100, -32768, 32767), L('data', 'Values (one line for each series: 10, 25, 40)', ''), B('sample', 'Sample values when it has none', true), B('cursor', 'A finger on it shows the values', false)]),
 	W('sparkline', 'Sparkline', 'Charts and data', 'zl_ui_sparkline_create', 100, 30, [N('points', 'Points', 16, 2, 256), N('min', 'Lowest value', 30, -32768, 32767), N('max', 'Highest value', 90, -32768, 32767), B('sample', 'Sample values', true)]),
 	W('pie', 'Pie / donut', 'Charts and data', 'zl_ui_pie_create', 100, 100, [B('donut', 'Donut', true), L('values', 'Values', '40\n25\n20\n15')]),
 	W('heatmap', 'Heatmap', 'Charts and data', 'zl_ui_heatmap_create', 140, 90, [N('cols', 'Columns', 8, 1, 64), N('rows', 'Rows', 5, 1, 64)]),

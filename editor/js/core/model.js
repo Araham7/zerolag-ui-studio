@@ -4,6 +4,7 @@
  * up to the current version, so old designs always open. */
 
 import { cleanFx } from './fx.js';
+import { codeProblems } from './code.js';
 import { isTeam } from './team.js';
 import { dataProblem } from './data.js';
 import { cleanLook } from './look.js';
@@ -212,7 +213,7 @@ export function validate(d, sub = false) {
 		else d.displays.forEach((q, i) => { err.push(...validate(q, true).map((m) => `Display ${i + 2}: ${m}`)); if (q?.toolkit !== 'zerolag-ui' || d.toolkit !== 'zerolag-ui') err.push(`Display ${i + 2}: several displays need zerolag-ui (color screens) on all of them.`); });
 	}
 	const dp = dataProblem(d, isCName); if (dp) err.push(dp + '.');
-	err.push(...assetProblems(d));
+	err.push(...assetProblems(d), ...codeProblems(d));
 	if (!Array.isArray(d.screens) || !d.screens.length) err.push('screens must be a list with at least one screen.');
 	const ids = new Set();
 	for (const s of d.screens || []) {

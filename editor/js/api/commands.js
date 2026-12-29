@@ -39,6 +39,7 @@ import { HOLDS, holds, pagesOf, parentOf, parentProblem, family, roots, moveChan
 import { LINKS, linkProblem } from '../core/links.js';
 import { encodePNG, toBase64 } from './png.js';
 import { imageCommands } from './images.js';
+import { codeCommands } from './code.js';
 
 export class ApiError extends Error {}
 const fail = (m) => { throw new ApiError(m); };
@@ -213,6 +214,7 @@ export const COMMANDS = {
 		},
 	},
 	...imageCommands({ fail, tkOf, screenOf, outside }),
+	...codeCommands({ fail }),
 	listScreens: {
 		description: 'Screens of the design (of the display that is open, see listDisplays): id, name and how many widgets. "current" is the screen that new widgets go on.',
 		input: obj({}), run: (c) => ({ current: screenOf(c).id, screens: c.model.design.screens.map((s) => ({ id: s.id, name: s.name, widgets: s.widgets.length, ...(s.actions?.length ? { actions: s.actions } : {}), ...(s.films?.length ? { animations: s.films } : {}) })) }),

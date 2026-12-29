@@ -8,6 +8,7 @@ import { emitFull } from './emit-full.js';
 import { emitLite } from './emit-lite.js';
 import { estimate } from './estimate.js';
 import { findMedia } from '../core/media.js';
+import { withOwnCode } from '../core/code.js';
 import { unb64 } from '../core/text.js';
 
 /* emitters by toolkit id; a toolkit plugin from others brings its own */
@@ -119,6 +120,7 @@ export function generate(design, reg, target = 'c', opts = {}) {
 		ui = { ...ui, ...displaysCode([ir, ...ir.displays]) };
 		ir.estimate = one;
 	}
+	ui = withOwnCode(ui, design);
 	if (target === 'c') return { files: ui, ir, target: 'c', notes: [] };
 	const ex = reg.exporters.get(target);
 	if (!ex) throw new Error('No exporter "' + target + '".');

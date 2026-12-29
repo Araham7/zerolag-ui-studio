@@ -6,7 +6,7 @@
 import { MEDIA_FILES, OBJ } from './export/assets.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, readdirSync, symlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, readdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request } from 'node:http';
@@ -352,6 +352,23 @@ await bad('loadDesign', { design: { format: 'x' } }, /not a zerolag-ui Studio de
 	await T('removeMedia', { ids: ['film'] }); await bad('removeMedia', { ids: ['film'] }, /film/); assert.deepEqual((await T('setEffects', { id: 'tick', clear: true })).fx, {});
 	console.log('ok SVG, Lottie, video, 3D and effects');
 }
+{	/* code and extensions */
+	await T('newDesign', { board: 'esp32-ili9341-240x320' }); await T('addWidget', { type: 'slider', id: 'speed', x: 0, y: 0 }); await T('addWidget', { type: 'button', id: 'gob', x: 0, y: 100 });
+	let l = await T('listCode', {}); assert.deepEqual(l.files.map((f) => [f.name, f.changed]), [['ui_user.c', false]]); assert.deepEqual([l.functionsToAdd, l.problems], [[], []]);
+	const first = (await T('readCode', { file: 'ui_user.c' })).text; assert.match(first, /void ui_on_speed/); assert.match((await T('readCode', { file: 'ui_gen.h', from: 1, to: 3 })).text, /ui_gen\.h/); await bad('readCode', { file: 'x.c' }, /no file "x\.c"/);
+	let w = await T('writeCode', { file: 'ui_user.c', edits: [{ find: '/* ui_val_speed has the new value */', put: 'zl_ui_set_value(ui_sped, 3)' }] }); assert.deepEqual(w.problems.map((p) => p.fix), [undefined, 'ui_speed', ';']); await bad('writeCode', { file: 'ui_user.c', edits: [{ find: 'void', put: '' }] }, /in the file \d+ times/);
+	w = await T('writeCode', { file: 'ui_user.c', edits: [{ find: 'zl_ui_set_value(ui_sped, 3)', put: 'motor_set(ui_val_speed);' }, { find: '#include "ui_gen.h"', put: '#include "ui_gen.h"\n#include "motor.h"' }] }); assert.deepEqual(w.problems, []);
+	await T('writeCode', { file: 'motor.h', text: 'void motor_set(int v);\n' }); await T('writeCode', { file: 'motor.c', text: '#include "motor.h"\nvoid motor_set(int v) { (void)v; }\n' }); await bad('writeCode', { file: 'ui_gen.c', text: '' }, /put your code in ui_user\.c/); await bad('writeCode', { file: 'a.c', text: '', edits: [] }, /one of/);
+	await T('addWidget', { type: 'button', id: 'late', x: 0, y: 200 }); assert.deepEqual((await T('listCode', {})).functionsToAdd, ['ui_on_late']); await T('writeCode', { file: 'ui_user.c', functions: ['ui_on_late'] }); await bad('writeCode', { file: 'ui_user.c', functions: ['ui_on_late'] }, /already/); await bad('writeCode', { file: 'ui_user.c', functions: ['ui_on_x'] }, /does not call/);
+	const f = (await T('exportCode', { target: 'esp-idf' })).files; assert.match(f['main/CMakeLists.txt'], /"motor\.c"/); assert.match(f['main/ui_user.c'], /motor_set\(ui_val_speed\);[\s\S]*ui_on_late/); assert.ok(f['main/motor.h']);
+	assert.equal((await T('checkCode', { text: 'void f(void) { x() }' })).ok, false); assert.equal((await T('checkCode', {})).ok, true);
+	assert.equal((await T('findApi', { query: 'chart push' })).names[0].name, 'zl_ui_chart_push'); assert.equal((await T('findApi', { query: 'zl_ui_timer_add', limit: 1 })).names.length, 1); assert.ok((await T('findApi', { query: 'speed' })).names.some((x) => x.name === 'ui_val_speed'));
+	const x = await T('addExtension', { kind: 'command', name: 'my-tool' }); assert.deepEqual([x.id, x.permissions], ['my-tool', ['design.read']]); await T('addExtension', { files: { ...x.files, 'package.json': x.files['package.json'].replace('0.1.0', '0.2.0') } }); assert.deepEqual((await T('listExtensions', {})).extensions.map((e) => [e.id, e.version]), [['my-tool', '0.2.0']]);
+	await bad('addExtension', { files: { 'package.json': '{}' } }, /needs a name/); await bad('addExtension', { files: { ...x.files, 'extension.js': 'if (' } }, /extension\.js: /); await bad('addExtension', { kind: 'theme' }, /name/); assert.match((await T('extensionGuide', {})).guide, /studio\.ui\.panel/);
+	const saved = JSON.parse(JSON.stringify(await T('getDesign', {}))); await T('loadDesign', { design: saved }); assert.equal((await T('listCode', {})).files.length, 3); saved.code.files['../x.c'] = ''; await bad('loadDesign', { design: saved }, /not a possible file name/);
+	await T('removeExtension', { id: 'my-tool' }); await bad('removeExtension', { id: 'my-tool' }, /no extension/); await T('removeCode', { file: 'motor.c' }); await T('removeCode', { file: 'motor.h' }); await T('removeCode', { file: 'ui_user.c' }); assert.equal(design().code, undefined); await T('undo', {}); assert.match((await T('readCode', { file: 'ui_user.c' })).text, /motor_set/); await T('redo', {});
+	console.log('ok code files, C check, findApi, extensions');
+}
 for (const n of Object.keys(COMMANDS)) assert.ok(tried.has(n), 'no test for command ' + n);
 console.log(`ok Command API: all ${Object.keys(COMMANDS).length} commands, undo / redo, error messages`);
 
@@ -393,6 +410,9 @@ writeFileSync(join(dir, 'f.png'), Buffer.from((await call('convertImage', { id: 
 assert.match((await tool('addImageFile', { path: 'f.png', place: false })).content[0].text, /"id": "f"/);
 writeFileSync(join(dir, 'box.ttf'), Buffer.from(boxFont())); assert.match((await tool('setBoardFontFile', { file: 'box.ttf' })).content[0].text, /"id": "box"/); assert.ok(!(await tool('getDesign', {})).content[0].text.includes(Buffer.from(boxFont()).toString('base64').slice(0, 40))); await tool('setBoardFont', { remove: true });
 writeFileSync(join(dir, 'tick.svg'), atob(MEDIA_FILES[0].data)); assert.match((await tool('addMediaFile', { path: 'tick.svg', place: false })).content[0].text, /"kind": "svg"/); assert.match((await tool('addMediaFile', { path: '../x.svg' })).content[0].text, /not in the allowed folder/);
+{ /* your code in the folder: the one written in Studio goes over it, and the one before stays */
+	mkdirSync(join(dir, 'ex')); writeFileSync(join(dir, 'ex/package.json'), '{"name":"from-disk","contributes":{"themes":[{"label":"A","path":"t.json"}]}}'); writeFileSync(join(dir, 'ex/t.json'), '{}'); assert.match((await tool('addExtensionFile', { path: 'ex' })).content[0].text, /"id": "from-disk"/); assert.match((await tool('addExtensionFile', { path: 'f.png' })).content[0].text, /not a \.zip/); assert.match((await tool('addExtensionFile', { path: '../x' })).content[0].text, /not in the allowed folder/); await tool('removeExtension', { id: 'from-disk' });
+	await tool('writeCode', { file: 'ui_user.c', text: '/* new */\n' }); const q = JSON.parse((await tool('exportToFolder', { target: 'plain-c', folder: 'proj' })).content[0].text); assert.deepEqual([q.theOneBefore, readFileSync(join(dir, 'proj/ui_user.c'), 'utf8'), readFileSync(join(dir, 'proj/ui_user.c.old'), 'utf8')], [['ui_user.c.old'], '/* new */\n', '/* my own code */\n']); await tool('removeCode', { file: 'ui_user.c' }); }
 for (const p of ['../../etc/passwd', '/etc/passwd', 'none.png']) assert.match((await tool('addImageFile', { path: p })).content[0].text, /not in the allowed folder/);
 symlinkSync('/etc/passwd', join(dir, 'link.png')); assert.match((await tool('addImageFile', { path: 'link.png' })).content[0].text, /not in the allowed folder/, 'a link out of the folder');
 assert.equal(JSON.parse((await tool('getDesign', {})).content[0].text).assets.images[0].frames, 1, 'getDesign: how many frames, not their data');

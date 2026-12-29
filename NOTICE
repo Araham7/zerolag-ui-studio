@@ -21,7 +21,10 @@ each with its license file: resvg (MPL-2.0), PDFium (BSD-3-Clause and
 Apache-2.0) with @hyzyla/pdfium (MIT), libwebp, libavif, libaom and MozJPEG
 (BSD-style) with jSquash (Apache-2.0), the JPG decoder of pdf.js (Copyright
 Mozilla Foundation and contributors, Apache-2.0), libheif and libde265
-(LGPL-3.0), HarfBuzz (MIT), wawoff2 (MIT), fflate (MIT), and the fonts Inter,
+(LGPL-3.0), HarfBuzz (MIT), wawoff2 (MIT), fflate (MIT),
+CodeMirror 6 (Copyright Marijn Haverbeke and others, MIT), vscode-textmate and
+vscode-oniguruma (Copyright Microsoft, MIT) with Oniguruma (Copyright K. Kosako,
+BSD-2-Clause), and the fonts Inter,
 JetBrains Mono and Noto (SIL OFL 1.1). Versions and links are in
 editor/vendor/README.md. They open and save files and draw Studio's own
 letters; they are not part of exported projects.

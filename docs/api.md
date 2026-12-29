@@ -61,6 +61,13 @@ In the browser tab, the same API runs on the open design (the AI live link uses 
 | `addMedia` | `name`, `data` or `code`, `id`?, `place`?, `sd`?, `x`?, `y`?, `w`?, `h`? | An SVG, Lottie, video (Motion JPEG .avi) or 3D file (.obj, .stl), and a widget that shows it. |
 | `listMedia` | | Those files, and who uses them. |
 | `removeMedia` | `ids` | Remove some. |
+| `listCode` | | Your code files, the functions still to add, problems. |
+| `readCode` | `file`, `from`?, `to`? | The text of one file. |
+| `writeCode` | `file`, and `text`, `edits` or `functions` | Write a file, change places in it, or add empty functions of widgets. |
+| `removeCode` | `file` | Remove one of your files. |
+| `checkCode` | `text`? | Look for mistakes without a compiler. |
+| `findApi` | `query`, `limit`? | Find functions, types and constants of zerolag-ui. |
+| `listExtensions`, `addExtension`, `removeExtension`, `extensionGuide` | `files`, or `kind` and `name`; `id` | Extensions of the [code editor](code.md) that are kept with the design. |
 | `drawIcon` | `name`, `rows`, `colours`? | An own icon from rows of `#` and `.`, 4 to 48 pixels. With `colours` (letter -> any colour code) a small picture in these colours. |
 | `convertColor` | `colour`? | A colour in every notation (hex, rgb, hsl, hwb, lab, lch, oklab, oklch, name, RGB565, RGB888) and what the display shows. Without `colour`: all HTML names. |
 | `listScreens` | none | Screens of the design: id, name and how many widgets. "current" is the screen that new widgets go on. |

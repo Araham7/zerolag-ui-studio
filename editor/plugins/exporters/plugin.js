@@ -8,7 +8,7 @@
 
 /* zerolag-ui version the exports are written and tested against (= the
  * submodule third_party/zerolag-ui; tests/api.test.mjs checks they match) */
-export const ZEROLAG_UI_REF = 'e7d57c458142168735b32bd2259717ed9c7bdbe7';
+export const ZEROLAG_UI_REF = 'e43dee15dc606f038d663bbeab0b67c1507e9051';
 const ZL_GIT = 'https://github.com/Araham7/zerolag-ui.git';
 const ZL_ZIP = `https://github.com/Araham7/zerolag-ui/archive/${ZEROLAG_UI_REF}.zip`;
 
@@ -69,10 +69,11 @@ const base = (ir, ui, dir = '') => ({
 });
 
 /* several displays (ui_displays.h): the C files of all of them, and the set-up of number k */
-const cFiles = (ui) => Object.keys(ui).filter((f) => f.endsWith('.c'));
+const cFiles = (ui) => Object.keys(ui).filter((f) => /\.(c|cpp)$/.test(f));
+const cxx = (ui) => (Object.keys(ui).some((f) => f.endsWith('.cpp')) ? ' CXX' : '');
 const all = (ir) => [ir, ...(ir.displays || [])];
 const PFX = (k) => (k < 2 ? 'UI' : 'UI' + k);
-const moreFiles = (ir) => (ir.displays ? [['ui2_gen.c, ui2_user.c...', 'the same for display 2 (3): names start with `ui2_`'], ['ui_displays.c, ui_displays.h', 'switches zerolag-ui between the displays']] : []);
+const moreFiles = (ir) => [...Object.keys(ir.design.code?.files || {}).filter((f) => f !== 'ui_user.c').map((f) => [f, 'your file, written in Studio']), ...(ir.displays ? [['ui2_gen.c, ui2_user.c...', 'the same for display 2 (3): names start with `ui2_`'], ['ui_displays.c, ui_displays.h', 'switches zerolag-ui between the displays']] : [])];
 /* names of display k in a piece of code: lcd -> lcd2, PIN_LCD_CS -> PIN_LCD2_CS */
 const ofDisplay = (code, k) => (k < 2 ? code : code.map((l) => l.replace(/\b(lcd_cmd|lcd_pixels|lcd_dev|touch_dev|touch_xfer|lcd|touch|disp|lines|was)\b(?!\.(?:h|c)\b)/g, (m, n, at) => (l[at - 1] === '.' ? m : m + k)).replace(/PIN_(LCD|TOUCH)_/g, `PIN_$1${k}_`).replace(/\bUI_/g, `UI${k}_`)));
 const PINS2 = [[27, 26, 25, 33], [16, 17, 32, 14]], PINS2_S3 = [[4, 5, 6, 15], [16, 17, 18, 21]], PINS2_RP = [[13, 14, 15, 12], [9, 10, 11, 8]];
@@ -324,7 +325,7 @@ const stm32 = {
 			'  .bss (NOLOAD) : { _sbss = .; *(.bss*) *(COMMON) . = ALIGN(4); _ebss = .; } > RAM',
 			'  ._heap_stack (NOLOAD) : { . = ALIGN(8); end = .; . = . + 0x2000; } > RAM', '}', ''].join('\n');
 		const cmake = ['# STM32 project made with zerolag-ui Studio.', '#   cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=arm-none-eabi.cmake', '#   cmake --build build',
-			'cmake_minimum_required(VERSION 3.16)', `project(${n} C ASM)`, '',
+			'cmake_minimum_required(VERSION 3.16)', `project(${n} C${cxx(ui)} ASM)`, '',
 			`set(ZEROLAG_UI_DIR "" CACHE PATH "a zerolag-ui folder (empty = download commit ${ZEROLAG_UI_REF.slice(0, 7)})")`,
 			'if(ZEROLAG_UI_DIR)', '  add_subdirectory(${ZEROLAG_UI_DIR} zerolag-ui)', 'else()', '  include(FetchContent)',
 			`  FetchContent_Declare(zerolag_ui GIT_REPOSITORY ${ZL_GIT} GIT_TAG ${ZEROLAG_UI_REF})`, '  FetchContent_MakeAvailable(zerolag_ui)', 'endif()', '',
@@ -333,9 +334,10 @@ const stm32 = {
 			'target_link_options(${PROJECT_NAME}.elf PRIVATE -T${CMAKE_CURRENT_SOURCE_DIR}/stm32f429zi.ld -Wl,-Map=${PROJECT_NAME}.map -Wl,--print-memory-usage)',
 			'add_custom_command(TARGET ${PROJECT_NAME}.elf POST_BUILD COMMAND ${CMAKE_OBJCOPY} -O binary ${PROJECT_NAME}.elf ${PROJECT_NAME}.bin COMMAND ${CMAKE_SIZE} ${PROJECT_NAME}.elf)', ''].join('\n');
 		const tc = ['# arm-none-eabi-gcc for Cortex-M4F', 'set(CMAKE_SYSTEM_NAME Generic)', 'set(CMAKE_SYSTEM_PROCESSOR arm)', 'set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)',
-			'set(CMAKE_C_COMPILER arm-none-eabi-gcc)', 'set(CMAKE_ASM_COMPILER arm-none-eabi-gcc)', 'set(CMAKE_OBJCOPY arm-none-eabi-objcopy)', 'set(CMAKE_SIZE arm-none-eabi-size)',
+			'set(CMAKE_C_COMPILER arm-none-eabi-gcc)', ...(cxx(ui) ? ['set(CMAKE_CXX_COMPILER arm-none-eabi-g++)'] : []), 'set(CMAKE_ASM_COMPILER arm-none-eabi-gcc)', 'set(CMAKE_OBJCOPY arm-none-eabi-objcopy)', 'set(CMAKE_SIZE arm-none-eabi-size)',
 			'set(CPU "-mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard")',
 			'set(CMAKE_C_FLAGS_INIT "${CPU} -Os -ffunction-sections -fdata-sections")',
+			...(cxx(ui) ? ['set(CMAKE_CXX_FLAGS_INIT "${CPU} -Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti")'] : []),
 			'set(CMAKE_EXE_LINKER_FLAGS_INIT "${CPU} -Wl,--gc-sections --specs=nano.specs")', ''].join('\n');
 		const sys = ['/* syscalls.c: the C library calls a board without an OS does not have (no files, no console). */',
 			'#include <errno.h>', '#include <sys/stat.h>', '#undef errno', 'extern int errno;', '',
@@ -373,7 +375,7 @@ const linuxFb = {
 			'static uint8_t pool[UI_POOL_SIZE];', 'static volatile int stop;', 'static void on_sig(int s) { (void)s; stop = 1; }', '',
 			'int main(void)', '{', '\tzl_ui_linux_fb fb;', '\tif (zl_ui_linux_fb_open(&fb, NULL, NULL, pool, sizeof pool)) return 1;',
 			'\tsignal(SIGINT, on_sig); signal(SIGTERM, on_sig);', '\tzl_ui_display_set_visible(UI_VISIBLE_ROWS);   /* round or shaped screen: only what it shows */', '\tui_init();', '\tzl_ui_linux_fb_run(&fb, &stop);', '\tzl_ui_linux_fb_close(&fb);', '\treturn 0;', '}', ''].join('\n');
-		const cmake = ['# Linux framebuffer project made with zerolag-ui Studio.', 'cmake_minimum_required(VERSION 3.13)', `project(${n} C)`,
+		const cmake = ['# Linux framebuffer project made with zerolag-ui Studio.', 'cmake_minimum_required(VERSION 3.13)', `project(${n} C${cxx(ui)})`,
 			`set(ZEROLAG_UI_DIR "" CACHE PATH "a zerolag-ui folder (empty = download commit ${ZEROLAG_UI_REF.slice(0, 7)})")`,
 			'if(ZEROLAG_UI_DIR)', '  add_subdirectory(${ZEROLAG_UI_DIR} zerolag-ui)', '  set(ZL ${ZEROLAG_UI_DIR})', 'else()', '  include(FetchContent)',
 			`  FetchContent_Declare(zerolag_ui GIT_REPOSITORY ${ZL_GIT} GIT_TAG ${ZEROLAG_UI_REF})`, '  FetchContent_MakeAvailable(zerolag_ui)', '  set(ZL ${zerolag_ui_SOURCE_DIR})', 'endif()',

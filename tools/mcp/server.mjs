@@ -22,11 +22,12 @@
 // Fonts. They send the icon or font name, never the design.
 
 import { createInterface } from 'node:readline';
-import { readFile, writeFile, mkdir, access, realpath, stat } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, access, realpath, stat, readdir } from 'node:fs/promises';
 import { resolve, dirname, join, sep, basename } from 'node:path';
 import { randomInt } from 'node:crypto';
 import { createHeadlessStudio } from '../../editor/js/api/headless.js';
 import { StudioAPI, ApiError, COMMANDS } from '../../editor/js/api/commands.js';
+import { extensionFiles } from '../../editor/js/core/ext.js';
 import { createDesign, STUDIO_VERSION } from '../../editor/js/core/model.js';
 import { wsServer } from './ws.mjs';
 
@@ -129,6 +130,20 @@ const EXTRA = {
 			return run('addMedia', { name: basename(f), ...a, data: (await readFile(f)).toString('base64') });
 		},
 	},
+	addExtensionFile: {
+		description: 'addExtension for a folder, .zip or .vsix on this computer (needs --allow-read; only inside that folder).',
+		inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'for example my-extension or theme.vsix' } }, required: ['path'], additionalProperties: false },
+		async run({ path }) {
+			if (typeof path !== 'string') throw new ApiError('addExtensionFile: arguments.path is missing.');
+			const f = await readable(path), all = {}; let size = 0;
+			if ((await stat(f)).isDirectory()) {
+				const walk = async (d, at) => { for (const e of await readdir(d, { withFileTypes: true })) { if (e.name === 'node_modules' || e.name.startsWith('.')) continue; const p = join(d, e.name); if (e.isDirectory()) await walk(p, at + e.name + '/'); else if (e.isFile() && (size += (await stat(p)).size) < 20e6) all[at + e.name] = new Uint8Array(await readFile(p)); } };
+				await walk(f, '');
+			} else { if ((await stat(f)).size > 20e6) throw new ApiError('The file is bigger than 20 MB.'); const { unzipSync } = await import('../../editor/vendor/fflate-0.8.4/browser.js'); try { Object.assign(all, unzipSync(new Uint8Array(await readFile(f)))); } catch { throw new ApiError('This is not a .zip or .vsix file.'); } }
+			let files; try { files = extensionFiles(all); } catch (e) { throw new ApiError(`${path}: ${e.message}.`); }
+			return run('addExtension', { files });
+		},
+	},
 	setBoardFontFile: {
 		description: 'setBoardFont for a .ttf file on this computer (needs --allow-read; only files inside that folder): file instead of data, everything else the same.',
 		inputSchema: (({ data, remove, ...p }) => ({ type: 'object', properties: { file: { type: 'string', description: 'for example fonts/Roboto.ttf' }, ...p }, required: ['file'], additionalProperties: false }))(COMMANDS.setBoardFont.input.properties),
@@ -151,20 +166,24 @@ const EXTRA = {
 		},
 	},
 	exportToFolder: {
-		description: 'Export a project into a folder under the allowed folder (needs --allow-write). ui_user.c (the user\'s own code) is NEVER written over: when it is there, it is kept and reported. Other files are written new.',
+		description: 'Export a project into a folder under the allowed folder (needs --allow-write). ui_user.c (the user\'s own code) is never written over with the empty one: when it is there, it is kept and reported. Code that is in the design (writeCode) is written; a different file that was there stays as ui_user.c.old. Other files are written new.',
 		inputSchema: { type: 'object', properties: { target: { type: 'string' }, folder: { type: 'string' } }, required: ['target', 'folder'], additionalProperties: false },
 		async run(a) {
 			const root = inside(a.folder);
 			const r = await run('exportCode', { target: a.target });
-			const written = [], kept = [];
+			const written = [], kept = [], old = [], own = Object.keys((await run('getDesign', {})).code?.files || {});
 			for (const [p, text] of Object.entries(r.files)) {
 				const f = inside(join(a.folder, p));
-				if (/(^|\/)ui_user\.c$/.test(p) && await exists(f)) { kept.push(p); continue; }
+				if ((/(^|\/)ui\d*_user\.c$/.test(p) || own.includes(basename(p))) && await exists(f)) {
+					const was = await readFile(f, 'utf8'); if (was === text) continue;
+					if (!own.includes(basename(p))) { kept.push(p); continue; }
+					await writeFile(f + '.old', was); old.push(p + '.old');
+				}
 				await mkdir(dirname(f), { recursive: true });
 				await writeFile(f, typeof text === 'string' ? text : Buffer.from(text.base64, 'base64'));
 				written.push(p);
 			}
-			return { folder: root, written, keptYourFile: kept, estimate: r.estimate };
+			return { folder: root, written, keptYourFile: kept, ...(old.length ? { theOneBefore: old } : {}), estimate: r.estimate };
 		},
 	},
 };

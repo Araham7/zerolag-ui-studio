@@ -4,6 +4,7 @@
  * (an update that keeps your ui_user.c), or write into a folder on this
  * computer (Chrome / Edge), where ui_user.c is never written over.
  * Also the AI live link dialog. */
+import { codeFiles } from '../core/code.js';
 import { generate } from '../gen/generate.js';
 import { makeZip } from '../gen/zip.js';
 import { LiveLink } from '../api/live.js';
@@ -14,7 +15,9 @@ import { engineDraw, loadEngine, ENGINES } from '../render/wasm.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const kb = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 10240 ? Math.round(b / 1024) + ' KB' : (b / 1024).toFixed(1) + ' KB');
-const isUser = (p) => /(^|\/)ui_user\.c$/.test(p);
+const isUser = (p) => /(^|\/)ui\d*_user\.c$/.test(p);
+/* is it a file that was written in Studio's code window? */
+const isOwn = (p, d) => Object.hasOwn(codeFiles(d), p.split('/').pop());
 const isGen = (p) => /(^|\/)ui_gen\.[ch]$/.test(p);
 
 let css = false;
@@ -35,24 +38,27 @@ function download(name, bytes, type = 'application/zip') {
 	setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
 
-async function writeFolder(dir, files) {
-	const written = [], kept = [];
+/* a file with your code: Studio's empty one never goes over it; one that you wrote in Studio does, and the old one stays as .old */
+async function writeFolder(dir, files, design) {
+	const written = [], kept = [], old = [];
 	for (const [path, text] of Object.entries(files)) {
 		const parts = path.split('/');
 		let d = dir;
 		for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
 		const name = parts.at(-1);
-		if (isUser(path)) {
-			let there = false;
-			try { await d.getFileHandle(name); there = true; } catch { /* not there yet */ }
-			if (there) { kept.push(path); continue; }
+		if (isUser(path) || isOwn(path, design)) {
+			let was;
+			try { was = await (await (await d.getFileHandle(name)).getFile()).text(); } catch { /* not there yet */ }
+			if (was === text) continue;
+			if (was !== undefined && !isOwn(path, design)) { kept.push(path); continue; }
+			if (was !== undefined) { const o = await (await d.getFileHandle(name + '.old', { create: true })).createWritable(); await o.write(was); await o.close(); old.push(path + '.old'); }
 		}
 		const w = await (await d.getFileHandle(name, { create: true })).createWritable();
 		await w.write(text);
 		await w.close();
 		written.push(path);
 	}
-	return { written, kept };
+	return { written, kept, old };
 }
 
 function meter(est, board) {
@@ -91,7 +97,7 @@ export async function exportDialog(app) {
 		$('ex-meter').innerHTML = meter(res.ir.estimate, reg.boards.get(d.board));
 		const paths = Object.keys(res.files);
 		if (!paths.includes(open)) open = res.main && paths.includes(res.main) ? paths.find(isGen) || res.main : paths[0];
-		$('ex-files').innerHTML = paths.map((f) => `<button type="button" data-f="${esc(f)}" class="${f === open ? 'on' : ''}"><span>${esc(f)}${isUser(f) ? '<span class="ex-tag">yours</span>' : ''}</span><small>${kb(typeof res.files[f] === 'string' ? new TextEncoder().encode(res.files[f]).length : res.files[f].length)}</small></button>`).join('');
+		$('ex-files').innerHTML = paths.map((f) => `<button type="button" data-f="${esc(f)}" class="${f === open ? 'on' : ''}"><span>${esc(f)}${isUser(f) || isOwn(f, d) ? '<span class="ex-tag">yours</span>' : ''}</span><small>${kb(typeof res.files[f] === 'string' ? new TextEncoder().encode(res.files[f]).length : res.files[f].length)}</small></button>`).join('');
 		$('ex-code').textContent = typeof res.files[open] === 'string' ? res.files[open] : 'Copy this file to the SD card of the board.';
 	};
 	$('ex-target').onchange = (e) => { target = e.target.value; localStorage.setItem('zls.exportTarget', target); show(); };
@@ -104,17 +110,17 @@ export async function exportDialog(app) {
 	try {
 		if (r.button === 'zip') { download(`${base}-${target}.zip`, makeZip(res.files)); app.toast(`Downloaded ${base}-${target}.zip (${Object.keys(res.files).length} files)`); }
 		if (r.button === 'update') {
-			const up = Object.fromEntries(Object.entries(res.files).filter(([f]) => isGen(f)));
+			const up = Object.fromEntries(Object.entries(res.files).filter(([f]) => isGen(f) || isOwn(f, d)));
 			download(`${base}-${target}-update.zip`, makeZip(up));
-			app.toast('Downloaded ui_gen.c and ui_gen.h: put them over the old ones, keep your ui_user.c');
+			app.toast(Object.keys(codeFiles(d)).length ? 'Downloaded ui_gen.c, ui_gen.h and the files of your code window: put them over the old ones' : 'Downloaded ui_gen.c and ui_gen.h: put them over the old ones, keep your ui_user.c');
 		}
 		if (r.button === 'folder' && !window.showDirectoryPicker) {   /* only Chrome and Edge on a computer let a web page write into a folder */
 			download(`${base}-${target}.zip`, makeZip(res.files));
 			await app.dialog('Put it into your folder', '<p>This browser does not let a web page write into a folder, so the project came as a <b>.zip</b>. Unpack it over your project.</p><p>Already changed <b>ui_user.c</b>? Then use <b>Update (ui_gen only)</b> next time: it has only the files Studio writes.</p>', [['cancel', 'OK', 'primary']]);
 		} else if (r.button === 'folder') {
 			const dir = await window.showDirectoryPicker({ id: 'zls-export', mode: 'readwrite' });
-			const w = await writeFolder(dir, res.files);
-			app.toast(`Wrote ${w.written.length} files${w.kept.length ? '; kept your ' + w.kept.join(', ') : ''}`);
+			const w = await writeFolder(dir, res.files, d);
+			app.toast(`Wrote ${w.written.length} files${w.kept.length ? '; kept your ' + w.kept.join(', ') : ''}${w.old.length ? '; the one before: ' + w.old.join(', ') : ''}`);
 		}
 	} catch (e) { if (e.name !== 'AbortError') app.toast('Export failed: ' + e.message, true); }
 }

@@ -1,6 +1,6 @@
 # Libraries kept in this folder
 
-Unchanged copies from npm. Studio loads each one only when a file needs it. They run the same on Chrome, Firefox, Safari and Node.js, so a picture has the same pixels everywhere. None of them goes into exported projects.
+Copies from npm, unchanged unless the table says how they were put together. Studio loads each one only when a file needs it. They run the same on Chrome, Firefox, Safari and Node.js, so a picture has the same pixels everywhere. None of them goes into exported projects.
 
 | Folder | What for | License |
 |---|---|---|
@@ -13,3 +13,5 @@ Unchanged copies from npm. Studio loads each one only when a file needs it. They
 | `harfbuzz-1.6.4/` | [HarfBuzz](https://github.com/harfbuzz/harfbuzzjs): joins the letters of Hindi, Urdu, Bangla... in the Text tool, reads .otf fonts | MIT |
 | `woff2-2.0.1/` | [wawoff2](https://github.com/fontello/wawoff2) (Google's woff2): unpacks .woff2 fonts | MIT |
 | `fflate-0.8.4/` | [fflate](https://github.com/101arrowz/fflate): zlib for PNG and .woff | MIT |
+| `codemirror-6/` | [CodeMirror 6](https://codemirror.net): the text field of the code window. Put together from npm with `esbuild entry.js --bundle --minify --format=esm` | MIT |
+| `textmate-9/` | [vscode-textmate](https://github.com/microsoft/vscode-textmate) 9.4.1 and [vscode-oniguruma](https://github.com/microsoft/vscode-oniguruma) 2.0.1: read the TextMate grammars of extensions; `textmate.js` put together in the same way | MIT; Oniguruma: BSD 2-Clause, see ONIGURUMA-NOTICES.txt |

@@ -419,6 +419,25 @@ class App {
 		f.click();
 	}
 
+	/* the code window: loaded the first time */
+	async loadCode() {
+		if (!this.ide) {
+			this.ide = import('./ide/app.js').then(async (m) => {
+				await new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../css/ide.css', import.meta.url).href; l.onload = l.onerror = ok; document.head.append(l); });
+				return (this.code = new m.Ide(this));
+			});
+			this.ide.catch((e) => { this.ide = null; this.toast('The code window could not be loaded: ' + e.message, true); });
+		}
+		return this.ide;
+	}
+	async openCode(file, line) { const ide = await this.loadCode(); await ide.open(file, line); return ide; }
+	/* commands that extensions put into the menu */
+	async menuCommands() {
+		const [{ installed }, { readExtension }] = await Promise.all([import('./ide/store.js'), import('./core/ext.js')]), o = [];
+		for (const r of await installed()) if (r.on !== false) try { const x = readExtension(r.files); o.push(...x.commands.filter((c) => c.menu)); } catch { /* shown in the code window */ }
+		$('m-ext').innerHTML = o.length ? '<hr>' + o.map((c) => `<button data-x="${esc(c.id)}">${icon('ext')} ${esc(c.title)}</button>`).join('') : '';
+	}
+
 	save() { this.toast('Saved ' + this.storage.download()); }
 
 	/* Export dialog and AI live link: editor/js/ui/export.js */
@@ -433,7 +452,7 @@ class App {
 			<p class="copyright">© 2026 Araham Abeddin. Licensed under the Apache License 2.0. Anyone who passes Studio on must keep its NOTICE file and the credit to Araham Abeddin.<br>
 			<a href="https://github.com/Araham7/zerolag-ui-studio" target="_blank" rel="noopener">github.com/Araham7/zerolag-ui-studio</a></p>
 			<h3 style="margin:14px 0 4px;font-size:13px">Plugins and their licenses</h3>${list}
-			<div class="plug"><b>Libraries <span class="lic">open source</span></b><small>resvg (MPL-2.0) draws SVG, PDFium (BSD) draws PDF pages, libwebp, libavif, MozJPEG and pdf.js read and write pictures, libheif (LGPL-3.0) reads HEIC, HarfBuzz (MIT) joins letters, woff2 and fflate (MIT) unpack files; fonts Inter, JetBrains Mono and Noto (OFL). None of them is part of exports. <a href="https://github.com/Araham7/zerolag-ui-studio/tree/main/editor/vendor" target="_blank" rel="noopener">All licenses</a></small></div>`,
+			<div class="plug"><b>Libraries <span class="lic">open source</span></b><small>resvg (MPL-2.0) draws SVG, PDFium (BSD) draws PDF pages, libwebp, libavif, MozJPEG and pdf.js read and write pictures, libheif (LGPL-3.0) reads HEIC, HarfBuzz (MIT) joins letters, woff2 and fflate (MIT) unpack files, CodeMirror, vscode-textmate and vscode-oniguruma (MIT) are the code editor; fonts Inter, JetBrains Mono and Noto (OFL). None of them is part of exports. <a href="https://github.com/Araham7/zerolag-ui-studio/tree/main/editor/vendor" target="_blank" rel="noopener">All licenses</a></small></div>`,
 		[['cancel', 'Close', 'primary']]);
 	}
 
@@ -451,6 +470,7 @@ class App {
 			<span class="sep hide-phone"></span>
 			<select class="pick hide-phone" id="tb-board" aria-label="Board" title="Board and screen"></select>
 			<select class="pick hide-phone" id="tb-theme" aria-label="Theme" title="zerolag-ui theme"></select>
+			<button class="tb hide-phone" id="tb-code" title="Code (Ctrl E)">${icon('code')}<span class="lbl">Code</span></button>
 			<button class="tb primary hide-phone" id="tb-export" title="Export code">${icon('export')}<span class="lbl">Export</span></button>
 			<div class="menu" id="menu">
 				<button class="tb" id="tb-more" title="More" aria-haspopup="true" aria-expanded="false">${icon('more')}</button>
@@ -459,11 +479,13 @@ class App {
 					<button data-m="open">${icon('open')} Open design…</button>
 					<button data-m="save">${icon('save')} Save design.json</button>
 					<button data-m="export">${icon('export')} Export code…</button>
+					<button data-m="code">${icon('code')} Code and extensions</button>
 					<button data-m="ai">${icon('screen')} AI live link…</button>
 					<hr>
 					<button data-m="preview">${icon('screen')} <span id="m-preview">Preview</span></button>
 					<button data-m="theme">${icon('moon')} <span id="m-theme">Editor theme</span></button>
 					<button data-m="about">${icon('info')} About and licenses</button>
+					<div id="m-ext"></div>
 				</div>
 			</div>`;
 		$('tb-new').onclick = () => this.newDesign();
@@ -472,16 +494,18 @@ class App {
 		$('tb-undo').onclick = () => this.cmds.undo();
 		$('tb-redo').onclick = () => this.cmds.redo();
 		$('tb-export').onclick = () => this.exportDialog();
+		$('tb-code').onclick = () => this.openCode();
 		$('tb-board').onchange = (e) => this.changeBoard(e.target.value);
 		$('tb-theme').onchange = (e) => this.changeTheme(e.target.value);
 		const menu = $('menu');
-		$('tb-more').onclick = (e) => { e.stopPropagation(); menu.classList.toggle('open'); $('tb-more').setAttribute('aria-expanded', menu.classList.contains('open')); this.themeLabel(); this.previewLabel(); };
+		$('tb-more').onclick = (e) => { e.stopPropagation(); menu.classList.toggle('open'); $('tb-more').setAttribute('aria-expanded', menu.classList.contains('open')); this.themeLabel(); this.previewLabel(); this.menuCommands(); };
 		document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target)) menu.classList.remove('open'); });
 		menu.querySelector('.menu-pop').onclick = (e) => {
+			const x = e.target.closest('[data-x]'); if (x) { menu.classList.remove('open'); this.loadCode().then(async (ide) => { if (!ide.root) await ide.loadExtensions(); ide.command(x.dataset.x); }); return; }
 			const b = e.target.closest('[data-m]');
 			if (!b) return;
 			if (b.dataset.m !== 'theme' && b.dataset.m !== 'preview') menu.classList.remove('open');
-			({ new: () => this.newDesign(), open: () => this.open(), save: () => this.save(), export: () => this.exportDialog(), ai: () => this.liveDialog(), about: () => this.about(), theme: () => this.cycleEditorTheme(), preview: () => this.togglePreview() })[b.dataset.m]();
+			({ new: () => this.newDesign(), open: () => this.open(), save: () => this.save(), export: () => this.exportDialog(), code: () => this.openCode(), ai: () => this.liveDialog(), about: () => this.about(), theme: () => this.cycleEditorTheme(), preview: () => this.togglePreview() })[b.dataset.m]();
 		};
 		const name = $('design-name');
 		name.onchange = () => {
@@ -594,6 +618,7 @@ class App {
 			const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
 			const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase(); /* autofill on Android sends a keydown with no key */
 			if (mod && k === 's') { e.preventDefault(); return this.save(); }
+			if (mod && k === 'e') { e.preventDefault(); return this.openCode(); }
 			if (mod && k === 'o') { e.preventDefault(); return this.open(); }
 			if (typing || $('dlg').open) return;
 			if (this.canvas.drag?.carry && !['shift', 'control', 'alt', 'meta'].includes(k)) { this.canvas.cancelDrag(); if (k === 'escape') return; }

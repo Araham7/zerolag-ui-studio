@@ -354,4 +354,27 @@ test('widgets outside a rectangle, and the way back in', () => {
 	assert.equal(S.place(round, shapes)(b), 'in');
 });
 
+const CD = await import('../editor/js/core/code.js'), EX = await import('../editor/js/core/ext.js');
+test('C check: finds mistakes, and none in right code', () => {
+	const K = CD.knownNames(CD.parseHeader('void zl_ui_set_value(zl_ui_obj *o, int32_t v, bool anim);   /* moves it */\nenum { ZL_UI_A, ZL_UI_B = 4 };\ntypedef struct { int (*f)(int a); } zl_ui_x;\n#define ZL_UI_ON(a) (a)\ntypedef struct zl_ui_obj zl_ui_obj;\ntypedef struct zl_ui_event zl_ui_event;\n'), ['extern zl_ui_obj *ui_fan, *ui_pump;\nvoid ui_on_fan(zl_ui_obj *o, zl_ui_event *e);\nextern int32_t ui_val_fan;']);
+	assert.deepEqual([...K.keys()], ['zl_ui_set_value', 'ZL_UI_A', 'ZL_UI_B', 'zl_ui_x', 'ZL_UI_ON', 'zl_ui_obj', 'zl_ui_event', 'ui_fan', 'ui_pump', 'ui_on_fan', 'ui_val_fan']); assert.deepEqual([K.get('zl_ui_set_value').args, K.get('zl_ui_set_value').doc], [3, 'moves it']);
+	const C = (t) => CD.checkC(t, K).map((p) => `${p.line}:${p.col} ${p.fix || p.message.split(' ').slice(0, 3).join(' ')}`);
+	assert.deepEqual(C('void ui_on_fan(zl_ui_obj *o, zl_ui_event *e)\n{\n\t(void)o;\n\tint a[] = { 1, 2 };\n\tfor (int i = 0; i < 2; i++)\n\t\tif (a[i]) zl_ui_set_value(ui_fan, a[i], true);\n\t\telse\n\t\t\tputs("a"\n\t\t\t     "b");\n\tdo { a[0]--; } while (a[0]);\n\tswitch (a[1]) {\n\tcase 1:\n\t\tbreak;\n\tdefault: break;\n\t}\n\tzl_ui_x q = (zl_ui_x){ 0 };\n}\n'), []);
+	assert.deepEqual(C('void f(void)\n{\n\tint a = 3\n\ta++;\n}\n'), ['3:10 ;']); assert.deepEqual(C('void f(void) { g(); return }'), ['1:26 ;']);
+	assert.deepEqual(C('void f(void)\n{\n\tif (1) {\n}\n'), ['2:1 This { is']); assert.deepEqual(C('int a = (3;'), ['1:9 This ( is']); assert.deepEqual(C('/* x'), ['1:1 This comment is']); assert.deepEqual(C('char *s = "x;\n'), ['1:11 This text is']);
+	assert.deepEqual(C('void f(void) { zl_ui_set_vale(ui_fam, 1, 0); }'), ['1:16 zl_ui_set_value', '1:31 ui_fan']); assert.deepEqual(C('void f(void) { zl_ui_set_value(ui_fan, g(1, 2)); }'), ['1:16 zl_ui_set_value takes 3']); assert.deepEqual(C('void ui_on_pomp(int a) { }'), ['1:6 Studio never calls']);
+	const root = {}, sk = 'void ui_on_fan(int a)\n{\n}\n\nvoid ui_on_b(int a)\n{\n}\n', c1 = CD.setCode(root, 'ui_user.c', 'x', sk); c1.do(); assert.deepEqual(root.code, { files: { 'ui_user.c': 'x' } }); c1.undo(); assert.deepEqual(root, {}); CD.setCode(root, 'ui_user.c', sk, sk).do(); assert.deepEqual(root, {});
+	assert.deepEqual(CD.missingFunctions('void ui_on_fan(int a) { }', sk).map(([k]) => k), ['ui_on_b']); for (const x of ['ui_gen.c', 'main.c', '../a.c', 'a.exe', 'ui2_gen.h']) assert.equal(CD.CODE_NAME.test(x), false, x); assert.equal(CD.CODE_NAME.test('sensor-2.cpp'), true);
+});
+test('extensions: package.json, themes, snippets', () => {
+	assert.deepEqual(EX.parseJsonc('{ // a\n"a": "x // y", /* b */ "b": [1, 2,], }'), { a: 'x // y', b: [1, 2] });
+	for (const k of Object.keys(EX.TEMPLATES)) { const x = EX.readExtension(EX.newExtension(k, 'my-' + k)); assert.deepEqual([x.id, x.notes], ['my-' + k, []]); assert.ok(EX.extensionAdds(x).length); }
+	const v = EX.readExtension(EX.extensionFiles({ 'extension/package.json': '{"name":"t","publisher":"p","engines":{"vscode":"1"},"main":"x.js","contributes":{"commands":[{"command":"a"}],"themes":[{"label":"%n%","uiTheme":"vs","path":"./a/t.json"},{"path":"gone.json"}]}}', 'extension/package.nls.json': new TextEncoder().encode('{"n":"Nice"}'), 'extension/a/t.json': '{}', 'extension/pic.png': new Uint8Array(3), 'extension/node_modules/x.js': '1' }));
+	assert.deepEqual([v.id, v.main, v.commands, v.themes, v.notes.length], ['p.t', null, [], [{ label: 'Nice', dark: false, path: 'a/t.json' }], 2]); assert.throws(() => EX.extensionFiles({ 'a.txt': '' }), /no package.json/); assert.throws(() => EX.readExtension({ 'package.json': '{' }), /not right JSON/);
+	const th = EX.readTheme({ 'a/x.json': '{"include":"./y.json","tokenColors":[{"scope":"string","settings":{"foreground":"#111111"}}]}', 'a/y.json': '{"colors":{"editor.background":"#222222"},"tokenColors":[{"scope":"comment, string.quoted","settings":{"foreground":"#333333","fontStyle":"italic"}},{"scope":"meta.x string","settings":{"foreground":"#444444"}}]}' }, 'a/x.json');
+	assert.equal(th.colors['editor.background'], '#222222'); assert.equal(EX.themeStyle(th, ['source.c', 'comment.line']).italic, true); assert.equal(EX.themeStyle(th, ['source.c', 'string.quoted.double']).fg, '#333333'); assert.equal(EX.themeStyle(th, ['source.c', 'string.other']).fg, '#111111'); assert.equal(EX.themeStyle(th, ['meta.x', 'string.quoted']).fg, '#333333');
+	assert.equal(EX.snippetBody('for (int ${1:i} = 0; $1 < ${2|n,m|}; $1++) {\n\t$0\n} // $TM_FILENAME \\$5', { TM_FILENAME: 'a.c' }), 'for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) \\{\n\t${99}\n\\} // a.c $5');
+	assert.deepEqual(EX.readSnippets('{"A":{"prefix":["a","b"],"body":["x","y"]}}', 'c').map((q) => [q.prefix, q.body]), [['a', 'x\ny'], ['b', 'x\ny']]);
+});
+
 console.log(n + ' tests passed');

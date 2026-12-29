@@ -94,6 +94,8 @@ flowchart TD
 | `assets.icons[]` | list | Own icons: `id`, `name`, `license`, `src` (where it came from, for example `lucide:house`), and `px`: the 16, 24, 32 and 48 px pictures as base64. |
 | `assets.images[]` | list | Own pictures: `id`, `name`, `fmt` (pixel format on the board: `rgb565`, `i4`, `mono_page`...), `w`, `h`, `frames` (one or more pictures with the board's own colours, as [QOI](https://qoiformat.org) in base64) and `ms` (how long each frame shows). An Image widget holds the id in its `src` setting. See [images.md](images.md). |
 | `assets.media[]` | list | Files the board draws or plays itself: `id`, `name`, `kind` (`svg`, `lottie`, `video`, `mesh`), `w`, `h`, `info`, `data` (base64 of the file; a mesh as points, triangles and colours). |
+| `code.files` | object | Your code files: name and text ([code.md](code.md)). `ui_user.c` is here only when you changed it. |
+| `code.extensions[]` | list | Extensions of the code editor that go with the design: `{ files: { "package.json": "..." } }`. |
 | `widgets[].fx` | object | Effects: `turn` (degrees), `zoom` (%), `px`, `py` (the point that stays, %), `blend`, `mask` (picture id), `fade` (px), `sides`, `blur`, `glass` (px). |
 
 `data` is base64 of `count` code points (32-bit), `count` glyphs of 12 bytes (offset, advance, width, height, x, y) and the 4-bit pixels, two in a byte: zerolag-ui's own `zl_ui_font` layout (`editor/js/core/text.js`). Icon settings hold the icon's name (`"pump"`); texts hold it as `:pump:`.

@@ -208,6 +208,18 @@ async function work(name, page, shot, phone) {
 	}, [['tick.svg', MEDIA_FILES[0].data], ['box.json', MEDIA_FILES[1].data], ['film.avi', MEDIA_FILES[3].data]]);
 	assert.deepEqual(files, ['svg true', 'lottie true', 'video true']);
 	await page.reload(); await page.waitForFunction(() => window.zlStudio?.model?.design && window.zlStudio.images); assert.equal(await st(() => zlStudio.model.design.assets.media.length), 3, 'media after a reload');
+	/* the code window: complete, check, save in the design, extensions in their closed box */
+	await st(() => zlStudio.openCode()); await page.waitForSelector('.ide .cm-content'); await wait(500); rows.code = await places(page); await shot('9-code');
+	await st(() => { const v = zlStudio.code.view, s = v.state.doc.toString(); v.focus(); v.dispatch({ selection: { anchor: s.indexOf('/* runs once') } }); });
+	await page.keyboard.type('zl_ui_set_val', { delay: 30 }); await page.waitForSelector('.cm-tooltip-autocomplete li[aria-selected]'); await wait(200); await page.keyboard.press('Enter'); await wait(200); await page.keyboard.press('Escape'); await wait(900);
+	assert.match(await st(() => zlStudio.model.root.code.files['ui_user.c']), /zl_ui_set_value\(o, v, anim\)\/\*/); assert.ok(await st(() => zlStudio.code.problems.some((p) => p.fix === ';')), 'a ; is missing');
+	const ext = (files) => st(async (f) => { await zlStudio.code.addOwn(f); }, files), P = (id, more) => JSON.stringify({ name: id, version: '1.0.0', main: 'extension.js', ...more });
+	await ext({ 'package.json': P('asks', { permissions: ['design.read'], contributes: { commands: [{ command: 'asks.go', title: 'Go' }] } }), 'extension.js': `studio.commands.register('asks.go', async () => { const d = await studio.design.run('getDesign'); let no = ''; try { await studio.design.run('undo'); } catch (e) { no = 'refused'; } let db = 'open'; try { indexedDB.open('zls-ide').onerror = () => {}; } catch (e) { db = 'closed'; } return [typeof document, d.format, no, db]; });` });
+	assert.deepEqual(await st(() => zlStudio.code.command('asks.go')), ['undefined', 'zerolag-ui-studio', 'refused', 'closed']);
+	await ext({ 'package.json': P('loops'), 'extension.js': `studio.languages.hover('*', () => { for (;;); });` }); await st(async () => { for (let i = 0; i < 3; i++) await zlStudio.code.askAll('hover', 'c', 300, {}); }); assert.deepEqual(await st(() => [...zlStudio.code.hosts.keys()]), ['asks']);
+	const lang = await st(async () => { const m = await import('/editor/js/core/ext.js'); await zlStudio.code.addOwn(m.newExtension('language', 'lang')); await zlStudio.code.write('note.txt', 'set 5\n'); await zlStudio.code.openFile('note.txt'); await new Promise((r) => setTimeout(r, 300)); return document.querySelectorAll('.cm-content span[style*="color"]').length; }); assert.ok(lang >= 2, 'colours of a grammar');
+	await st(async () => { const m = await import('/editor/js/core/ext.js'); await zlStudio.code.addOwn(m.newExtension('panel', 'pan')); await zlStudio.code.command('pan.open'); }); await wait(500); await page.frameLocator('.ide-frame').locator('#b').click(); await wait(400); assert.match(await page.frameLocator('.ide-frame').locator('#p').textContent(), /\d+ widgets/);
+	await st(() => zlStudio.code.side('ext')); await wait(300); await shot('10-extensions'); await st(() => zlStudio.code.close()); assert.equal(await page.locator('.ide').count(), 0);
 	return rows;
 }
 
